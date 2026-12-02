@@ -49,6 +49,7 @@ _CAMINHOS = {
     "seta_cima": '<path d="M12 19V5M6 11l6-6 6 6"/>',
     "seta_baixo": '<path d="M12 5v14M6 13l6 6 6-6"/>',
     "seta_direita": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "seta_esquerda": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     "minimizar": '<path d="M5 12h14"/>',
     "maximizar": '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
     "fechar": '<path d="M6 6l12 12M18 6 6 18"/>',

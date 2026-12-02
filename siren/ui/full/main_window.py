@@ -40,6 +40,7 @@ from siren.ui.full.views.busca import ViewBusca
 from siren.ui.full.views.descoberta import ViewDescoberta
 from siren.ui.full.views.fila import ViewFila
 from siren.ui.full.views.historico import ViewHistorico
+from siren.ui.full.views.retrospectiva import ViewRetrospectiva
 from siren.ui.full.views.inicio import ViewInicio
 from siren.ui.full.views.playlists import ViewPlaylists
 from siren.ui.full.views.tocando_agora import ViewTocandoAgora
@@ -690,6 +691,9 @@ class FullWindow(QWidget):
             "descoberta": self._criar_botao_nav("Descoberta", "descoberta", lambda: self._mudar_view("descoberta")),
             "historico": self._criar_botao_nav("Histórico", "historico", lambda: self._mudar_view("historico")),
             "artistas": self._criar_botao_nav("Artistas", "pessoa", lambda: self._mudar_view("artistas")),
+            "retrospectiva": self._criar_botao_nav(
+                "Retrospectiva", "brilho", lambda: self._mudar_view("retrospectiva"),
+            ),
         }
         for botao in self._botoes_nav.values():
             layout.addWidget(botao)
@@ -922,6 +926,10 @@ class FullWindow(QWidget):
             "artistas": ViewArtistas(ao_abrir_artista=self._abrir_artista),
             "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa),
             "historico": ViewHistorico(ao_tocar=self._tocar_faixa, fila=self._fila),
+            "retrospectiva": ViewRetrospectiva(
+                ao_tocar=self._tocar_faixa, ao_tocar_lista=self._tocar_lista,
+                ao_playlist_criada=self._atualizar_sidebar_playlists,
+            ),
         }
 
     def _mudar_view(self, chave, atualizar=True):

@@ -13,7 +13,9 @@ from datetime import datetime
 from siren.core.arquivos import gravar_json
 
 ARQUIVO_HISTORICO = "data/historico_local.json"
-LIMITE_PADRAO = 500  # mais que suficiente pra alimentar a tela de Histórico; evita crescimento sem fim
+# A Retrospectiva precisa do ano inteiro (era 500, o que cobria só umas três
+# semanas). 60 mil entradas são uns três anos de escuta, perto de 8 MB.
+LIMITE_PADRAO = 60000
 
 
 def carregar():
@@ -46,6 +48,19 @@ def registrar(titulo, artista, origem="desconhecida", limite=LIMITE_PADRAO):
         historico = historico[-limite:]
     _salvar(historico)
     return historico
+
+
+def registrar_segundos(titulo, artista, segundos):
+    """Quanto da última faixa registrada foi ouvido (a Retrospectiva soma
+    isto). Só mexe na última entrada, e só se for a mesma faixa."""
+    historico = carregar()
+    if not historico:
+        return
+    ultima = historico[-1]
+    if ultima.get("titulo") != titulo or ultima.get("artista") != artista:
+        return
+    ultima["segundos"] = max(0, int(round(segundos)))
+    _salvar(historico)
 
 
 def obter_recentes(limite=20):
