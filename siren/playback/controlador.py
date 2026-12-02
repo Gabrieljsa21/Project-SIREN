@@ -36,6 +36,7 @@ from PySide6.QtGui import QPixmap
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import config as config_mod
 from siren.core import downloads as downloads_mod
+from siren.core import historico_local as historico_local_mod
 from siren.core import playlists as playlists_mod
 from siren.core.registro import registrar
 from siren.core import sessao as sessao_mod
@@ -467,6 +468,9 @@ class ControladorReproducao(QObject):
             f"ESCUTA {faixa['artista']} - {faixa['titulo']}: "
             + ("até o fim" if natural else f"pulada em {momento:.0f}s" + (f" ({fracao:.0%})" if fracao is not None else ""))
         )
+        segundos = self.duracao if natural else momento
+        if segundos:
+            historico_local_mod.registrar_segundos(faixa["titulo"], faixa["artista"], segundos)
         self._despachar_feedback_passivo(faixa["artista"], faixa["titulo"], fracao, not natural, momento)
 
     def _despachar_feedback_passivo(self, artista, titulo, fracao, pulado, momento):

@@ -4,6 +4,19 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+### Adicionado
+
+- **Retrospectiva do ano (2026-12-02)** - pedido do usuário: "algo como a retrospectiva do Spotify". Item novo na barra lateral do modo Completo, com sete telas em sequência e barra de progresso em segmentos: abertura (a primeira faixa do ano), minutos ouvidos (número que sobe do zero, dias com música, maior sequência e dia recorde), artista do ano e o top 5, músicas do ano com botão de tocar, mês mais musical com gráfico por mês e o horário de pico, perfil de escuta (Coruja, Fiel, Explorador, Maratonista ou Eclético) e um resumo final com "Tocar top 50" e "Salvar playlist" (cria "Top AAAA"). Clique na metade direita ou seta para a direita avança; metade esquerda ou seta para a esquerda volta. Com mais de um ano no histórico, botões no topo trocam o ano. O cálculo fica em `core/retrospectiva.py`; a tela em `ui/full/views/retrospectiva.py`.
+- **Tempo ouvido no histórico (2026-12-02)** - cada entrada de `data/historico_local.json` ganha `segundos` quando a faixa sai (`historico_local.registrar_segundos`, chamado junto do envio de tempo de escuta ao ECHO). Entradas antigas têm o tempo estimado pelo intervalo até a faixa seguinte, limitado pela duração em `cache_faixas`.
+- **`scripts/importar_historico_logs.py` (2026-12-02)** - recupera dos logs diários (`TOCANDO` e `ESCUTA`) as faixas que o histórico perdeu pelo limite antigo, sem duplicar, e guarda cópia do anterior em `data/backups/`. No histórico real: 500 entradas viram 3.620 (desde 2026-10-06).
+
+### Alterado
+
+- **Histórico guarda até 60 mil faixas (2026-12-02)** - o limite de 500 cobria só umas três semanas; a Retrospectiva precisa do ano inteiro.
+- **Ranking da Retrospectiva pelo tempo ouvido, e só conta faixa que passou de 30 s** - pela contagem simples, o primeiro artista era um canal de AMV com 69 faixas puladas e 2 h 45 min no total.
+
 ## [0.5.0] - 2026-11-12
 
 ### Adicionado
