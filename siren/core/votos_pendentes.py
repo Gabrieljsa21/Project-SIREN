@@ -39,6 +39,11 @@ def listar():
         return _ler()
 
 
+def ids_pendentes():
+    """Ids das faixas com voto na fila, no formato de `playlists._track_id`."""
+    return {_id(p["titulo"], p["artista"]) for p in listar()}
+
+
 def adicionar(titulo, artista, voto):
     """`voto`: "positivo", "negativo" ou `None` (tirar o voto). Só o voto
     mais recente de cada faixa fica na fila."""

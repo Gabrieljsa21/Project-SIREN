@@ -96,3 +96,31 @@ def test_votos_locais_e_voto_local():
     assert playlists_mod.voto_local("doomsday ", "mf doom", votos) == "positivo"
     assert playlists_mod.voto_local("Rapp Snitch Knishes", "MF DOOM") == "negativo"
     assert playlists_mod.voto_local("Accordion", "Madvillain", votos) is None
+
+
+def test_aplicar_votos_echo_traz_curtida_nova_e_troca_voto():
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=False)
+    mudaram = playlists_mod.aplicar_votos_echo(
+        [{"titulo": "Creep", "artista": "Radiohead"}, {"titulo": "Doomsday", "artista": "MF DOOM"}],
+        [{"titulo": "Riot", "artista": "Three Days Grace"}],
+    )
+    assert len(mudaram) == 3
+    assert playlists_mod.voto_local("Creep", "Radiohead") == "positivo"
+    assert playlists_mod.voto_local("Doomsday", "MF DOOM") == "positivo"
+    assert playlists_mod.voto_local("Riot", "Three Days Grace") == "negativo"
+    assert playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_NAO_CURTIDAS) == [{"titulo": "Riot", "artista": "Three Days Grace"}]
+
+
+def test_aplicar_votos_echo_sem_mudanca_nao_grava(monkeypatch):
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=True)
+    gravacoes = []
+    monkeypatch.setattr(playlists_mod, "_salvar", gravacoes.append)
+    assert playlists_mod.aplicar_votos_echo([{"titulo": "creep", "artista": "radiohead"}], []) == []
+    assert gravacoes == []
+
+
+def test_aplicar_votos_echo_respeita_voto_local_pendente():
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=False)
+    mudaram = playlists_mod.aplicar_votos_echo([{"titulo": "Creep", "artista": "Radiohead"}], [], ignorar={"radiohead::creep"})
+    assert mudaram == []
+    assert playlists_mod.voto_local("Creep", "Radiohead") == "negativo"

@@ -202,7 +202,9 @@ implementações de player.
   embaixo. Fila e Letras são ferramentas abertas pelo player, não abas de
   navegação. `Músicas Curtidas` e `Não Curtidas` são playlists especiais,
   atualizadas automaticamente pelos votos ❤️/👎 e sincronizadas com o ECHO
-  (na abertura, com nova tentativa a cada 15 s enquanto o ECHO não responde).
+  (na abertura, com nova tentativa a cada 15 s enquanto o ECHO não responde;
+  depois, a cada 3 min e ao focar a janela, em lote por
+  `playlists.aplicar_votos_echo`, desde a 0.7.0).
   `data/playlists.json` é gravado de forma atômica e tem cópia `.bak`, usada
   se o arquivo principal estiver ilegível (2026-10-13).
 - `core/config.py::modo_ui` decide qual abre por padrão; `--lite`/`--full`
