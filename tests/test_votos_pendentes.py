@@ -51,3 +51,8 @@ def test_voto_que_nunca_e_aceito_sai_da_fila(monkeypatch):
     assert len(votos_mod.listar()) == 1
     votos_mod.enviar_pendentes()
     assert votos_mod.listar() == []
+
+
+def test_ids_pendentes_no_formato_das_playlists():
+    votos_mod.adicionar("Creep", "Radiohead", "positivo")
+    assert votos_mod.ids_pendentes() == {"radiohead::creep"}

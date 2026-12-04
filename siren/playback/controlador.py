@@ -329,6 +329,15 @@ class ControladorReproducao(QObject):
         self.voto_atual = voto
         self.voto_mudou.emit(voto)
 
+    def recarregar_votos(self):
+        """Votos que chegaram de fora (sincronização com o ECHO): atualiza o
+        coração da faixa atual e avisa as telas de playlist."""
+        if self.faixa_atual:
+            voto = playlists_mod.voto_local(self.faixa_atual["titulo"], self.faixa_atual["artista"])
+            if voto != self.voto_atual:
+                self._definir_voto(voto)
+        self.votos_mudaram.emit()
+
     # ---------------- capa ----------------
 
     def _carregar_capa(self, url):

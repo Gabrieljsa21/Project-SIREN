@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+### Alterado
+
+- **Curtidas do ECHO chegam sem reabrir o SIREN (2026-12-04)** - os votos do ECHO eram lidos só ao abrir o modo Completo, então uma curtida feita pela Gala ("que música é essa?", GAIA 0.115.0) ou pelo ERIS só aparecia em Músicas Curtidas depois de reiniciar. Agora a leitura se repete a cada 3 minutos e ao trazer a janela para a frente (no máximo a cada 20 s). O coração da faixa tocando e a tela da playlist aberta se atualizam juntos (`ControladorReproducao.recarregar_votos`).
+- **Votos do ECHO aplicados em lote** (`playlists.aplicar_votos_echo`) - o arquivo de playlists é lido e gravado uma vez só, e só muda faixa com voto diferente; antes eram duas leituras do arquivo (200 KB) por faixa votada. Com os votos reais (834 curtidas e 1.536 descurtidas), a rodada sem mudança leva 40 ms e não grava nada. Voto local ainda na fila de envio ao ECHO (`votos_pendentes.ids_pendentes`) não é sobrescrito pelo voto antigo dele.
+
 ## [0.6.0] - 2026-12-02
 
 ### Adicionado

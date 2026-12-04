@@ -132,6 +132,43 @@ def remover_faixa(nome, titulo, artista):
     return restantes
 
 
+def aplicar_votos_echo(aprovadas, desaprovadas, ignorar=()):
+    """Traz os votos do ECHO para Músicas Curtidas/Não Curtidas de uma vez:
+    lê e grava o arquivo uma vez só e mexe apenas nas faixas cujo voto local
+    é diferente. `ignorar`: ids de faixas com voto local ainda a caminho do
+    ECHO (fila de pendentes), que valem mais que o voto antigo dele.
+    Devolve a lista das faixas que mudaram (vazia: nada gravado).
+
+    Roda a cada poucos minutos com o SIREN aberto (2026-12-04), para a
+    curtida feita pela Gala ou pelo ERIS aparecer sem reabrir. Antes, cada
+    faixa passava por `registrar_voto`, que relia o arquivo (200 KB) duas
+    vezes por faixa."""
+    playlists = carregar()
+    locais = {}
+    for nome, voto in ((NOME_PLAYLIST_NAO_CURTIDAS, "negativo"), (NOME_PLAYLIST_CURTIDAS, "positivo")):
+        for faixa in playlists.get(nome, []):
+            locais[_track_id(faixa["titulo"], faixa["artista"])] = voto
+    ignorar = set(ignorar)
+    mudaram = []
+    for lista, voto in ((aprovadas, "positivo"), (desaprovadas, "negativo")):
+        destino = NOME_PLAYLIST_CURTIDAS if voto == "positivo" else NOME_PLAYLIST_NAO_CURTIDAS
+        oposta = NOME_PLAYLIST_NAO_CURTIDAS if voto == "positivo" else NOME_PLAYLIST_CURTIDAS
+        for faixa in lista:
+            titulo, artista = faixa.get("titulo"), faixa.get("artista")
+            if not titulo or not artista:
+                continue
+            alvo = _track_id(titulo, artista)
+            if alvo in ignorar or locais.get(alvo) == voto:
+                continue
+            playlists[oposta] = [f for f in playlists.get(oposta, []) if _track_id(f["titulo"], f["artista"]) != alvo]
+            playlists.setdefault(destino, []).append({"titulo": titulo, "artista": artista})
+            locais[alvo] = voto
+            mudaram.append({"titulo": titulo, "artista": artista, "voto": voto})
+    if mudaram:
+        _salvar(playlists)
+    return mudaram
+
+
 def remover_descobertas_legada():
     """Apaga a antiga playlist automática "Descobertas do SIREN", se ainda
     existir no arquivo. Toda faixa dela já estava em Músicas Curtidas (só

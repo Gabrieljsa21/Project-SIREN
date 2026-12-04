@@ -27,6 +27,8 @@ from siren.core import config as config_mod
 from siren.core import favoritos as favoritos_mod
 from siren.core import playlists as playlists_mod
 from siren.core import sessao as sessao_mod
+from siren.core import votos_pendentes as votos_pendentes_mod
+from siren.core.registro import registrar
 from siren.playback.controlador import ControladorReproducao, formatar_tempo
 from siren.ui import chrome
 from siren.ui import mode_switch
@@ -69,6 +71,11 @@ TAMANHO_MINIMO = (900, 620)
 # Votos do ECHO na abertura: até 10 tentativas, 15 s entre elas (~2 min e meio).
 TENTATIVAS_SYNC_VOTOS = 10
 INTERVALO_SYNC_VOTOS_MS = 15000
+# Depois da abertura, os votos do ECHO voltam a ser lidos a cada 3 min e ao
+# trazer a janela para a frente (no máximo a cada 20 s), para a curtida feita
+# pela Gala ou pelo ERIS aparecer sem reabrir o SIREN (2026-12-04).
+INTERVALO_SYNC_PERIODICO_MS = 3 * 60 * 1000
+INTERVALO_MINIMO_SYNC_FOCO_S = 20
 LARGURA_SIDEBAR = 284
 LARGURA_SIDEBAR_COMPACTA = 76
 LIMITE_SIDEBAR_COMPACTA = 1120  # largura da janela abaixo da qual a sidebar vira só ícones
@@ -379,7 +386,12 @@ class FullWindow(QWidget):
 
         self._atualizar_sidebar_playlists()
         self._mudar_view("home")
+        self._sync_votos_ativa = False
+        self._ultima_sync_votos = 0.0
         self._sincronizar_votos_echo()
+        self._timer_sync_votos = QTimer(self)
+        self._timer_sync_votos.timeout.connect(lambda: self._sincronizar_votos_echo(TENTATIVAS_SYNC_VOTOS))
+        self._timer_sync_votos.start(INTERVALO_SYNC_PERIODICO_MS)
         self._conectar_controlador()
         self._ctrl.retomar_sessao()
 
@@ -839,11 +851,28 @@ class FullWindow(QWidget):
             playlists_mod.registrar_voto(faixa["titulo"], faixa["artista"], positivo=True)
 
     def _sincronizar_votos_echo(self, tentativa=1):
-        self._worker_votos = ImportEchoVotesWorker(self)
-        self._worker_votos.concluido.connect(
+        """`tentativa` = TENTATIVAS_SYNC_VOTOS nas leituras periódicas: sem
+        resposta do ECHO, espera a próxima em vez de repetir em 15 s."""
+        if self._sync_votos_ativa:
+            return
+        self._sync_votos_ativa = True
+        self._ultima_sync_votos = time.monotonic()
+        worker = ImportEchoVotesWorker(self)
+        worker.concluido.connect(
             lambda aprovadas, desaprovadas: self._aplicar_votos_echo(aprovadas, desaprovadas, tentativa))
-        self._worker_votos.finished.connect(self._worker_votos.deleteLater)
-        self._worker_votos.start()
+        worker.finished.connect(self._fim_sync_votos)
+        worker.finished.connect(worker.deleteLater)
+        self._worker_votos = worker
+        worker.start()
+
+    def _fim_sync_votos(self):
+        self._sync_votos_ativa = False
+
+    def changeEvent(self, evento):
+        super().changeEvent(evento)
+        if (evento.type() == QEvent.ActivationChange and hasattr(self, "_timer_sync_votos") and self.isActiveWindow()
+                and time.monotonic() - self._ultima_sync_votos >= INTERVALO_MINIMO_SYNC_FOCO_S):
+            self._sincronizar_votos_echo(TENTATIVAS_SYNC_VOTOS)
 
     def _aplicar_votos_echo(self, aprovadas, desaprovadas, tentativa=1):
         # O SIREN costuma abrir alguns segundos antes do ECHO (2026-10-13,
@@ -852,12 +881,10 @@ class FullWindow(QWidget):
         if not aprovadas and not desaprovadas and tentativa < TENTATIVAS_SYNC_VOTOS:
             QTimer.singleShot(INTERVALO_SYNC_VOTOS_MS, lambda: self._sincronizar_votos_echo(tentativa + 1))
             return
-        for faixa in aprovadas:
-            playlists_mod.registrar_voto(faixa["titulo"], faixa["artista"], positivo=True)
-        for faixa in desaprovadas:
-            playlists_mod.registrar_voto(faixa["titulo"], faixa["artista"], positivo=False)
-        if aprovadas or desaprovadas:
-            self._atualizar_sidebar_playlists()
+        mudaram = playlists_mod.aplicar_votos_echo(aprovadas, desaprovadas, votos_pendentes_mod.ids_pendentes())
+        if mudaram:
+            registrar(f"VOTOS do ECHO sincronizados: {len(mudaram)} faixa(s)")
+            self._ctrl.recarregar_votos()  # coração da faixa atual, sidebar e tela de playlist
             if self._stack.currentWidget() is self._views["home"]:
                 self._views["home"].atualizar_biblioteca()
 

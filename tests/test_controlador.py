@@ -415,3 +415,14 @@ def test_encerrar_nao_manda_escuta(controlador):
     controlador.tocar_faixa("A", "X")
     controlador.encerrar()
     assert getattr(controlador, "escutas", []) == []
+
+
+def test_recarregar_votos_atualiza_coracao_da_faixa_atual(controlador):
+    """Curtida que chega do ECHO (Gala, ERIS) com a faixa tocando, 2026-12-04."""
+    votos, avisos = [], []
+    controlador.voto_mudou.connect(votos.append)
+    controlador.votos_mudaram.connect(lambda: avisos.append(True))
+    controlador.tocar_faixa("A", "X")
+    playlists_mod.aplicar_votos_echo([{"titulo": "A", "artista": "X"}], [])
+    controlador.recarregar_votos()
+    assert votos[-1] == "positivo" and controlador.voto_atual == "positivo" and avisos
