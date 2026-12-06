@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from siren.ui.full.views.busca import formatar_contagem, formatar_data_relativa
+from siren.ui.full.faixas import formatar_contagem, formatar_data_relativa
 
 AGORA = 1_800_000_000
 

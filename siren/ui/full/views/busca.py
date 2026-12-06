@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from PySide6.QtCore import QSize, Qt, QThread, Signal
@@ -11,44 +10,9 @@ from PySide6.QtWidgets import (
 from siren.core.cache_faixas import formatar_duracao
 from siren.playback import resolver
 from siren.ui.full import styles
-from siren.ui.full.faixas import RotuloElidido
+from siren.ui.full.faixas import RotuloElidido, texto_info_youtube
 
 ALTURA_RESULTADO = 74
-
-_UNIDADES_TEMPO = (
-    (365 * 86400, "ano", "anos"),
-    (30 * 86400, "mês", "meses"),
-    (7 * 86400, "semana", "semanas"),
-    (86400, "dia", "dias"),
-    (3600, "hora", "horas"),
-    (60, "minuto", "minutos"),
-)
-
-
-def formatar_contagem(numero):
-    """Contagem curta como o YouTube em português: 950, 1,8 mil, 7,4 mi."""
-    if numero is None:
-        return None
-    for base, sufixo in ((1_000_000_000, "bi"), (1_000_000, "mi"), (1_000, "mil")):
-        if numero >= base:
-            valor = numero / base
-            # trunca como o YouTube: 7.492.948 vira "7,4 mi", nunca "7,5 mi"
-            texto = f"{int(valor * 10) / 10:.1f}" if valor < 10 else f"{int(valor)}"
-            return f"{texto.removesuffix('.0').replace('.', ',')} {sufixo}"
-    return str(int(numero))
-
-
-def formatar_data_relativa(timestamp, agora=None):
-    """"há 4 anos", "há 1 mês" - mesma escala do YouTube."""
-    if not timestamp:
-        return None
-    segundos = max(0, (agora or time.time()) - timestamp)
-    for tamanho, singular, plural in _UNIDADES_TEMPO:
-        if segundos >= tamanho:
-            quantidade = int(segundos // tamanho)
-            return f"há {quantidade} {singular if quantidade == 1 else plural}"
-    return "agora há pouco"
-
 
 class _BuscarWorker(QThread):
     concluido = Signal(list)
@@ -114,17 +78,7 @@ class _LinhaResultado(QWidget):
         self._atualizar_info()
 
     def _atualizar_info(self):
-        partes = []
-        visualizacoes = formatar_contagem(self._faixa.get("visualizacoes"))
-        if visualizacoes:
-            partes.append(f"{visualizacoes} visualizações")
-        data = formatar_data_relativa(self._faixa.get("data"))
-        if data:
-            partes.append(data)
-        curtidas = formatar_contagem(self._faixa.get("curtidas"))
-        if curtidas:
-            partes.append(f"{curtidas} curtidas")
-        self._info.setText(" · ".join(partes))
+        self._info.setText(texto_info_youtube(self._faixa))
 
 
 class ViewBusca(QWidget):

@@ -119,6 +119,20 @@ def foto_artista(nome):
     return _com_cache(f"artista::{_normalizar(nome)}", achar)
 
 
+def top_do_artista(nome, limite=50):
+    """As faixas mais tocadas do artista no Deezer (`{"titulo", "artista"}`),
+    para o rádio de um mix de artista quando as populares do ECHO (10) já
+    estão todas votadas. Lista vazia sem rede ou sem o artista exato."""
+    resultados = _buscar("/search/artist", {"q": nome, "limit": 5})
+    alvo = _normalizar(nome)
+    artista = next((r for r in resultados or [] if _normalizar(r.get("name")) == alvo), None)
+    if artista is None:
+        return []
+    faixas = _buscar(f"/artist/{artista['id']}/top", {"limit": limite}) or []
+    return [{"titulo": f.get("title_short") or f["title"], "artista": nome}
+            for f in faixas if f.get("title") and _normalizar((f.get("artist") or {}).get("name")) == alvo]
+
+
 def foto_em_cache(nome):
     """Bytes da foto do artista só se já estiver baixada (sem rede), para
     a interface desenhar sem esperar."""

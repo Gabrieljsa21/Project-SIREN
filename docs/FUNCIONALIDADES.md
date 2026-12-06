@@ -24,12 +24,12 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a biblioteca de playlists, com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
 
 - **Início:** atalhos para tocar e abrir playlists e iniciar o Caos. Em dezembro e janeiro, um cartão abre a Retrospectiva do ano.
-- **Seus mixes:** playlists montadas sozinhas com Músicas Curtidas, por gênero (Mix Rock, Mix Sertanejo), década (Mix Anos 2000) e artista (Mix Linkin Park), cada uma com a foto do artista que mais aparece nela. Ficam numa fileira no Início e num grupo próprio em Playlists, mudam quando as curtidas mudam e não aceitam edição à mão. Sem o ECHO, só os mixes de artista e de década aparecem.
+- **Seus mixes:** playlists montadas sozinhas com Músicas Curtidas, por gênero (Mix Rock, Mix Sertanejo), década (Mix Anos 2000) e artista (Mix Linkin Park), cada uma com a foto do artista que mais aparece nela. Ficam numa fileira no Início e num grupo próprio em Playlists, mudam quando as curtidas mudam e não aceitam edição à mão. Sem o ECHO, só os mixes de artista e de década aparecem. Quando as curtidas de um mix acabam, ele segue com faixas que você ainda não votou, do mesmo estilo, sugeridas pelo ECHO; o botão **Sem curtidas**, dentro do mix, toca só essas.
 - **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
 - **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
 - **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
 - **Artistas:** lista com busca. Abre a tela do artista, com Populares e Suas curtidas.
-- **Playlists:** criar, renomear, excluir, adicionar e remover faixas, buscar dentro da playlist, tocar a lista e baixar a faixa selecionada. Músicas Curtidas e Não Curtidas são automáticas, mantidas pelos votos.
+- **Playlists:** criar, renomear, excluir, adicionar e remover faixas, buscar dentro da playlist, tocar a lista e baixar a faixa selecionada. Cada faixa mostra o mesmo que a Busca (visualizações, data e curtidas no YouTube, artista e duração). A ordem padrão é a das mais vistas; arrastar uma faixa muda a ordem, que fica salva, e **Mais vistas** volta à ordem padrão. Músicas Curtidas e Não Curtidas são automáticas, mantidas pelos votos.
 - **Importar do YouTube:** playlist pública, ou link de um vídeo dentro dela.
 - **Colar playlist (texto):** linhas "Artista - Título" de qualquer origem.
 - **Fila:** arrastar para mudar a ordem; o menu "Colunas" escolhe álbum, origem, adicionada em e duração. Vazia, sugere tocar uma playlist ou pedir Caos.

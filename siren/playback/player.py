@@ -101,17 +101,26 @@ class Player:
         except Exception:
             return False
 
+    def _ler(self, propriedade):
+        """Propriedade do MPV, ou `None` depois do `encerrar`: um timer da
+        interface que dispara no fechamento lia o MPV já encerrado e
+        gravava um `ShutdownError` no log a cada saída."""
+        try:
+            return getattr(self._mpv, propriedade)
+        except mpv.ShutdownError:
+            return None
+
     @property
     def pausado(self):
-        return bool(self._mpv.pause)
+        return bool(self._ler("pause"))
 
     @property
     def posicao_segundos(self):
-        return self._mpv.time_pos
+        return self._ler("time_pos")
 
     @property
     def duracao_segundos(self):
-        return self._mpv.duration
+        return self._ler("duration")
 
     def encerrar(self):
         self._mpv.terminate()
