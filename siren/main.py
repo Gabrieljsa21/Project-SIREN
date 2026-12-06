@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 load_dotenv(override=True)
 
 from siren.core import config as config_mod  # noqa: E402
+from siren.core import registro  # noqa: E402
 
 _CAMINHO_ICONE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icone_siren.png")
 
@@ -49,6 +50,7 @@ def _definir_app_user_model_id():
 
 
 def main():
+    registro.configurar("SIREN")
     _definir_app_user_model_id()
     argumentos = _analisar_argumentos()
     modo_ui = argumentos.modo_ui or config_mod.obter("modo_ui")

@@ -85,12 +85,17 @@ Curtidas feitas fora do SIREN (pela Gala ou no Discord, pelo ERIS) aparecem em M
 
 Curtir e não curtir valem na hora no SIREN. Se o ECHO estiver desligado, o voto fica guardado em `data/votos_pendentes.json` e é enviado sozinho na próxima vez que o ECHO responder (ao abrir o SIREN ou no voto seguinte).
 
+## Logs
+
+O player grava uma linha por evento (faixa iniciada, Caos pedido, voto) em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção (`siren/core/registro.py`). Logs de versões anteriores ficam em `logs/` dentro do repositório.
+
 ## Documentação
 
-- [Plano do projeto](docs/PLANO_SIREN.md)
+- [Arquitetura](docs/ARQUITETURA.md)
+- [Funcionalidades](docs/FUNCIONALIDADES.md)
 - [Pendências](docs/TODO.md)
 - [Histórico de versões](CHANGELOG.md)
-- [Padrão de documentação](docs/PADRAO_DOCUMENTACAO.md)
+- [Padrão dos projetos do ecossistema](../Project-GAIA/docs/PADRAO_PROJETOS.md)
 
 ## Situação atual
 

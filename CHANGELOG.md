@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-05
+
+### Alterado
+
+- **Log no padrão do ecossistema** - o player gravava `logs/AAAA-MM-DD.log` dentro do repositório, com 60 dias de retenção e linhas só com a hora. Agora `siren/core/registro.py` (modelo da CLIO) grava em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, com 30 dias de retenção, nível e módulo em cada linha e traceback completo. `print`, stderr e exceções não tratadas também vão para o log. `registrar(texto)` continua igual para quem chama e grava uma linha INFO do logger `siren.player`. A configuração é feita só em `siren/main.py`. Os logs antigos de `logs/` não foram movidos.
+- **`scripts/importar_historico_logs.py`** lê por padrão a pasta nova, entende o formato novo e o antigo, e aceita `--pasta logs` para os logs velhos do repositório.
+
 ## [0.7.0] - 2026-12-04
 
 ### Alterado

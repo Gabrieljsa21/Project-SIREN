@@ -1,0 +1,56 @@
+# Funcionalidades do SIREN
+
+Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG.md`.
+
+## Dois modos
+
+- **Leve** (padrão): miniplayer pequeno, sem borda, sempre por cima, com a capa no centro. Os controles aparecem com o mouse sobre a capa e o volume com o mouse sobre o botão de volume. Embaixo ficam tempo, título, artista e o botão de curtir. Também tem aleatório e repetir. A barra de espaço toca e pausa.
+- **Completo**: biblioteca, busca, playlists, fila, letras e telas de descoberta.
+- O botão da lua (Completo) ou o de expandir (Leve) troca de modo, e a música continua tocando durante a troca.
+- Abrir com `uv run siren`, `--lite` ou `--full`. A escolha fica em `data/config.json`.
+- Ao reabrir, a última faixa volta pausada.
+
+## Player
+
+- Reprodução com MPV; o áudio vem da busca e resolução do yt-dlp. Faixa baixada toca do arquivo local, mesmo sem internet.
+- Anterior, tocar e pausar, próxima, volume e barra de progresso clicável.
+- Aleatório e Repetir (desligado, fila ou a mesma música).
+- Curtir (coração) e Não curtir, que também pula a faixa.
+- Teclas multimídia do teclado e painel de mídia do Windows, com título, artista e capa.
+- Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho.
+
+## Modo Completo
+
+Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a biblioteca de playlists, com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
+
+- **Início:** atalhos para tocar e abrir playlists e iniciar o Caos.
+- **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
+- **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
+- **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
+- **Artistas:** lista com busca. Abre a tela do artista, com Populares e Suas curtidas.
+- **Playlists:** criar, renomear, excluir, adicionar e remover faixas, buscar dentro da playlist, tocar a lista e baixar a faixa selecionada. Músicas Curtidas e Não Curtidas são automáticas, mantidas pelos votos.
+- **Importar do YouTube:** playlist pública, ou link de um vídeo dentro dela.
+- **Colar playlist (texto):** linhas "Artista - Título" de qualquer origem.
+- **Fila:** arrastar para mudar a ordem; o menu "Colunas" escolhe álbum, origem, adicionada em e duração. Vazia, sugere tocar uma playlist ou pedir Caos.
+- **Letras:** letra sincronizada do LRCLIB, que acompanha a música. O botão "Traduzir" só aparece se a tradução estiver ligada na configuração.
+- **Retrospectiva:** sete telas em sequência (abertura, minutos ouvidos, artista do ano, músicas, mês e horário de pico, perfil de escuta e resumo), com navegação por clique nas metades da tela ou setas. Botões trocam o ano quando o histórico cobre mais de um. O resumo traz "Tocar top 50" e "Salvar playlist".
+- Um indicador mostra se o ECHO está disponível.
+- Efeitos visuais (gota d'água no clique, reflexo da lua e cáusticas) podem ser desligados na configuração.
+
+## Integração com o ECHO
+
+- Caos: o ECHO sugere a faixa de partida e as continuações; a ordem da fila continua sendo do usuário.
+- Votos de curtir e não curtir valem na hora no SIREN. Com o ECHO desligado, ficam em `data/votos_pendentes.json` e seguem quando ele responde.
+- O SIREN conta ao ECHO quanto de cada faixa foi ouvido, um sinal fraco.
+- Curtidas feitas fora do SIREN (pela Gala ou pelo ERIS) aparecem em Músicas Curtidas em até 3 minutos, ou na hora ao trazer a janela para a frente.
+
+## Configuração
+
+`data/config.json`, com valor padrão para toda chave ausente: `modo_ui`, `pasta_downloads`, `acrylic_ativado`, `janela_translucida`, `fila_colunas`, `teclas_multimidia`, `aleatorio`, `repetir`, `efeitos_mouse_ativados`, `efeitos_ambiente_ativados`, `volume_inicial`, `youtube_cookies_file`, `lyrics_ativado`, `traducao_provedor` (`nenhum`, `gratis` ou `llm`) e `traducao_idioma_alvo`.
+
+Variáveis de ambiente opcionais (`.env.example`): `ECHO_URL`, `GAIA_URL`, `YOUTUBE_COOKIES_FILE` e `LOKI_PLAYBACK_EVENT_PORT`.
+
+## Scripts
+
+- `scripts/importar_historico_logs.py`: recupera dos logs diários (pasta nova por padrão, ou `--pasta logs` para os antigos) as faixas que o histórico perdeu pelo limite antigo. Não duplica e guarda cópia em `data/backups/`. Rodar com o SIREN fechado.
+- `scripts/sincronizar_votos_com_echo.py`: uso único, envia ao ECHO os votos que só existem no SIREN (opção `--simular` para ensaiar).

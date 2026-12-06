@@ -24,7 +24,7 @@ class _CarregarDescobertaWorker(QThread):
 class ViewDescoberta(QWidget):
     """Camada de inteligência do ECHO - some sozinha (sem travar o resto do
     SIREN) quando ele está fora do ar, cada lista só fica vazia com um
-    aviso (docs/PLANO_SIREN.md, seção 2)."""
+    aviso (docs/ARQUITETURA.md)."""
 
     def __init__(self, ao_tocar):
         super().__init__()

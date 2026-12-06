@@ -15,7 +15,7 @@ usuário: "o Spotify tem um miniplayer, é assim que deve ser o modo leve").
 Toda a reprodução (fila, Caos com fila, aleatório/repetir, retomar a
 última faixa, troca de modo sem parar a música) é o mesmo
 `playback/controlador.py` do Modo Completo. Continua leve de propósito
-(docs/PLANO_SIREN.md, seção 13): sem vidro fosco, sem animação contínua,
+(docs/ARQUITETURA.md): sem vidro fosco, sem animação contínua,
 sem as telas do Completo - só repinta quando algo muda."""
 from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath

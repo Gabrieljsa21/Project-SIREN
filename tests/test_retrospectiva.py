@@ -95,8 +95,15 @@ def test_importador_le_log_e_nao_duplica(tmp_path):
         "[10:03:01] TOCANDO Hinder - Lips of an Angel | origem: playlist:Treino | voto: - | fila: 2\n",
         encoding="utf-8",
     )
+    (pasta / "2026-10-07.log").write_text(
+        "2026-10-07 09:00:00,123 INFO siren.player: TOCANDO Ira! - Girassol | origem: caos | voto: - | fila: 1\n"
+        "2026-10-07 09:02:00,456 INFO siren.player: ESCUTA Ira! - Girassol: pulada em 30s (10%)\n",
+        encoding="utf-8",
+    )
     (pasta / "anotacoes.txt").write_text("ignorar", encoding="utf-8")
     do_log = importador.ler_logs(str(pasta))
+    assert do_log[-1]["tocado_em"] == "2026-10-07T09:00:00" and do_log[-1]["segundos"] == 30
+    do_log = do_log[:2]
     assert do_log[0]["tocado_em"] == "2026-10-06T10:00:00"
     assert do_log[0]["segundos"] == 42
     assert do_log[1]["origem"] == "playlist:Treino"

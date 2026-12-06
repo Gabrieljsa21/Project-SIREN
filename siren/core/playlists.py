@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Playlists do SIREN (docs/PLANO_SIREN.md, seção 3/11) - criadas por você ou
+"""Playlists do SIREN (docs/ARQUITETURA.md) - criadas por você ou
 pelo próprio SIREN a partir dos votos (Músicas Curtidas/Não Curtidas).
 Salvas localmente; o ECHO nunca guarda playlist nenhuma (só sugere quais
 faixas provavelmente combinam, nunca o que fica salvo de fato)."""
