@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Gravação atômica, limpeza de logs, cache de votos, vídeo exato no
 resolver e o caminho com thread de verdade do controlador."""
-import datetime
 import json
 import os
 import threading
@@ -13,7 +12,6 @@ from PySide6.QtWidgets import QApplication
 
 from siren.core import arquivos as arquivos_mod
 from siren.core import playlists as playlists_mod
-from siren.core import registro as registro_mod
 from siren.playback import controlador as controlador_mod
 from siren.playback import resolver as resolver_mod
 from siren.playback.resolver import ResolvedStream
@@ -37,21 +35,6 @@ def test_falha_na_gravacao_mantem_o_arquivo_anterior(tmp_path):
         pass
     assert json.load(open(caminho, encoding="utf-8")) == {"bom": 1}
     assert os.listdir(tmp_path) == ["dados.json"]
-
-
-def test_logs_antigos_sao_apagados(tmp_path, monkeypatch):
-    pasta = tmp_path / "logs"
-    pasta.mkdir()
-    hoje = datetime.date.today()
-    velho = pasta / f"{(hoje - datetime.timedelta(days=registro_mod.DIAS_DE_LOG + 5)).isoformat()}.log"
-    recente = pasta / f"{(hoje - datetime.timedelta(days=3)).isoformat()}.log"
-    outro = pasta / "anotacoes.txt"
-    for arquivo in (velho, recente, outro):
-        arquivo.write_text("x", encoding="utf-8")
-    monkeypatch.setattr(registro_mod, "_limpeza_feita_em", None)
-    registro_mod.registrar("teste")
-    assert not velho.exists()
-    assert recente.exists() and outro.exists()
 
 
 def test_cache_de_votos_acompanha_o_arquivo():

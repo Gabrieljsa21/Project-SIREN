@@ -122,4 +122,4 @@ Decisões de interface que já deram problema:
 
 ## Logs
 
-`siren/core/registro.py` grava uma linha por evento (faixa iniciada e de onde veio, Caos pedido e recebido, voto) em `logs/AAAA-MM-DD.log`, dentro da pasta do repositório, com retenção de 60 dias. Ainda não segue o padrão do ecossistema (`%LOCALAPPDATA%\Ecossistema\SIREN\Logs\`, ver `PADRAO_PROJETOS.md`).
+`siren/core/registro.py` (cópia do modelo da CLIO, 0.7.1) grava em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção e limpeza ao iniciar. Linha no formato `AAAA-MM-DD hh:mm:ss,mmm NÍVEL módulo: mensagem`, com traceback completo nos erros. `print`, stderr e exceções não tratadas também vão para o log, porque o SIREN roda com `pythonw`. Só `siren/main.py` chama `registro.configurar("SIREN")`. Os eventos do player (faixa iniciada e de onde veio, Caos pedido e recebido, voto) usam `registrar(texto)`, que grava uma linha INFO do logger `siren.player`. Antes da 0.7.1, o log ficava em `logs/` dentro do repositório, com 60 dias de retenção.

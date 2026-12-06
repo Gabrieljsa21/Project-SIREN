@@ -52,5 +52,5 @@ Variáveis de ambiente opcionais (`.env.example`): `ECHO_URL`, `GAIA_URL`, `YOUT
 
 ## Scripts
 
-- `scripts/importar_historico_logs.py`: recupera dos logs diários as faixas que o histórico perdeu pelo limite antigo. Não duplica e guarda cópia em `data/backups/`. Rodar com o SIREN fechado.
+- `scripts/importar_historico_logs.py`: recupera dos logs diários (pasta nova por padrão, ou `--pasta logs` para os antigos) as faixas que o histórico perdeu pelo limite antigo. Não duplica e guarda cópia em `data/backups/`. Rodar com o SIREN fechado.
 - `scripts/sincronizar_votos_com_echo.py`: uso único, envia ao ECHO os votos que só existem no SIREN (opção `--simular` para ensaiar).

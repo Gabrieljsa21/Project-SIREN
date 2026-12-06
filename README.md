@@ -87,7 +87,7 @@ Curtir e não curtir valem na hora no SIREN. Se o ECHO estiver desligado, o voto
 
 ## Logs
 
-O player grava uma linha por evento (faixa iniciada, Caos pedido, voto) em `logs/AAAA-MM-DD.log`, dentro da pasta do repositório (`siren/core/registro.py`), com retenção de 60 dias. A migração para o padrão do ecossistema, `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\`, ainda está pendente.
+O player grava uma linha por evento (faixa iniciada, Caos pedido, voto) em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção (`siren/core/registro.py`). Logs de versões anteriores ficam em `logs/` dentro do repositório.
 
 ## Documentação
 
