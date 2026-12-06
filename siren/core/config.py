@@ -57,6 +57,9 @@ PADRAO = {
     # quando solicitado" - NUNCA traduz sozinho, só quando o usuário clica.
     "traducao_provedor": "nenhum",
     "traducao_idioma_alvo": "pt-BR",
+    # Retrospectiva: compara a idade musical com a de verdade. Perguntado
+    # no próprio slide da era, na primeira vez; None até lá.
+    "ano_nascimento": None,
 }
 
 

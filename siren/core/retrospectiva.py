@@ -31,6 +31,8 @@ MINIMO_PARA_CONTAR = 30  # segundos: faixa pulada antes disso soma minutos, mas 
 TOP = 5
 DIAS_MARCANTES = 5
 FAIXAS_PARA_ALBUM = 100  # faixas mais ouvidas que vão ao Deezer buscar álbum e ano
+IDADE_DO_GOSTO = 17  # o gosto musical se forma por volta dessa idade (o "pico de reminiscência")
+FAIXAS_PARA_PARADAS = 50
 MINIMO_PARA_ERA = 0.3  # fração dos minutos com ano conhecido para o slide da era aparecer
 
 MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
@@ -249,6 +251,49 @@ def era_musical(minutos_por_faixa, info):
         "ano_mediano": mediano,
         "por_decada": sorted(por_decada.items()),
     }
+
+
+def idade_musical(era, ano, nascimento=None):
+    """Idade de quem ouve o que você ouviu: o gosto se forma por volta dos
+    `IDADE_DO_GOSTO` anos, então quem ouve música de `ano_mediano` "tem"
+    `ano - ano_mediano + IDADE_DO_GOSTO` anos. Com o ano de nascimento,
+    traz também a idade de verdade para comparar."""
+    musical = ano - era["ano_mediano"] + IDADE_DO_GOSTO
+    return {"musical": musical, "real": ano - nascimento if nascimento else None}
+
+
+def comparar_paradas(minutos_por_faixa, hits_br, hits_global, chave):
+    """Quantas das suas mais ouvidas já entraram no top 200 semanal do
+    Spotify. `chave(faixa)`: (artista, título) normalizados, como em
+    `hits_*`. Devolve {"total", "br": [faixas], "global": [faixas]}."""
+    faixas = minutos_por_faixa[:FAIXAS_PARA_PARADAS]
+    return {
+        "total": len(faixas),
+        "br": [f for f in faixas if chave(f) in hits_br],
+        "global": [f for f in faixas if chave(f) in hits_global],
+    }
+
+
+def linha_do_tempo(historico=None, duracao=_duracao_cache):
+    """A "Time Machine": um resumo por ano, do mais antigo ao mais novo.
+    Só faz sentido com dois anos ou mais de histórico."""
+    historico = historico_mod.carregar() if historico is None else historico
+    anos = sorted(anos_disponiveis(historico))
+    if len(anos) < 2:
+        return []
+    sem_ranking, curtidas = artistas_sem_ranking(), faixas_curtidas()
+    resumo = []
+    for ano in anos:
+        r = calcular(ano, historico, duracao, sem_ranking, curtidas)
+        if r:
+            resumo.append({
+                "ano": ano,
+                "minutos": r["minutos"],
+                "artista": r["top_artistas"][0]["nome"] if r["top_artistas"] else None,
+                "faixa": r["top_faixas"][0]["titulo"] if r["top_faixas"] else None,
+                "perfil": r["perfil"],
+            })
+    return resumo
 
 
 def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curtidas=None):

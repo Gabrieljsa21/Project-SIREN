@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Foto de artista e capa de faixa pela API pública do Deezer (sem chave),
-para a Retrospectiva.
+"""Foto de artista, capa, álbum e ano de faixa e o gêmeo de áudio pela API
+pública do Deezer (sem chave), para a Retrospectiva.
 
 O histórico antigo não guarda a miniatura de cada faixa, e procurar no
 YouTube pelo yt-dlp levaria segundos por faixa e travaria a interface. A
@@ -213,3 +213,75 @@ def info_faixa(titulo, artista):
                     "ano": escolhida["ano"] if escolhida else None}
     _guardar_info(novos)
     return {"album": escolhida["titulo"], "ano": escolhida["ano"]} if escolhida else None
+
+
+# ---------------- gêmeo de áudio ----------------
+
+PLAYLISTS_POR_ARTISTA = 5
+ARTISTAS_PARA_GEMEO = 6  # dos seus mais ouvidos, quantos viram busca de playlist
+MINIMO_EM_COMUM = 3
+FAIXAS_NA_PLAYLIST = (15, 800)
+DIAS_GEMEO = 7
+
+
+def gemeo_de_audio(artistas, conhecidas):
+    """A playlist pública do Deezer com mais artistas em comum com os seus:
+    o "Audio Twin" do Wrapped 2026, com gente de verdade e sem conta.
+    `artistas`: seus artistas mais ouvidos, em ordem. `conhecidas`:
+    (artista, título) normalizados que você já ouviu, para a sugestão ser
+    novidade. Devolve {"playlist", "link", "em_comum", "sugestao"} ou
+    `None` (sem rede ou nenhuma com `MINIMO_EM_COMUM` artistas). O dono da
+    playlist fica de fora, como no Spotify, que mantém o gêmeo anônimo.
+    Cache de `DIAS_GEMEO` dias para a mesma lista de artistas."""
+    chave = "gemeo::" + "|".join(_normalizar(a) for a in artistas[:ARTISTAS_PARA_GEMEO])
+    registro = _ler_info().get(chave)
+    if registro:
+        try:
+            if (date.today() - date.fromisoformat(registro["em"])).days < DIAS_GEMEO:
+                return registro["valor"]
+        except (KeyError, ValueError):
+            pass
+    resultado = _procurar_gemeo(artistas, conhecidas)
+    if resultado is not False:
+        _guardar_info({chave: {"em": date.today().isoformat(), "valor": resultado}})
+    return resultado or None
+
+
+def _procurar_gemeo(artistas, conhecidas):
+    """O gêmeo, `None` se não houver, `False` sem rede."""
+    seus = {_normalizar(a): a for a in artistas}
+    vistas, melhor = set(), None
+    for artista in artistas[:ARTISTAS_PARA_GEMEO]:
+        resultados = _buscar("/search/playlist", {"q": artista, "limit": PLAYLISTS_POR_ARTISTA})
+        if resultados is None:
+            return False
+        for playlist in resultados:
+            minimo, maximo = FAIXAS_NA_PLAYLIST
+            if playlist.get("id") in vistas or not minimo <= (playlist.get("nb_tracks") or 0) <= maximo:
+                continue
+            vistas.add(playlist["id"])
+            try:
+                dados = requests.get(f"{API}/playlist/{playlist['id']}", timeout=TIMEOUT).json()
+            except (requests.RequestException, ValueError):
+                return False
+            faixas = (dados.get("tracks") or {}).get("data") or []
+            comum = {_normalizar((f.get("artist") or {}).get("name")) for f in faixas} & set(seus)
+            if len(comum) >= MINIMO_EM_COMUM and (melhor is None or len(comum) > len(melhor[1])):
+                melhor = (dados, comum, faixas)
+    if melhor is None:
+        return None
+    dados, comum, faixas = melhor
+    novas = [f for f in faixas if (_normalizar((f.get("artist") or {}).get("name")), _normalizar(f.get("title")))
+             not in conhecidas]
+    preferidas = [f for f in novas if _normalizar((f.get("artist") or {}).get("name")) in comum] or novas
+    sugestao = preferidas[0] if preferidas else None
+    return {
+        "playlist": dados.get("title") or "",
+        "link": dados.get("link") or "",
+        "em_comum": [seus[n] for n in artistas_em_ordem(artistas, comum)],
+        "sugestao": {"titulo": sugestao["title"], "artista": sugestao["artist"]["name"]} if sugestao else None,
+    }
+
+
+def artistas_em_ordem(artistas, normalizados):
+    return [_normalizar(a) for a in artistas if _normalizar(a) in normalizados]

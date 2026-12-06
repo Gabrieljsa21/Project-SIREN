@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-06
+
+### Adicionado
+
+- **O que faltava do Wrapped, com dados públicos e sem conta paga** - a API do Spotify pede app com Premium desde 2026-02 e não entrega o que outros usuários ouvem, então cada item social virou a versão possível:
+  - **Você e o Spotify** (no lugar da Wrapped Party): quantas das suas 50 mais ouvidas já foram top 200 semanal no Brasil e no mundo (tabelas do kworb.net) e os ouvintes mensais dos seus 5 artistas, do mais de nicho ao mais popular.
+  - **Cartão de fã com ouvintes mensais** (no lugar do ranking de fã): "um dos 457 mil ouvintes mensais dele no Spotify", lido da página pública do artista, com o id vindo do MusicBrainz.
+  - **Gêmeo de áudio:** a playlist pública do Deezer com mais artistas em comum com os seus, anônima como no Spotify, e uma música dela que você nunca ouviu, com botão de tocar.
+  - **Idade musical:** quem ouve música lançada em média em X "tem" a idade de quem tinha 17 anos em X. O slide da era pergunta o ano de nascimento uma vez (`ano_nascimento` no config) para comparar.
+  - **Seu ano em livro e lugar de escuta:** gerados pela GAIA (`POST /siren/retrospectiva_texto`, GAIA 0.153.0) e guardados em `data/capas/textos.json`. Sem a GAIA, o slide não entra.
+  - **Time Machine:** cada ano lado a lado (minutos, artista, música e perfil); aparece quando o histórico tiver dois anos.
+
 ## [0.11.0] - 2026-12-06
 
 ### Adicionado
