@@ -570,7 +570,7 @@ class ControladorReproducao(QObject):
         self._pre_resolver_proxima()
 
     def proxima(self, reciclar=True):
-        """A fila local tem prioridade (docs/PLANO_SIREN.md: o SIREN manda na
+        """A fila local tem prioridade (docs/ARQUITETURA.md: o SIREN manda na
         fila, o ECHO só sugere). Com a fila vazia, continua pelo ECHO a
         partir da faixa atual (ou começa um Caos, se nada tocou ainda).
 

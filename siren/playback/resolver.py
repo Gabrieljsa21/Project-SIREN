@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Playback Resolver mínimo (docs/PLANO_SIREN.md, seção 7) - artista+título ->
+"""Playback Resolver mínimo (docs/ARQUITETURA.md) - artista+título ->
 yt-dlp -> 1 resultado -> ResolvedStream. Sem múltiplos provedores, cache ou
 fallback nesta fase; o contrato (`ResolvedStream`) é o mesmo conceito usado
 pelo Project ERIS (`eris/core/musica.py::_buscar_no_youtube`), cada

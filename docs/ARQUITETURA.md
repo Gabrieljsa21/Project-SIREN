@@ -1,0 +1,125 @@
+# Arquitetura do SIREN
+
+## Visão geral
+
+O SIREN é o player de música pessoal do ecossistema. Roda como aplicativo Qt (PySide6) em processo único, sem servidor próprio. Toca com MPV, acha o áudio com yt-dlp e guarda tudo em arquivos JSON na pasta `data/`.
+
+- **Entrada:** `siren/main.py` (`uv run siren`, `--lite` ou `--full`).
+- **`siren/core/`:** dados locais (config, playlists, favoritos, histórico, fila, sessão, cache de faixas, downloads, votos pendentes, retrospectiva).
+- **`siren/playback/`:** motor de reprodução (`player.py` com MPV, `resolver.py` com yt-dlp, `orquestrador.py`, `controlador.py`).
+- **`siren/integrations/`:** ECHO, GAIA (tradução), LOKI (eventos), LRCLIB (letras), YouTube (importação) e painel de mídia do Windows.
+- **`siren/ui/`:** janela do modo Leve (`main_window.py`) e do modo Completo (`full/`, com uma view por tela).
+- **Portas:** o SIREN não abre porta. Consome o ECHO em `127.0.0.1:8774` (`ECHO_URL`), a GAIA em `127.0.0.1:8766` (`GAIA_URL`) e envia eventos UDP ao LOKI na `8771`.
+
+Fluxo de uma faixa: a interface chama o controlador, que pede a resolução ao resolver (ou usa o arquivo baixado), entrega a URL ao MPV, grava histórico e sessão, publica eventos ao LOKI e avisa o ECHO do que foi ouvido.
+
+## Fronteira entre SIREN, ECHO e ERIS
+
+Cada projeto tem um domínio. O SIREN toca e organiza. O ECHO entende o gosto e recomenda. O ERIS toca no Discord.
+
+| Pertence ao SIREN | Pertence ao ECHO |
+|---|---|
+| fila atual | perfil musical |
+| playlists pessoais | pool pré-calculado |
+| favoritos do player | ranking e recomendações |
+| volume, posição, dispositivo de saída | Caos, Em Alta, Redescobertas |
+| histórico de reprodução local | votos usados pelo algoritmo |
+| biblioteca | sinais comportamentais (feedback passivo) |
+| configurações do player | |
+
+Regras fixas, que valem para qualquer mudança futura:
+
+- O SIREN funciona sem o ECHO. Sem ele, perde só a camada de recomendação.
+- O SIREN não reimplementa perfil musical, ranking ou recomendação. O ECHO não reimplementa fila, playlists, biblioteca nem favoritos.
+- O SIREN não compartilha infraestrutura de reprodução com o ERIS. Uma pequena duplicação do resolver é aceitável para manter os projetos independentes.
+- O SIREN nunca fala com um provedor de LLM. Qualquer recurso que precise de IA pede à GAIA, como integração opcional. Serviços que não são LLM (MyMemory, LRCLIB, yt-dlp) continuam diretos.
+- Não existe pacote Python compartilhado entre os repositórios. A comunicação é só por HTTP.
+
+O teste `tests/test_echo_client.py` garante que o SIREN não quebra quando o ECHO está fora do ar.
+
+## Stack
+
+Python, PySide6, MPV (`python-mpv`, exige `libmpv-2.dll`) e yt-dlp. Não há Tauri, Svelte nem Rust: resolveriam o mesmo problema com uma toolchain nova sem necessidade. O visual segue os padrões de GAIA, ARGUS e IRIS.
+
+## Resolver de reprodução
+
+`siren/playback/resolver.py` recebe artista e título, busca no yt-dlp, escolhe o primeiro resultado e extrai o stream. Devolve URL, título, artista, duração, capa, fonte e validade. É local ao SIREN, sem múltiplas fontes nem fallback elaborado. O `orquestrador.tocar_faixa` confere antes se a faixa foi baixada e só então resolve pela rede, o que faz o modo offline funcionar. O controlador pré-resolve a próxima faixa da fila e roda a resolução em thread, para a interface não parar.
+
+## Dois modos, um motor
+
+Decisão de 2026-09-06: o mesmo motor (MPV, resolver, orquestrador, controlador) atrás de duas janelas, nunca duas implementações de player.
+
+- **Modo Leve** (`siren/ui/main_window.py`, padrão de fábrica): miniplayer sem borda, sempre por cima, com capa no centro. Sem vidro fosco, sem animação contínua e sem telas extras. Existe para rodar ao lado de jogos sem disputar CPU e GPU.
+- **Modo Completo** (`siren/ui/full/`): estrutura do Spotify, com Início, busca no topo, biblioteca lateral e player persistente embaixo. Fila e Letras abrem pelo player. O vidro fosco usa `ui/win32_dwm.py` (ctypes puro, sem a variante Mica, que foi rejeitada).
+- `config.modo_ui` decide qual abre por padrão. `--lite` e `--full` sobrescrevem na hora, sem alterar a configuração salva.
+
+Nenhum recurso pesado (Acrylic, biblioteca, fila, letras sincronizadas) entra no modo Leve sem justificar o custo para o objetivo dele.
+
+## Controlador único
+
+`playback/controlador.py` (`ControladorReproducao`, um `QObject` sem interface) concentra fila, Caos com fila, aleatório e repetir, votos, capa, retomada da última faixa e eventos para o LOKI. As duas janelas só chamam métodos e reagem a sinais. Antes, a lógica vivia dentro da janela do Completo e o Leve tinha uma cópia mais pobre.
+
+## Troca de modo sem parar a música
+
+`ui/mode_switch.py` e `core/sessao.py`. Tocando, a janela que sai segue tocando e grava a posição várias vezes por segundo. A nova carrega o áudio, começa na posição mais recente e avisa por `data/troca_de_modo.json`. Só então a antiga fecha. Se a nova não abrir em 30 segundos, a música continua na antiga. Parada, a janela fecha na hora e a nova retoma a faixa pausada.
+
+## Favorito e voto do ECHO
+
+São dois conceitos diferentes de gostar. A estrela do player é conveniência ("quero achar esta música fácil") e não treina nada. O voto de curtir e não curtir é sinal de treino do ECHO. No modo Completo, Músicas Curtidas e Não Curtidas são playlists especiais mantidas pelos votos. A interface nunca usa um botão só para as duas ações.
+
+## Integração com o ECHO
+
+Cliente em `integrations/echo_client.py`: toda chamada devolve um valor usável e nunca deixa a exceção subir, com timeout de 15 segundos. Usa rotas que já existem no ECHO:
+
+- `POST /radar/semente` e `POST /radar/proxima`: faixa de partida e continuação do Caos;
+- `POST /radar/feedback_ao_vivo` e `POST /radar/remover_voto`: curtir, não curtir e tirar o voto;
+- `GET /perfil/voto`: voto já dado a uma faixa;
+- feedback passivo (quanto da faixa foi ouvido, ou em que segundo foi pulada), enviado ao sair da faixa;
+- listas de Em Alta, Redescobertas, artistas, informações de faixa, aprovados e desaprovados.
+
+O voto é gravado primeiro no SIREN. Se o ECHO não responde, `core/votos_pendentes.py` guarda o voto em `data/votos_pendentes.json` e reenvia quando ele voltar. Voto local ainda pendente não é sobrescrito pelo voto antigo do ECHO.
+
+Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a cada 15 segundos enquanto o ECHO não responde, depois a cada 3 minutos e ao trazer a janela para a frente (no máximo a cada 20 segundos). A aplicação é em lote (`playlists.aplicar_votos_echo`): o arquivo é lido e gravado uma vez, e só muda faixa com voto diferente.
+
+## Dados locais
+
+Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.json` (até 60 mil faixas, com `segundos` ouvidos), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
+
+## Download offline
+
+`core/downloads.py` reaproveita o resolver trocando a resolução pelo download, sem pós-processamento: fica o contêiner original (webm ou m4a), que o MPV toca direto. O manifesto fica em `data/downloads.json`. O botão de baixar está nas telas de lista (Playlists e Histórico), por `ui/full/widgets.py`, com `ui/full/download_worker.py` para não travar a janela.
+
+## Letras e tradução
+
+`integrations/lyrics.py` consulta o LRCLIB (gratuito, sem chave) e devolve linhas do LRC com tempo e texto. A tradução é sempre sob demanda, pelo botão "Traduzir", nunca automática. `integrations/traducao.py` tem três provedores em `config.traducao_provedor`: `nenhum` (padrão, o botão some), `gratis` (MyMemory) e `llm` (pede à GAIA por `POST /siren/traduzir_letra` na porta 8766).
+
+O provedor `llm` nasceu com um cliente Groq dentro do SIREN, que duplicava a rotação de contas e o cooldown da GAIA. A correção foi mover a chamada para a GAIA e criar a regra de nunca falar com LLM direto.
+
+## Importação de playlists
+
+- **YouTube:** `integrations/importador_youtube.py` lista os vídeos de uma playlist pública com yt-dlp (`extract_flat`, sem baixar). Aceita também o link de um vídeo dentro da playlist (`watch?v=...&list=...`), usando o parâmetro `list`, porque o yt-dlp trataria o link como um vídeo só.
+- **Texto:** `core/importador_texto.py` lê linhas "Artista - Título" coladas de qualquer fonte. Existe porque a API do Spotify exige assinatura Premium ativa do usuário, o mesmo motivo registrado na arquitetura do ECHO.
+
+## Histórico e Retrospectiva
+
+`core/historico_local.py` registra cada faixa tocada e, na saída, os segundos ouvidos. `core/retrospectiva.py` calcula o ano a partir dele: conta como ouvida a faixa que passou de 30 segundos e o ranking segue o tempo ouvido (a contagem simples colocava um canal de AMV com muitas faixas puladas em primeiro). Em entradas antigas sem `segundos`, o tempo é estimado pelo intervalo até a faixa seguinte, limitado pela duração em `cache_faixas`. O histórico guardava só 500 faixas até a 0.5.0; `scripts/importar_historico_logs.py` recupera as antigas a partir dos logs.
+
+## Integração com o LOKI
+
+`integrations/loki_events.py` publica por UDP local, com o schema `siren.playback.v1`, os eventos de início, pausa, retomada, progresso e término. Cada evento traz sessão, faixa e sequência, para o consumidor descartar mensagens atrasadas. Porta padrão `8771`, alterável por `LOKI_PLAYBACK_EVENT_PORT`. Com o LOKI fechado, a reprodução segue sem erro. O contrato informa só o estado musical: a decisão visual pertence ao LOKI.
+
+## Painel de mídia do Windows
+
+`integrations/midia_windows.py` (WinRT) liga as teclas multimídia e o painel de mídia do Windows, com título, artista e capa. Pode ser desligado em `teclas_multimidia`.
+
+## Janela do Completo
+
+Decisões de interface que já deram problema:
+
+- `rgba()` no QSS usa alfa de 0 a 1, não de 0 a 255. Para o clique atravessar o espaço vazio, o fundo usa `rgba(0, 0, 0, 0.004)` e a janela de topo recebe `Qt.WA_StyledBackground` (`chrome.py::configurar_janela_vidro_fosco`).
+- A janela translúcida vem desligada (`janela_translucida`): o fundo pintado já é cerca de 97% opaco e a translucidez deixava cada quadro de animação cerca de 5 vezes mais caro.
+- Os efeitos contínuos (reflexo da lua, cáusticas) só rodam com a janela em foco e música tocando.
+
+## Logs
+
+`siren/core/registro.py` grava uma linha por evento (faixa iniciada e de onde veio, Caos pedido e recebido, voto) em `logs/AAAA-MM-DD.log`, dentro da pasta do repositório, com retenção de 60 dias. Ainda não segue o padrão do ecossistema (`%LOCALAPPDATA%\Ecossistema\SIREN\Logs\`, ver `PADRAO_PROJETOS.md`).

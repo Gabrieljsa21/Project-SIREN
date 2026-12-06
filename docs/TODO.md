@@ -2,15 +2,11 @@
 
 ## Prioridade média
 
-- **Biblioteca real** (view "library" hoje é só placeholder) - artistas/
-  álbuns a partir de `historico_local.obter_artistas_mais_tocados` +
-  favoritos + playlists, não um scanner de arquivo (SIREN não tem arquivo
-  de música além do que já foi baixado). Complexidade: média. Status: não
-  iniciado.
+- **Álbuns na biblioteca** - a tela Artistas já existe; faltam os álbuns, montados a partir do histórico, dos votos e das playlists, não de um scanner de arquivos (o SIREN só tem os arquivos baixados). Complexidade: média. Status: não iniciado.
+
 ## Prioridade baixa
 
-- **Resolver avançado + múltiplas fontes + cache/fallback** (v2 do roadmap)
-  - só faz sentido depois que o resto estiver estável. Status: não
+- **Resolver avançado, múltiplas fontes, cache e fallback** - só faz sentido depois que o resto estiver estável. Status: não
   iniciado.
 - **Dividir `siren/ui/full/main_window.py`** (2026-11-09) - 1.242 linhas
   numa classe só (barra do player, sidebar, navegação, redimensionamento).

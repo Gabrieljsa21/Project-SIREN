@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Cliente HTTP pro Project ECHO (porta 8774, opcional - ver docs/PLANO_SIREN.md
+"""Cliente HTTP pro Project ECHO (porta 8774, opcional - ver docs/ARQUITETURA.md
 seção 2/8) - mesmo padrão de `assistant/integrations/echo_client.py` (GAIA):
 toda chamada devolve sempre um valor usável (nunca deixa a exceção subir),
 porque o SIREN precisa continuar funcionando com o ECHO desligado. Nenhuma
@@ -81,7 +81,7 @@ def sugerir_proxima(artista_atual, titulo_atual, excluidos=None, penalidades_ses
 
 def enviar_feedback(artista, titulo, feedback, abrir_prova=True):
     """`/radar/feedback_ao_vivo` - 👍/👎 (sinal de treino do ECHO, seção 4 do
-    docs/PLANO_SIREN.md - NUNCA confundir com favoritar (★), que é local do
+    docs/ARQUITETURA.md - NUNCA confundir com favoritar (★), que é local do
     SIREN e não passa por aqui). `feedback`: "positivo" ou "negativo".
 
     `abrir_prova=False` (importação de votos antigos, 2026-09-26): o 👎 só
