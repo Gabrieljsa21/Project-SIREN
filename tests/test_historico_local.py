@@ -26,6 +26,34 @@ def test_limite_corta_as_mais_antigas():
     assert [h["titulo"] for h in historico] == ["Song 2", "Song 3", "Song 4"]
 
 
+def test_grava_uma_linha_por_faixa_e_ignora_linha_cortada():
+    historico_mod.registrar("A", "X")
+    with open(historico_mod.ARQUIVO_HISTORICO, "a", encoding="utf-8") as f:
+        f.write('{"titulo": "corta')  # queda de energia no meio da gravação
+    historico_mod.registrar("B", "Y")
+    assert [h["titulo"] for h in historico_mod.carregar()] == ["A", "B"]
+
+
+def test_migra_o_json_antigo():
+    import json
+    import os
+    with open(historico_mod.ARQUIVO_LEGADO, "w", encoding="utf-8") as f:
+        json.dump([{"titulo": "Velha", "artista": "X", "origem": "caos", "tocado_em": "2026-10-01T10:00:00"}], f)
+    historico_mod.registrar("Nova", "Y")
+    assert [h["titulo"] for h in historico_mod.carregar()] == ["Velha", "Nova"]
+    assert not os.path.exists(historico_mod.ARQUIVO_LEGADO)
+    assert os.path.exists(historico_mod.ARQUIVO_LEGADO + ".migrado")
+
+
+def test_segundos_reescreve_so_a_ultima_linha():
+    historico_mod.registrar("A", "X")
+    historico_mod.registrar("B", "Y")
+    historico_mod.registrar_segundos("B", "Y", 61.6)
+    historico_mod.registrar("C", "Z")
+    historico = historico_mod.carregar()
+    assert [h.get("segundos") for h in historico] == [None, 62, None]
+
+
 def test_artistas_mais_tocados():
     historico_mod.registrar("A1", "MF DOOM")
     historico_mod.registrar("A2", "MF DOOM")

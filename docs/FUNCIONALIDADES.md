@@ -23,7 +23,7 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 
 Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a biblioteca de playlists, com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
 
-- **Início:** atalhos para tocar e abrir playlists e iniciar o Caos.
+- **Início:** atalhos para tocar e abrir playlists e iniciar o Caos. Em dezembro e janeiro, um cartão abre a Retrospectiva do ano.
 - **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
 - **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
 - **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
@@ -33,7 +33,7 @@ Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a bibl
 - **Colar playlist (texto):** linhas "Artista - Título" de qualquer origem.
 - **Fila:** arrastar para mudar a ordem; o menu "Colunas" escolhe álbum, origem, adicionada em e duração. Vazia, sugere tocar uma playlist ou pedir Caos.
 - **Letras:** letra sincronizada do LRCLIB, que acompanha a música. O botão "Traduzir" só aparece se a tradução estiver ligada na configuração.
-- **Retrospectiva:** sete telas em sequência (abertura, minutos ouvidos, artista do ano, músicas, mês e horário de pico, perfil de escuta e resumo), com navegação por clique nas metades da tela ou setas. Botões trocam o ano quando o histórico cobre mais de um. O resumo traz "Tocar top 50" e "Salvar playlist".
+- **Retrospectiva:** telas em sequência (abertura, minutos ouvidos, artista do ano com foto, músicas com capa, mês e horário de pico, gênero do ano quando o ECHO responde, perfil de escuta e resumo), com navegação por clique nas metades da tela ou setas. Botões trocam o ano quando o histórico cobre mais de um. O resumo traz "Tocar top 50", "Salvar playlist" e "Compartilhar" (imagem salva em Imagens e copiada). Canais de AMV não entram no ranking de artistas.
 - Um indicador mostra se o ECHO está disponível.
 - Efeitos visuais (gota d'água no clique, reflexo da lua e cáusticas) podem ser desligados na configuração.
 

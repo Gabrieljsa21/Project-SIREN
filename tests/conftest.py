@@ -17,7 +17,9 @@ from siren.core import votos_pendentes as votos_pendentes_mod
 @pytest.fixture(autouse=True)
 def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(favoritos_mod, "ARQUIVO_FAVORITOS", str(tmp_path / "favoritos.json"))
-    monkeypatch.setattr(historico_mod, "ARQUIVO_HISTORICO", str(tmp_path / "historico_local.json"))
+    monkeypatch.setattr(historico_mod, "ARQUIVO_HISTORICO", str(tmp_path / "historico_local.jsonl"))
+    monkeypatch.setattr(historico_mod, "ARQUIVO_LEGADO", str(tmp_path / "historico_local.json"))
+    monkeypatch.setattr(historico_mod, "_contagem", None)
     monkeypatch.setattr(playlists_mod, "ARQUIVO_PLAYLISTS", str(tmp_path / "playlists.json"))
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from siren.core import playlists as playlists_mod
+from siren.core import retrospectiva as retro_mod
 from siren.integrations import echo_client
 from siren.ui.full import arte, icones, neon, styles
 
@@ -168,6 +169,55 @@ class CartaoPlaylist(_Clicavel):
         pintor.setClipping(False)
         pintor.setPen(QPen(QColor(styles.COR_BIOLUM) if self._hover else QColor(150, 180, 255, 40), 1))
         pintor.setBrush(Qt.NoBrush)
+        pintor.drawPath(caminho)
+
+
+class CartaoRetrospectiva(_Clicavel):
+    """Chamada da Retrospectiva no topo da Início em dezembro e janeiro,
+    como o banner da retrospectiva do Spotify."""
+    RAIO = 16
+
+    def __init__(self, ano, ao_abrir, parent=None):
+        super().__init__(lambda: ao_abrir(ano), parent)
+        self.setFixedHeight(104)
+        textos = QVBoxLayout()
+        textos.setSpacing(0)
+        sobrelinha = _rotulo("SUA RETROSPECTIVA", "rotuloSobrelinha")
+        sobrelinha.setStyleSheet("color: rgba(255, 255, 255, 0.78); font-size: 11px; font-weight: 700;")
+        titulo = _rotulo(str(ano), "tituloRetrospectiva")
+        titulo.setStyleSheet(
+            "font-family: 'Segoe UI Variable Display', 'Segoe UI'; font-size: 34px; font-weight: 800; color: white;"
+        )
+        textos.addStretch()
+        textos.addWidget(sobrelinha)
+        textos.addWidget(titulo)
+        textos.addStretch()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(24, 10, 26, 10)
+        layout.setSpacing(18)
+        layout.addWidget(_rotulo_icone("brilho", styles.COR_OURO, 34))
+        layout.addLayout(textos)
+        layout.addSpacing(12)
+        legenda = _rotulo("Minutos, artistas e músicas do seu ano.", "textoRetrospectiva")
+        legenda.setStyleSheet("color: rgba(255, 255, 255, 0.85); font-size: 14px; font-weight: 600;")
+        layout.addWidget(legenda, stretch=1)
+        layout.addWidget(_rotulo_icone("seta_direita", "#ffffff", 22))
+        neon.aplicar(self)
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        retangulo = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        caminho = QPainterPath()
+        caminho.addRoundedRect(retangulo, self.RAIO, self.RAIO)
+        gradiente = QLinearGradient(0, 0, retangulo.width(), retangulo.height())
+        gradiente.setColorAt(0, QColor("#1d4ed8"))
+        gradiente.setColorAt(0.55, QColor("#7c3aed"))
+        gradiente.setColorAt(1, QColor("#be185d"))
+        pintor.fillPath(caminho, gradiente)
+        if self._hover:
+            pintor.fillPath(caminho, QColor(255, 255, 255, 18))
+        pintor.setPen(QPen(QColor(styles.COR_BIOLUM) if self._hover else QColor(255, 255, 255, 40), 1))
         pintor.drawPath(caminho)
 
 
@@ -383,9 +433,10 @@ class _Secao(QWidget):
 class ViewInicio(QWidget):
     """Equivalente à Home do Spotify, alimentada pela inteligência do ECHO."""
 
-    def __init__(self, ao_tocar, ao_abrir_playlist, ao_iniciar_caos, ao_tocar_playlist):
+    def __init__(self, ao_tocar, ao_abrir_playlist, ao_iniciar_caos, ao_tocar_playlist, ao_abrir_retrospectiva=None):
         super().__init__()
         self._ao_tocar = ao_tocar
+        self._ao_abrir_retrospectiva = ao_abrir_retrospectiva
         self._ao_abrir_playlist = ao_abrir_playlist
         self._ao_iniciar_caos = ao_iniciar_caos
         self._ao_tocar_playlist = ao_tocar_playlist
@@ -408,6 +459,10 @@ class ViewInicio(QWidget):
         cabecalho.addWidget(_rotulo(self._saudacao(), "tituloHome"))
         cabecalho.addWidget(_rotulo("Que tal continuar ouvindo algo incrível?", "subtituloHome"))
         layout.addLayout(cabecalho)
+
+        self._lugar_retrospectiva = QVBoxLayout()
+        self._lugar_retrospectiva.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(self._lugar_retrospectiva)
 
         self._grade_atalhos = QGridLayout()
         self._grade_atalhos.setHorizontalSpacing(18)
@@ -507,7 +562,19 @@ class ViewInicio(QWidget):
             CartaoVazio("Ainda não há músicas para redescobrir.", "Suas músicas ouvidas recentemente aparecerão aqui."),
         )
 
+    def _preencher_retrospectiva(self):
+        """Cartão só em dezembro e janeiro, e só se o ano teve música."""
+        while self._lugar_retrospectiva.count():
+            item = self._lugar_retrospectiva.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        ano = retro_mod.ano_em_destaque()
+        if ano is None or self._ao_abrir_retrospectiva is None or ano not in retro_mod.anos_disponiveis():
+            return
+        self._lugar_retrospectiva.addWidget(CartaoRetrospectiva(ano, self._ao_abrir_retrospectiva))
+
     def atualizar(self):
+        self._preencher_retrospectiva()
         self._preencher_atalhos()
         if self._worker is not None and self._worker.isRunning():
             return

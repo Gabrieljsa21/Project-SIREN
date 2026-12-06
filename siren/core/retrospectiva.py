@@ -5,12 +5,19 @@ local de reprodução (`core/historico_local.py`).
 Tempo ouvido de cada faixa: o campo `segundos` quando o player registrou
 (desde a 0.6.0); nas entradas mais antigas, estimado pelo intervalo até a
 faixa seguinte, limitado pela duração conhecida da faixa
-(`core/cache_faixas.py`). Sem nenhuma das duas, conta uma duração típica."""
+(`core/cache_faixas.py`). Sem nenhuma das duas, conta uma duração típica.
+
+Entradas com `sem_hora` (escutas antigas trazidas do ECHO, só com o dia)
+contam em tudo, menos no horário de pico. Canais de AMV (os artistas da
+playlist "AMVs") e "Desconhecido" contam nos minutos e nas músicas, mas
+ficam fora do ranking de artistas: o canal não é quem canta."""
+import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import historico_local as historico_mod
+from siren.core import playlists as playlists_mod
 
 DURACAO_TIPICA = 210  # segundos, para faixa sem duração conhecida
 INTERVALO_MAXIMO = 2 * 3600  # acima disso entre duas faixas, a sessão já tinha acabado
@@ -21,6 +28,55 @@ MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
          "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
 
 PERIODOS = [(0, 6, "madrugada"), (6, 12, "manhã"), (12, 18, "tarde"), (18, 24, "noite")]
+
+PLAYLIST_AMVS = "AMVs"
+ARTISTAS_DESCONHECIDOS = {"desconhecido", "amv"}
+
+# Tags do Last.fm que não são gênero.
+TAGS_IGNORADAS = {
+    "seen live", "favorites", "favourite", "favorite", "female vocalists", "male vocalists",
+    "female vocalist", "male vocalist", "under 2000 listeners", "beautiful", "awesome", "love",
+    "brazil", "brazilian", "british", "american", "japanese", "korean", "usa", "uk",
+}
+RE_DECADA = re.compile(r"^\d0s$|^\d{4}s?$")
+PESOS_TAG = (1.0, 0.6, 0.35)  # a primeira tag do artista pesa mais que as seguintes
+
+
+def ano_em_destaque(hoje=None):
+    """Ano que a tela Início destaca: o atual em dezembro, o anterior em
+    janeiro; `None` no resto do ano."""
+    hoje = hoje or date.today()
+    if hoje.month == 12:
+        return hoje.year
+    if hoje.month == 1:
+        return hoje.year - 1
+    return None
+
+
+def artistas_sem_ranking():
+    """Canais de AMV (artistas da playlist "AMVs") e artista desconhecido,
+    em minúsculas."""
+    try:
+        canais = {f["artista"].strip().lower() for f in playlists_mod.obter_faixas(PLAYLIST_AMVS)}
+    except Exception:
+        canais = set()
+    return canais | ARTISTAS_DESCONHECIDOS
+
+
+def top_generos(minutos_por_artista, generos_por_artista, limite=TOP):
+    """Gêneros mais ouvidos, ponderados pelos minutos de cada artista.
+    `generos_por_artista`: {nome em minúsculas: [tags do Last.fm]}.
+    Devolve [{"nome", "fatia"}], com a fatia em fração de 0 a 1."""
+    peso = Counter()
+    for nome, minutos in minutos_por_artista.items():
+        tags = [t.strip().lower() for t in generos_por_artista.get(nome.lower(), [])
+                if t.strip().lower() not in TAGS_IGNORADAS and not RE_DECADA.match(t.strip().lower())]
+        for tag, fator in zip(tags, PESOS_TAG):
+            peso[tag] += minutos * fator
+    total = sum(peso.values())
+    if not total:
+        return []
+    return [{"nome": nome, "fatia": valor / total} for nome, valor in peso.most_common(limite)]
 
 
 def _quando(entrada):
@@ -81,7 +137,7 @@ def _perfil(r):
     plays = r["total_faixas"]
     madrugada = r["por_periodo"].get("madrugada", 0)
     top_artista = r["top_artistas"][0] if r["top_artistas"] else None
-    if madrugada / plays >= 0.3:
+    if madrugada / max(1, sum(r["por_periodo"].values())) >= 0.3:
         return "Coruja", "Boa parte do seu ano tocou de madrugada."
     if top_artista and top_artista["faixas"] / plays >= 0.12:
         return "Fiel", f"Você sempre volta para {top_artista['nome']}."
@@ -92,9 +148,12 @@ def _perfil(r):
     return "Eclético", "Um pouco de tudo, sem pressa."
 
 
-def calcular(ano, historico=None, duracao=_duracao_cache):
-    """Resumo do ano, ou `None` se nada tocou nele."""
+def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
+    """Resumo do ano, ou `None` se nada tocou nele. `sem_ranking`: artistas
+    (em minúsculas) que ficam fora do ranking de artistas; por padrão,
+    `artistas_sem_ranking()`."""
     historico = historico_mod.carregar() if historico is None else historico
+    sem_ranking = artistas_sem_ranking() if sem_ranking is None else sem_ranking
     entradas = sorted((e for e in historico if _quando(e)), key=_quando)
     segundos = estimar_segundos(entradas, duracao)
     do_ano = [(e, s) for e, s in zip(entradas, segundos) if _quando(e).year == ano]
@@ -118,16 +177,20 @@ def calcular(ano, historico=None, duracao=_duracao_cache):
         nomes.setdefault(chave_artista, artista)
         nomes.setdefault(chave_faixa, (entrada["titulo"].strip(), artista))
         ouvida = seg >= MINIMO_PARA_CONTAR
-        for alvo in (por_artista[chave_artista], por_faixa[chave_faixa]):
+        alvos = [por_faixa[chave_faixa]]
+        if chave_artista not in sem_ranking:
+            alvos.append(por_artista[chave_artista])
+        for alvo in alvos:
             alvo["faixas"] += ouvida
             alvo["segundos"] += seg
         por_mes[quando.month - 1] += seg
         por_dia[quando.date()] += seg
         if ouvida:
             ouvidas += 1
-            por_hora[quando.hour] += 1
-            por_periodo[_periodo(quando.hour)] += 1
             por_origem[(entrada.get("origem") or "outra").split(":")[0]] += 1
+            if not entrada.get("sem_hora"):
+                por_hora[quando.hour] += 1
+                por_periodo[_periodo(quando.hour)] += 1
     if not ouvidas:
         return None
 
@@ -145,7 +208,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache):
     ]
     mes_top = max(range(12), key=lambda m: por_mes[m])
     dia_recorde, seg_recorde = por_dia.most_common(1)[0]
-    hora_pico = por_hora.most_common(1)[0][0]
+    hora_pico = por_hora.most_common(1)[0][0] if por_hora else None
 
     resultado = {
         "ano": ano,
@@ -160,8 +223,9 @@ def calcular(ano, historico=None, duracao=_duracao_cache):
         "minutos_por_mes": [s // 60 for s in por_mes],
         "mes_top": {"nome": MESES[mes_top], "minutos": por_mes[mes_top] // 60},
         "dia_recorde": {"data": dia_recorde, "minutos": seg_recorde // 60},
+        "minutos_por_artista": {nomes[chave]: v["segundos"] // 60 for chave, v in por_artista.items()},
         "hora_pico": hora_pico,
-        "periodo_pico": _periodo(hora_pico),
+        "periodo_pico": _periodo(hora_pico) if hora_pico is not None else None,
         "por_periodo": dict(por_periodo),
         "por_origem": dict(por_origem),
         "primeira_faixa": {"titulo": do_ano[0][0]["titulo"], "artista": do_ano[0][0]["artista"],

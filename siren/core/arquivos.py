@@ -14,13 +14,17 @@ TENTATIVAS_TROCA = 5
 
 
 def gravar_json(caminho, dados):
+    gravar_texto(caminho, json.dumps(dados, ensure_ascii=False, indent=2))
+
+
+def gravar_texto(caminho, texto):
     os.makedirs(os.path.dirname(caminho) or ".", exist_ok=True)
     # pid + thread no nome: dois processos (troca de modo) ou duas threads
     # nunca escrevem no mesmo temporário.
     temporario = f"{caminho}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
         with open(temporario, "w", encoding="utf-8") as f:
-            json.dump(dados, f, ensure_ascii=False, indent=2)
+            f.write(texto)
         _trocar(temporario, caminho)
     finally:
         if os.path.exists(temporario):

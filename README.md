@@ -16,18 +16,20 @@ Player de música para desktop com dois modos de interface, biblioteca, playlist
 - troca entre os modos sem parar a música, e a última faixa volta pausada ao reabrir;
 - teclas multimídia do teclado e painel de mídia do Windows (título, artista e capa);
 - favoritos, playlists, fila e histórico locais;
-- Retrospectiva do ano, no estilo da do Spotify (minutos, artistas, músicas, mês e horário, perfil de escuta), com o top 50 para tocar ou salvar como playlist;
+- Retrospectiva do ano, no estilo da do Spotify (minutos, artistas com foto, músicas com capa, gênero, mês e horário, perfil de escuta), com o top 50 para tocar ou salvar como playlist e uma imagem para compartilhar;
 - letras sincronizadas e download para uso offline.
 
 ### Retrospectiva
 
-Fica no item "Retrospectiva" da barra lateral do modo Completo e é calculada do histórico local (`data/historico_local.json`), que guarda até 60 mil faixas. Conta como ouvida a faixa que passou de 30 s, e o ranking segue o tempo ouvido. Desde a 0.6.0 o player grava quantos segundos de cada faixa foram ouvidos; nas entradas mais antigas, o tempo é estimado pelo intervalo até a faixa seguinte, limitado pela duração da faixa.
+Fica no item "Retrospectiva" da barra lateral do modo Completo (e num cartão do Início em dezembro e janeiro) e é calculada do histórico local (`data/historico_local.jsonl`, uma faixa por linha), que guarda até 60 mil faixas. Fotos e capas vêm do Deezer e ficam em `data/capas/`; o slide de gênero depende do ECHO no ar. Conta como ouvida a faixa que passou de 30 s, e o ranking segue o tempo ouvido. Desde a 0.6.0 o player grava quantos segundos de cada faixa foram ouvidos; nas entradas mais antigas, o tempo é estimado pelo intervalo até a faixa seguinte, limitado pela duração da faixa.
 
 Até a 0.5.0 o histórico guardava só 500 faixas. Para recuperar as antigas a partir dos logs diários, feche o SIREN e rode da raiz do repositório:
 
 ```powershell
 uv run python scripts/importar_historico_logs.py
 ```
+
+Outros dois scripts, também com o SIREN fechado e com `--simular` para só ver o resultado: `scripts/corrigir_amv_historico.py` troca entradas de AMV conhecidas pela música oficial, e `scripts/importar_escutas_echo.py` traz as escutas que o ECHO registrou antes do histórico local começar.
 
 O script não duplica faixas e guarda uma cópia do histórico anterior em `data/backups/`.
 

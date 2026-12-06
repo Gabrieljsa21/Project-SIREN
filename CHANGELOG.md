@@ -4,6 +4,23 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-06
+
+### Adicionado
+
+- **Fotos e capas na Retrospectiva** - foto do artista do ano e dos quatro seguintes, capa de cada música do top 5 e foto no resumo. Vêm da API pública do Deezer, sem chave (`integrations/capas.py`), aceitas só quando o nome do artista bate, e ficam guardadas em `data/capas/`. Sem rede, o slide aparece sem imagem e tenta de novo na próxima vez; "não achou" fica guardado por 30 dias.
+- **Slide de gênero do ano** - os gêneros dos 50 artistas mais ouvidos vêm do ECHO (rota `GET /generos`, ECHO 0.6.0), pesados pelos minutos de cada artista; tags que não são gênero ("seen live", país, década) ficam de fora. Com o ECHO fora do ar, o slide não aparece.
+- **Compartilhar** - botão no resumo que salva "SIREN Retrospectiva AAAA.png" (quadrada, 720 px) em Imagens e copia a imagem para a área de transferência.
+- **Cartão da Retrospectiva no Início** - em dezembro destaca o ano atual e em janeiro o que acabou; o clique abre a Retrospectiva naquele ano.
+- **`scripts/corrigir_amv_historico.py`** - troca 25 entradas de AMV conhecidas (canal e nome do vídeo) pelo artista e título oficiais, com cópia do histórico antes.
+- **`scripts/importar_escutas_echo.py`** - traz as escutas registradas pelo ECHO antes do primeiro dia do histórico local. Elas só têm o dia, então entram com `sem_hora` e ficam fora do horário de pico.
+
+### Alterado
+
+- **Histórico em JSON Lines** (`data/historico_local.jsonl`) - cada faixa nova é acrescentada ao fim e o tempo ouvido reescreve só a última linha; antes o arquivo inteiro (até 8 MB) era regravado a cada faixa. Linha cortada por queda de energia é ignorada. O `historico_local.json` antigo é convertido na primeira leitura e fica como `.json.migrado`.
+- **Canais de AMV fora do ranking de artistas** - os artistas da playlist "AMVs" e "Desconhecido" continuam somando minutos e músicas, mas não disputam o artista do ano.
+- O artista do ano mostra a foto acima do nome, e o vermelho do slide trocou o âmbar puxado para o marrom.
+
 ## [0.8.0] - 2026-12-06
 
 ### Alterado

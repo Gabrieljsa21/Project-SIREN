@@ -112,3 +112,65 @@ def test_importador_le_log_e_nao_duplica(tmp_path):
     juntado, novas = importador.juntar(existente, do_log)
     assert novas == 1
     assert [e["titulo"] for e in juntado] == ["Envelheço na cidade", "Lips of an Angel"]
+
+
+def test_sem_hora_fica_fora_do_horario_e_amv_fora_do_ranking():
+    historico = [
+        _entrada("Velha", "Banda", "2026-03-01T12:00:00", segundos=600),
+        _entrada("Gurenge", "Canal AMV", "2026-03-02T23:00:00", segundos=900),
+        _entrada("Nova", "Banda", "2026-03-03T23:10:00", segundos=300),
+    ]
+    historico[0]["sem_hora"] = True
+    r = retro_mod.calcular(2026, historico, _sem_duracao, sem_ranking={"canal amv"})
+    assert [a["nome"] for a in r["top_artistas"]] == ["Banda"]
+    assert r["minutos"] == 30  # o canal conta nos minutos
+    assert r["periodo_pico"] == "noite"  # a escuta sem hora não puxa para a tarde
+    assert r["minutos_por_artista"] == {"Banda": 15}
+
+
+def test_canais_da_playlist_amvs_ficam_sem_ranking():
+    from siren.core import playlists as playlists_mod
+    playlists_mod.adicionar_faixa(retro_mod.PLAYLIST_AMVS, "Gurenge", "Canal AMV")
+    assert "canal amv" in retro_mod.artistas_sem_ranking()
+    assert "desconhecido" in retro_mod.artistas_sem_ranking()
+
+
+def test_top_generos_pondera_minutos_e_ignora_tags_que_nao_sao_genero():
+    generos = {
+        "banda": ["seen live", "rock", "80s", "pop"],
+        "dj": ["electronic"],
+    }
+    top = retro_mod.top_generos({"Banda": 100, "DJ": 30}, generos)
+    assert [g["nome"] for g in top] == ["rock", "pop", "electronic"]
+    assert abs(sum(g["fatia"] for g in top) - 1) < 1e-9
+    assert retro_mod.top_generos({"X": 10}, {}) == []
+
+
+def test_ano_em_destaque():
+    assert retro_mod.ano_em_destaque(date(2026, 12, 6)) == 2026
+    assert retro_mod.ano_em_destaque(date(2027, 1, 15)) == 2026
+    assert retro_mod.ano_em_destaque(date(2026, 6, 1)) is None
+
+
+def test_corrigir_amv_troca_so_pares_conhecidos():
+    import corrigir_amv_historico as corretor
+    historico = [_entrada("Giants", "NCS", "2026-10-01T10:00:00"), _entrada("Outra", "NCS", "2026-10-01T10:05:00")]
+    trocadas = corretor.corrigir(historico, {("NCS", "Giants"): ("V O E", "Giants")})
+    assert trocadas == 1
+    assert historico[0]["artista"] == "V O E" and historico[1]["artista"] == "NCS"
+
+
+def test_importar_escutas_echo_converte_so_as_anteriores():
+    import importar_escutas_echo as importador_echo
+    eventos = [
+        {"titulo": "A", "artista": "X", "registrado_em": "2026-09-01T00:00:00", "pulado": True,
+         "momento_do_skip_segundos": 42},
+        {"titulo": "B", "artista": "Y", "registrado_em": "2026-09-02T00:00:00", "fracao_tocada": 0.5},
+        {"titulo": "C", "artista": "Z", "registrado_em": "2026-10-06T00:00:00"},
+        {"titulo": "", "artista": "Z", "registrado_em": "2026-09-03T00:00:00"},
+    ]
+    entradas = importador_echo.converter(eventos, "2026-10-06", duracao=lambda t, a: 200)
+    assert [e["titulo"] for e in entradas] == ["A", "B"]
+    assert [e["segundos"] for e in entradas] == [42, 100]
+    assert entradas[0]["tocado_em"] == "2026-09-01T12:00:00" and entradas[0]["sem_hora"]
+    assert entradas[0]["origem"] == "echo"
