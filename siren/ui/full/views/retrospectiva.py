@@ -31,6 +31,8 @@ INFO_RETROSPECTIVA = (
     "Canais de AMV ficam fora do ranking de artistas. Fotos e capas vêm do Deezer; gêneros, do ECHO."
 )
 TOP_PARA_TOCAR = 50
+LARGURA_CONTEUDO = 760  # pixels lógicos; o resto do palco fica para o fundo
+LARGURA_GRAFICOS = 1400  # slide do ritmo: com espaço, mostra também as horas do dia
 TAMANHO_IMAGEM = 720  # lado da imagem de Compartilhar, em pixels lógicos
 ARTISTAS_PARA_GENERO = 50  # limite do ECHO por chamada; o resto quase não pesa na conta
 
@@ -129,34 +131,75 @@ class _ExtrasWorker(QThread):
         self.pronto.emit({"fotos": fotos, "capas": capas, "generos": generos})
 
 
-class _BarrasMeses(QWidget):
-    """Minutos por mês; o mês mais ouvido em dourado."""
+class _Barras(QWidget):
+    """Barras verticais com rótulo embaixo e, se houver, o valor em cima.
+    A barra de `destaque` fica em dourado; as outras, em branco suave."""
 
-    def __init__(self, minutos_por_mes):
+    def __init__(self, valores, rotulos, destaque, textos=None, largura_max=56):
         super().__init__()
-        self._valores = minutos_por_mes
-        self.setMinimumHeight(150)
+        self._valores, self._rotulos, self._destaque = valores, rotulos, destaque
+        self._textos, self._largura_max = textos, largura_max
+        self.setMinimumHeight(170)
 
     def paintEvent(self, _evento):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
         largura, altura = self.width(), self.height()
+        topo_livre = 22 if self._textos else 4
         base = altura - 22
         maior = max(self._valores) or 1
-        passo = largura / 12
-        barra = min(34.0, passo * 0.62)
-        topo = self._valores.index(max(self._valores))
+        passo = largura / len(self._valores)
+        barra = min(self._largura_max, passo * 0.62)
         pintor.setFont(QFont("Segoe UI", 9, QFont.DemiBold))
-        for mes, valor in enumerate(self._valores):
-            x = passo * mes + (passo - barra) / 2
-            h = max(3.0, (base - 6) * valor / maior) if valor else 3.0
-            cor = QColor(styles.COR_OURO) if mes == topo and valor else QColor(255, 255, 255, 70 if valor else 30)
+        for i, valor in enumerate(self._valores):
+            x = passo * i + (passo - barra) / 2
+            h = max(3.0, (base - topo_livre) * valor / maior) if valor else 3.0
+            destaque = i == self._destaque
+            cor = QColor(styles.COR_OURO) if destaque else QColor(255, 255, 255, 80 if valor else 30)
             caminho = QPainterPath()
             caminho.addRoundedRect(QRectF(x, base - h, barra, h), 5, 5)
             pintor.fillPath(caminho, cor)
-            pintor.setPen(QColor(styles.COR_TEXTO if mes == topo else styles.COR_TEXTO_FRACO))
-            pintor.drawText(QRectF(passo * mes, base + 4, passo, 18), Qt.AlignCenter, retro_mod.MESES[mes][0])
+            pintor.setPen(QColor(styles.COR_TEXTO if destaque else styles.COR_TEXTO_FRACO))
+            if self._rotulos[i]:
+                pintor.drawText(QRectF(passo * i - 10, base + 4, passo + 20, 18), Qt.AlignCenter, self._rotulos[i])
+            if self._textos and valor:
+                pintor.drawText(QRectF(passo * i - 10, base - h - 20, passo + 20, 18), Qt.AlignCenter, self._textos[i])
         pintor.end()
+
+
+def _barras_meses(minutos_por_mes, mes_top):
+    """Só do primeiro ao último mês com música: o ano de quem começou em
+    outubro não vira nove barras vazias."""
+    com_musica = [m for m, v in enumerate(minutos_por_mes) if v]
+    inicio, fim = (com_musica[0], com_musica[-1]) if com_musica else (0, 11)
+    meses = range(inicio, fim + 1)
+    return _Barras(
+        [minutos_por_mes[m] for m in meses],
+        [retro_mod.MESES[m][:3] for m in meses],
+        mes_top - inicio,
+        [_horas(minutos_por_mes[m]) if minutos_por_mes[m] >= 60 else f"{minutos_por_mes[m]} min" for m in meses],
+    )
+
+
+class _GraficosRitmo(QWidget):
+    """Meses e, com largura sobrando, as horas do dia ao lado."""
+
+    LARGURA_PARA_HORAS = 900
+
+    def __init__(self, meses, horas):
+        super().__init__()
+        linha = QHBoxLayout(self)
+        linha.setContentsMargins(0, 0, 0, 0)
+        linha.setSpacing(48)
+        self._horas = horas
+        linha.addWidget(meses, stretch=2)
+        if horas is not None:
+            linha.addWidget(horas, stretch=3)
+
+    def resizeEvent(self, evento):
+        if self._horas is not None:
+            self._horas.setVisible(self.width() >= self.LARGURA_PARA_HORAS)
+        super().resizeEvent(evento)
 
 
 class _BarraFatia(QWidget):
@@ -344,7 +387,9 @@ class ViewRetrospectiva(QWidget):
             telas = [self._tela_abertura(d), self._tela_minutos(d)]
             if d["top_artistas"]:
                 telas.append(self._tela_artista(d))
-            telas += [self._tela_musicas(d), self._tela_ritmo(d), self._tela_perfil(d), self._tela_resumo(d)]
+            if d["top_faixas"]:
+                telas.append(self._tela_musicas(d))
+            telas += [self._tela_ritmo(d), self._tela_perfil(d), self._tela_resumo(d)]
         self._telas = []
         for tela in telas:
             self._inserir_tela(len(self._telas), tela)
@@ -353,7 +398,7 @@ class ViewRetrospectiva(QWidget):
         self._mostrar(animar=False)
 
     def _inserir_tela(self, posicao, tela):
-        tela.layout().addStretch(1)
+        tela.layout_conteudo.addStretch(1)
         self._telas.insert(posicao, tela)
         self._pilha.insertWidget(posicao, tela)
 
@@ -431,15 +476,24 @@ class ViewRetrospectiva(QWidget):
     # ---------------- telas ----------------
 
     @staticmethod
-    def _tela(chave):
+    def _tela(chave, largura=None):
         """Conteúdo centralizado na vertical por espaçadores (alinhar o
-        layout encolheria os textos até a largura mínima)."""
+        layout encolheria os textos até a largura mínima) e com largura
+        máxima: em tela cheia, o play de cada música ficava do outro lado
+        da janela, longe do nome dela."""
         tela = QWidget()
         tela.chave = chave
-        layout = QVBoxLayout(tela)
-        layout.setContentsMargins(56, 52, 56, 40)
+        externo = QHBoxLayout(tela)
+        externo.setContentsMargins(56, 52, 56, 40)
+        conteudo = QWidget()
+        conteudo.setMaximumWidth(largura or LARGURA_CONTEUDO)
+        externo.addWidget(conteudo, stretch=1)
+        externo.addStretch(0)
+        layout = QVBoxLayout(conteudo)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         layout.addStretch(1)
+        tela.layout_conteudo = layout
         return tela, layout
 
     def _foto(self, nome, tamanho):
@@ -516,12 +570,22 @@ class ViewRetrospectiva(QWidget):
         return tela
 
     def _tela_ritmo(self, d):
-        tela, layout = self._tela("ritmo")
+        tela, layout = self._tela("ritmo", LARGURA_GRAFICOS)
         layout.addWidget(_rotulo("O mês mais musical foi", 22, 600, styles.COR_LUAR))
         layout.addWidget(_rotulo(d["mes_top"]["nome"], 64, 800, display=True))
         layout.addWidget(_rotulo(f"{_horas(d['mes_top']['minutos'])} de música.", 18, 600, styles.COR_OURO))
         layout.addSpacing(18)
-        layout.addWidget(_BarrasMeses(d["minutos_por_mes"]))
+        mes_top = retro_mod.MESES.index(d["mes_top"]["nome"])
+        horas = None
+        if d["hora_pico"] is not None:
+            caixa = QWidget()
+            coluna = QVBoxLayout(caixa)
+            coluna.setContentsMargins(0, 0, 0, 0)
+            coluna.addWidget(_rotulo("HORAS DO DIA", 12, 700, styles.COR_TEXTO_FRACO))
+            coluna.addWidget(_Barras(d["faixas_por_hora"], [f"{h}h" if h % 3 == 0 else "" for h in range(24)],
+                                     d["hora_pico"], largura_max=18))
+            horas = caixa
+        layout.addWidget(_GraficosRitmo(_barras_meses(d["minutos_por_mes"], mes_top), horas))
         if d["hora_pico"] is not None:
             layout.addSpacing(10)
             layout.addWidget(_rotulo(
@@ -563,7 +627,7 @@ class ViewRetrospectiva(QWidget):
 
     def _tela_resumo(self, d):
         tela, layout = self._tela("resumo")
-        layout.setContentsMargins(56, 48, 56, 32)
+        tela.layout().setContentsMargins(56, 48, 56, 32)
         topo = QHBoxLayout()
         topo.setSpacing(18)
         if d["top_artistas"]:

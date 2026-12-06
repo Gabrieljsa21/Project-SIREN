@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "scr
 import importar_historico_logs as importador  # noqa: E402
 
 
-def _entrada(titulo, artista, quando, segundos=None, origem="caos"):
+def _entrada(titulo, artista, quando, segundos=None, origem="busca"):
     entrada = {"titulo": titulo, "artista": artista, "origem": origem, "tocado_em": quando}
     if segundos is not None:
         entrada["segundos"] = segundos
@@ -174,3 +174,37 @@ def test_importar_escutas_echo_converte_so_as_anteriores():
     assert [e["segundos"] for e in entradas] == [42, 100]
     assert entradas[0]["tocado_em"] == "2026-09-01T12:00:00" and entradas[0]["sem_hora"]
     assert entradas[0]["origem"] == "echo"
+
+
+def test_ranking_conta_so_escolhidas_ou_curtidas():
+    historico = [
+        _entrada("Aleatoria", "Caos Band", "2026-04-01T10:00:00", segundos=900, origem="caos"),
+        _entrada("Curtida", "Caos Band 2", "2026-04-01T10:20:00", segundos=300, origem="caos"),
+        _entrada("Buscada", "Escolhida", "2026-04-01T10:30:00", segundos=200, origem="busca"),
+    ]
+    curtidas = {("caos band 2", "curtida")}
+    r = retro_mod.calcular(2026, historico, _sem_duracao, sem_ranking=set(), curtidas=curtidas)
+    assert [a["nome"] for a in r["top_artistas"]] == ["Caos Band 2", "Escolhida"]
+    assert [f["titulo"] for f in r["top_faixas"]] == ["Curtida", "Buscada"]
+    assert r["minutos"] == (900 + 300 + 200) // 60  # minutos contam tudo
+    assert r["artistas_distintos"] == 3
+    faixas = retro_mod.faixas_mais_tocadas(2026, historico=historico, duracao=_sem_duracao, curtidas=curtidas)
+    assert [f["titulo"] for f in faixas] == ["Curtida", "Buscada"]
+
+
+def test_curtidas_vem_da_playlist():
+    from siren.core import playlists as playlists_mod
+    playlists_mod.adicionar_faixa(playlists_mod.NOME_PLAYLIST_CURTIDAS, "Numb", "Linkin Park")
+    assert ("linkin park", "numb") in retro_mod.faixas_curtidas()
+
+
+def test_faixas_por_hora_tem_24_posicoes():
+    historico = [
+        _entrada("A", "X", "2026-04-01T15:00:00", segundos=200),
+        _entrada("B", "X", "2026-04-01T15:10:00", segundos=200),
+        _entrada("C", "Y", "2026-04-02T03:00:00", segundos=200),
+    ]
+    r = retro_mod.calcular(2026, historico, _sem_duracao, sem_ranking=set(), curtidas=set())
+    assert len(r["faixas_por_hora"]) == 24
+    assert r["faixas_por_hora"][15] == 2 and r["faixas_por_hora"][3] == 1
+    assert r["hora_pico"] == 15
