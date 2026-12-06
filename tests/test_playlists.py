@@ -124,3 +124,34 @@ def test_aplicar_votos_echo_respeita_voto_local_pendente():
     mudaram = playlists_mod.aplicar_votos_echo([{"titulo": "Creep", "artista": "Radiohead"}], [], ignorar={"radiohead::creep"})
     assert mudaram == []
     assert playlists_mod.voto_local("Creep", "Radiohead") == "negativo"
+
+
+def test_aplicar_votos_echo_tira_voto_que_sumiu_do_echo():
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=True)
+    playlists_mod.registrar_voto("Riot", "Three Days Grace", positivo=False)
+    playlists_mod.registrar_voto("Doomsday", "MF DOOM", positivo=True)
+    mudaram = playlists_mod.aplicar_votos_echo([{"titulo": "Doomsday", "artista": "MF DOOM"}], [], remover_ausentes=True)
+    assert {(m["titulo"], m["voto"]) for m in mudaram} == {("Creep", None), ("Riot", None)}
+    assert playlists_mod.voto_local("Creep", "Radiohead") is None
+    assert playlists_mod.voto_local("Riot", "Three Days Grace") is None
+    assert playlists_mod.voto_local("Doomsday", "MF DOOM") == "positivo"
+
+
+def test_aplicar_votos_echo_sem_remover_ausentes_mantem_voto_local():
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=True)
+    assert playlists_mod.aplicar_votos_echo([], []) == []
+    assert playlists_mod.voto_local("Creep", "Radiohead") == "positivo"
+
+
+def test_aplicar_votos_echo_nao_tira_voto_pendente():
+    playlists_mod.registrar_voto("Creep", "Radiohead", positivo=True)
+    assert playlists_mod.aplicar_votos_echo([], [], ignorar={"radiohead::creep"}, remover_ausentes=True) == []
+    assert playlists_mod.voto_local("Creep", "Radiohead") == "positivo"
+
+
+def test_aplicar_votos_echo_nao_remove_em_massa(monkeypatch):
+    monkeypatch.setattr(playlists_mod, "LIMITE_REMOCOES_SYNC", 2)
+    for titulo in ("A", "B", "C"):
+        playlists_mod.registrar_voto(titulo, "X", positivo=True)
+    assert playlists_mod.aplicar_votos_echo([], [], remover_ausentes=True) == []
+    assert playlists_mod.voto_local("A", "X") == "positivo"

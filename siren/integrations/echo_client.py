@@ -179,6 +179,20 @@ def obter_aprovados():
     return (dados or {}).get("aprovadas", [])
 
 
+def obter_votos():
+    """`(aprovadas, desaprovadas)` do ECHO, ou None se qualquer uma das duas
+    falhar. Diferente de `obter_aprovados`, aqui "ECHO fora do ar" não vira
+    lista vazia: a sincronização tira do SIREN o voto que sumiu do ECHO, e
+    uma lista vazia por falha apagaria todos."""
+    aprovadas = _get(f"/perfil/aprovados?discord_user_id={DONO_DISCORD_ID}")
+    desaprovadas = _get(f"/perfil/desaprovados?discord_user_id={DONO_DISCORD_ID}")
+    if not isinstance(aprovadas, dict) or not isinstance(desaprovadas, dict):
+        return None
+    if not isinstance(aprovadas.get("aprovadas"), list) or not isinstance(desaprovadas.get("desaprovadas"), list):
+        return None
+    return aprovadas["aprovadas"], desaprovadas["desaprovadas"]
+
+
 def obter_desaprovados():
     """`/perfil/desaprovados` - mesma ideia de `obter_aprovados`, faixas com
     👎. O SIREN não faz nada de especial com essa lista hoje (o ECHO já

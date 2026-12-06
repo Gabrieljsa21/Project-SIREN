@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
+### Alterado
+
+- **Voto tirado fora do SIREN também sai dele (2026-12-06)** - a sincronização com o ECHO (0.7.0) só trazia curtidas e descurtidas novas. Uma faixa que perdeu o voto pelo ERIS ou pela Gala continuava em Músicas Curtidas. Agora o voto local que não existe mais no ECHO sai das duas playlists (`playlists.aplicar_votos_echo(..., remover_ausentes=True)`). Três proteções: só remove com as duas listas do ECHO lidas com sucesso (novo `echo_client.obter_votos`, que devolve None com o ECHO fora do ar em vez de listas vazias), nunca tira voto que ainda está na fila de envio (lida antes e depois da consulta) e não remove nada se mais de 20 votos sumirem de uma vez (`LIMITE_REMOCOES_SYNC`). Nos dados reais, os 2.370 votos do SIREN e do ECHO batem um a um.
+
 ## [0.7.1] - 2026-12-05
 
 ### Alterado

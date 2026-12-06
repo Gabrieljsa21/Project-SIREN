@@ -3,6 +3,7 @@
 rede de verdade (YouTube ou ECHO)."""
 from PySide6.QtCore import QThread, Signal
 
+from siren.core import votos_pendentes
 from siren.integrations import echo_client
 from siren.integrations import importador_youtube
 
@@ -31,15 +32,17 @@ class ImportEchoAprovadasWorker(QThread):
 
 
 class ImportEchoVotesWorker(QThread):
-    """Sincroniza as duas coleções de voto sem bloquear a interface."""
+    """Sincroniza as duas coleções de voto sem bloquear a interface.
+    Emite `(aprovadas, desaprovadas, pendentes)` ou None com o ECHO fora do
+    ar. `pendentes`: ids da fila de votos lidos ANTES de consultar o ECHO,
+    para um voto entregue durante a consulta não ser tirado por engano."""
 
-    concluido = Signal(list, list)
+    concluido = Signal(object)
 
     def run(self):
-        self.concluido.emit(
-            echo_client.obter_aprovados(),
-            echo_client.obter_desaprovados(),
-        )
+        pendentes = votos_pendentes.ids_pendentes()
+        votos = echo_client.obter_votos()
+        self.concluido.emit(None if votos is None else (*votos, pendentes))
 
 
 class EchoStatusWorker(QThread):
