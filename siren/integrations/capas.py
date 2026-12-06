@@ -132,3 +132,84 @@ def capa_faixa(titulo, artista):
                 return (r.get("album") or {}).get("cover_xl")
         return None
     return _com_cache(f"faixa::{_normalizar(artista)}::{_normalizar(titulo)}", achar)
+
+
+# ---------------- álbum e ano de lançamento ----------------
+
+VERSOES_POR_FAIXA = 3  # versões do mesmo artista conferidas (álbum original x coletânea)
+
+
+def _arquivo_info():
+    return os.path.join(PASTA, "info.json")
+
+
+def _ler_info():
+    try:
+        with open(_arquivo_info(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _guardar_info(novos):
+    with _lock:
+        info = _ler_info()
+        info.update(novos)
+        gravar_json(_arquivo_info(), info)
+
+
+def _album(album_id, info, novos):
+    """{"titulo", "ano"} do álbum, do cache ou da API; `False` sem rede."""
+    chave = f"album::{album_id}"
+    if chave in info:
+        return info[chave]
+    try:
+        dados = requests.get(f"{API}/album/{album_id}", timeout=TIMEOUT).json()
+    except (requests.RequestException, ValueError):
+        return False
+    ano = (dados.get("release_date") or "")[:4]
+    registro = {"titulo": dados.get("title") or "", "ano": int(ano) if ano.isdigit() and ano != "0000" else None}
+    novos[chave] = registro
+    return registro
+
+
+def info_faixa(titulo, artista):
+    """{"album", "ano"} da faixa, ou `None`. Entre as versões do mesmo
+    artista, fica a de lançamento mais antigo: o álbum original ganha da
+    coletânea e da remasterização. Cache em `data/capas/info.json`, com o
+    "não achou" valendo `DIAS_PARA_TENTAR_DE_NOVO` dias."""
+    chave = f"faixa::{_normalizar(artista)}::{_normalizar(titulo)}"
+    info = _ler_info()
+    registro = info.get(chave)
+    if registro:
+        if registro.get("album"):
+            return {"album": registro["album"], "ano": registro.get("ano")}
+        try:
+            if (date.today() - date.fromisoformat(registro.get("em", ""))).days < DIAS_PARA_TENTAR_DE_NOVO:
+                return None
+        except ValueError:
+            pass
+    resultados = _buscar("/search", {"q": f'artist:"{artista}" track:"{titulo}"', "limit": 8})
+    if resultados is None:
+        return None
+    alvo = _normalizar(artista)
+    novos, versoes, vistos = {}, [], set()
+    for r in resultados:
+        nome = _normalizar((r.get("artist") or {}).get("name"))
+        album_id = (r.get("album") or {}).get("id")
+        if not nome or not (nome == alvo or alvo in nome or nome in alvo) or not album_id or album_id in vistos:
+            continue
+        vistos.add(album_id)
+        album = _album(album_id, info, novos)
+        if album is False:
+            return None  # sem rede: tenta de novo na próxima vez
+        versoes.append(album)
+        if len(versoes) >= VERSOES_POR_FAIXA:
+            break
+    com_ano = [v for v in versoes if v.get("ano")]
+    escolhida = min(com_ano, key=lambda v: v["ano"]) if com_ano else (versoes[0] if versoes else None)
+    novos[chave] = {"em": date.today().isoformat(),
+                    "album": escolhida["titulo"] if escolhida else None,
+                    "ano": escolhida["ano"] if escolhida else None}
+    _guardar_info(novos)
+    return {"album": escolhida["titulo"], "ano": escolhida["ano"]} if escolhida else None

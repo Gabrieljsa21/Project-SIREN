@@ -59,3 +59,38 @@ def test_sem_rede_tenta_de_novo(tmp_path, monkeypatch):
     assert capas_mod.foto_artista("Ira!") is None
     assert capas_mod.foto_artista("Ira!") is None
     assert len(tentativas) == 2
+
+
+def test_info_faixa_fica_com_o_lancamento_mais_antigo(tmp_path, monkeypatch):
+    monkeypatch.setattr(capas_mod, "PASTA", str(tmp_path / "capas"))
+    chamadas = []
+
+    def falso_get(url, params=None, timeout=None):
+        chamadas.append(url)
+        if url.endswith("/search"):
+            return _Resposta({"data": [
+                {"artist": {"name": "Linkin Park"}, "album": {"id": 2}},
+                {"artist": {"name": "JAY Z"}, "album": {"id": 9}},
+                {"artist": {"name": "Linkin Park"}, "album": {"id": 1}},
+            ]})
+        datas = {"/album/1": ("Meteora", "2003-03-25"), "/album/2": ("Greatest Hits", "2015-01-01")}
+        titulo, data = next(v for k, v in datas.items() if url.endswith(k))
+        return _Resposta({"title": titulo, "release_date": data})
+
+    monkeypatch.setattr(capas_mod.requests, "get", falso_get)
+    assert capas_mod.info_faixa("Numb", "Linkin Park") == {"album": "Meteora", "ano": 2003}
+    total = len(chamadas)
+    assert capas_mod.info_faixa("Numb", "Linkin Park") == {"album": "Meteora", "ano": 2003}
+    assert len(chamadas) == total  # do cache
+    assert not any(u.endswith("/album/9") for u in chamadas)  # outro artista nem é consultado
+
+
+def test_info_faixa_sem_rede_nao_grava(tmp_path, monkeypatch):
+    monkeypatch.setattr(capas_mod, "PASTA", str(tmp_path / "capas"))
+
+    def sem_rede(*_a, **_k):
+        raise requests.ConnectionError
+
+    monkeypatch.setattr(capas_mod.requests, "get", sem_rede)
+    assert capas_mod.info_faixa("Numb", "Linkin Park") is None
+    assert not (tmp_path / "capas" / "info.json").exists()
