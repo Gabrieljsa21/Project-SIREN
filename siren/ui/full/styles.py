@@ -214,12 +214,12 @@ QSlider::sub-page:horizontal:disabled {{ background: rgba(255, 255, 255, 0.16); 
 #caixaIconeVazio {{ background: rgba(255, 255, 255, 0.06); border-radius: 12px; }}
 
 #tabelaFaixas {{ background: rgba(0, 0, 0, 0.004); border: none; outline: none; }}
-#tabelaFaixas::item {{ border: none; padding: 0px 6px; }}
+#tabelaFaixas::item {{ border: none; padding: 0px 12px; }}
 #tabelaFaixas::item:hover {{ background: rgba(255, 255, 255, 0.05); }}
 #tabelaFaixas::item:selected {{ background: rgba(59, 130, 246, 0.18); color: {COR_TEXTO}; }}
 #tabelaFaixas QHeaderView::section {{
     background: rgba(0, 0, 0, 0.004); color: {COR_TEXTO_FRACO}; border: none;
-    border-bottom: 1px solid {COR_BORDA_FORTE}; padding: 8px 6px; font-size: 12px;
+    border-bottom: 1px solid {COR_BORDA_FORTE}; padding: 8px 12px; font-size: 12px;
 }}
 #tabelaFaixas QTableCornerButton::section {{ background: rgba(0, 0, 0, 0.004); border: none; }}
 QPushButton#botaoAcaoLinha {{ background: rgba(0, 0, 0, 0.004); border: none; border-radius: 15px; }}

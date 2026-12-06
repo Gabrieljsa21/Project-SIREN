@@ -190,16 +190,16 @@ def test_tela_mostra_dados_do_youtube_e_salva_a_ordem_arrastada(monkeypatch):
     view.abrir("Treino")
     _APP.processEvents()
     assert view._botao_sem_curtidas.isHidden()  # playlist comum não tem rádio
-    primeira = view._lista_faixas.item(0)
-    assert primeira.data(0x0100)["titulo"] == "Faixa 2"  # mais vista primeiro
-    view._criar_linhas_visiveis()
-    linha = view._lista_faixas.itemWidget(primeira)
-    assert linha._info.text() == "7,4 mi visualizações · 1,8 mil curtidas"
-    assert linha._duracao.text() == "3:20"
+    tabela = view._tabela
+    assert tabela.faixa(0)["titulo"] == "Faixa 2"  # mais vista primeiro
+    colunas = tabela.colunas()
+    assert tabela.item(0, colunas.index("visualizacoes")).text() == "7,4 mi"
+    assert tabela.item(0, colunas.index("curtidas")).text() == "1,8 mil"
+    assert tabela.item(0, colunas.index("duracao")).text() == "3:20"
 
-    view._lista_faixas.model().moveRow(view._lista_faixas.rootIndex(), 2, view._lista_faixas.rootIndex(), 0)
+    tabela.linha_movida.emit(2, 0)
     ordem = [f["titulo"] for f in playlists_mod.ordenar("Treino", playlists_mod.obter_faixas("Treino"))]
-    assert ordem[0] == [view._lista_faixas.item(i).data(0x0100)["titulo"] for i in range(3)][0]
+    assert ordem == [f["titulo"] for f in tabela.faixas()]
     assert playlists_mod.tem_ordem("Treino") and not view._botao_mais_vistas.isHidden()
     view._voltar_ordem_padrao()
     assert not playlists_mod.tem_ordem("Treino")

@@ -1,0 +1,699 @@
+# -*- coding: utf-8 -*-
+"""Tabela de faixas comum a todas as listas do Modo Completo (0.15.0).
+
+Busca, Playlists, Fila, Artista, Histórico e Descoberta usam esta mesma
+tabela: número, título (capa, nome e artista), as colunas que você escolher
+e as ações da linha. Cada tela diz quais colunas oferece e quais vêm ligadas;
+a escolha fica em `config.json` (uma chave por tela) e se muda pelo clique
+direito no cabeçalho ou pelo botão "Colunas".
+
+Os dados que faltam chegam em segundo plano, em threads daemon (uma QThread
+ainda rodando ao fechar a janela derruba o processo): álbum e duração pelo
+ECHO, visualizações, data e curtidas pelo YouTube. Cada um só é buscado se a
+coluna dele estiver à mostra, menos o YouTube das playlists, que também
+define a ordem padrão (mais vistas primeiro).
+
+As células com widget (título e ações) são criadas só para as linhas que
+aparecem na tela: montar as 998 de Não Curtidas de uma vez travava a janela.
+O arraste de linhas (Fila e Playlists) segue o padrão do editor da Gesture
+Wheel do LOKI: retrato semitransparente da linha e uma linha dourada onde
+ela vai entrar."""
+import threading
+import time
+import weakref
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
+from PySide6.QtCore import QMimeData, QObject, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QDrag, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QHBoxLayout, QHeaderView, QMenu, QPushButton,
+    QTableWidget, QTableWidgetItem, QWidget,
+)
+
+from siren.core import cache_faixas as cache_mod
+from siren.core import config as config_mod
+from siren.integrations import echo_client
+from siren.playback import resolver
+from siren.ui.full import faixas as faixas_ui
+from siren.ui.full import icones, styles
+
+# chave -> (título no cabeçalho, largura), na ordem em que aparecem
+COLUNAS = {
+    "album": ("Álbum", 200),
+    "visualizacoes": ("Visualizações", 130),
+    "data": ("Publicada", 120),
+    "curtidas": ("Curtidas", 100),
+    "origem": ("Origem", 190),
+    "adicionada_em": ("Adicionada em", 120),
+    "tocada_em": ("Tocada em", 120),
+    "duracao": ("Duração", 80),
+}
+COLUNAS_YOUTUBE = ("visualizacoes", "data", "curtidas")
+COLUNAS_ECHO = ("album", "duracao")
+A_DIREITA = ("visualizacoes", "curtidas", "duracao")
+LARGURA_NUMERO = 44
+YOUTUBE_PARALELAS = 4
+LADO_BOTAO = 34
+DICA_COLUNAS = "Escolher colunas (também no clique direito do cabeçalho)"
+
+_tabelas = weakref.WeakSet()  # para as tabelas da mesma tela mudarem juntas
+
+
+def descrever_origem(origem):
+    origem = origem or "fila"
+    if origem.startswith("caos:"):
+        return f"Rádio · {origem.split(':', 1)[1]}"
+    if origem.startswith("playlist:"):
+        return f"Playlist · {origem.split(':', 1)[1]}"
+    if origem.startswith("artista:"):
+        return f"Artista · {origem.split(':', 1)[1]}"
+    return {
+        "caos": "Caos", "descoberta": "Descoberta", "busca": "Busca", "fila": "Adicionada por você",
+        "historico": "Histórico", "desconhecida": "-",
+    }.get(origem, origem.capitalize())
+
+
+def descrever_quando(instante):
+    if not instante:
+        return "-"
+    minutos = int((time.time() - instante) // 60)
+    if minutos < 1:
+        return "agora"
+    if minutos < 60:
+        return f"há {minutos} min"
+    return datetime.fromtimestamp(instante).strftime("%H:%M")
+
+
+def descrever_tocada(iso):
+    try:
+        quando = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return "-"
+    return quando.strftime("%H:%M" if quando.date() == datetime.now().date() else "%d/%m %H:%M")
+
+
+def chave_faixa(faixa):
+    return f"{faixa['artista'].strip().lower()}::{faixa['titulo'].strip().lower()}"
+
+
+def dados_youtube(faixa):
+    """O que a própria faixa traz (resultado da Busca) por cima do cache."""
+    dados = dict(cache_mod.dados_youtube(faixa["titulo"], faixa["artista"]) or {})
+    for campo in ("visualizacoes", "data", "curtidas"):
+        if faixa.get(campo) is not None:
+            dados[campo] = faixa[campo]
+    return dados
+
+
+def _segundos(faixa):
+    if faixa.get("duracao"):
+        return faixa["duracao"]
+    info = cache_mod.obter(faixa["titulo"], faixa["artista"]) or {}
+    return info.get("duracao") or dados_youtube(faixa).get("duracao")
+
+
+def valor(coluna, faixa):
+    """Valor cru da coluna, para ordenar (None vai para o fim)."""
+    if coluna in COLUNAS_YOUTUBE:
+        return dados_youtube(faixa).get(coluna)
+    if coluna == "duracao":
+        return _segundos(faixa)
+    if coluna == "album":
+        return ((cache_mod.obter(faixa["titulo"], faixa["artista"]) or {}).get("album") or "").lower() or None
+    if coluna == "titulo":
+        return faixa["titulo"].lower()
+    return faixa.get({"tocada_em": "tocado_em"}.get(coluna, coluna))
+
+
+def texto(coluna, faixa, aguardando=False):
+    """Texto da célula; `aguardando` mostra "…" enquanto a busca do dado não
+    terminou."""
+    vazio = "…" if aguardando else "-"
+    if coluna == "visualizacoes":
+        return faixas_ui.formatar_contagem(valor(coluna, faixa)) or vazio
+    if coluna == "curtidas":
+        return faixas_ui.formatar_contagem(valor(coluna, faixa)) or vazio
+    if coluna == "data":
+        return faixas_ui.formatar_data_relativa(valor(coluna, faixa)) or vazio
+    if coluna == "duracao":
+        segundos = _segundos(faixa)
+        return cache_mod.formatar_duracao(segundos) if segundos else faixas_ui.texto_duracao(faixa)
+    if coluna == "album":
+        return faixas_ui.texto_album(faixa)
+    if coluna == "origem":
+        return descrever_origem(faixa.get("origem"))
+    if coluna == "adicionada_em":
+        return descrever_quando(faixa.get("adicionada_em"))
+    if coluna == "tocada_em":
+        return descrever_tocada(faixa.get("tocado_em"))
+    return ""
+
+
+def celula_acoes(botoes):
+    celula = QWidget()
+    layout = QHBoxLayout(celula)
+    layout.setContentsMargins(0, 0, 8, 0)
+    layout.setSpacing(2)
+    layout.addStretch()
+    for botao in botoes:
+        layout.addWidget(botao)
+    return celula
+
+
+def botao_colunas(tabela):
+    botao = QPushButton("  Colunas")
+    botao.setObjectName("botaoSecundario")
+    botao.setIcon(icones.icone("fila", styles.COR_TEXTO_FRACO, 16))
+    botao.setCursor(Qt.PointingHandCursor)
+    botao.setToolTip(DICA_COLUNAS)
+    botao.clicked.connect(lambda: tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(0, botao.height() + 4))))
+    return botao
+
+
+class _TabelaArrastavel(QTableWidget):
+    """`QTableWidget` que reordena linhas por arraste, sem o `InternalMove`
+    nativo (que não carrega os widgets de célula junto com a linha). Emite
+    `linha_movida(origem, destino)`; quem reordena de fato é a tela."""
+
+    linha_movida = Signal(int, int)
+    MIME = "application/x-siren-linha"
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.arrastar_ativo = False
+        self._linha_pressionada = None
+        self._pos_pressionada = None
+        self._y_indicador = None
+
+    def definir_arraste(self, ativo):
+        self.arrastar_ativo = ativo
+        self.setAcceptDrops(ativo)
+        self.viewport().setAcceptDrops(ativo)
+
+    def mousePressEvent(self, evento):
+        if evento.button() == Qt.LeftButton and self.arrastar_ativo:
+            self._linha_pressionada = self.rowAt(int(evento.position().y()))
+            self._pos_pressionada = evento.position()
+        super().mousePressEvent(evento)
+
+    def mouseMoveEvent(self, evento):
+        if (
+            self._linha_pressionada is not None and self._linha_pressionada >= 0
+            and evento.buttons() & Qt.LeftButton
+            and (evento.position() - self._pos_pressionada).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            linha = self._linha_pressionada
+            self._linha_pressionada = None
+            self._iniciar_arraste(linha, evento.position())
+            return
+        super().mouseMoveEvent(evento)
+
+    def mouseReleaseEvent(self, evento):
+        self._linha_pressionada = None
+        super().mouseReleaseEvent(evento)
+
+    def _retangulo_linha(self, linha):
+        return QRect(0, self.rowViewportPosition(linha), self.viewport().width(), self.rowHeight(linha))
+
+    def _iniciar_arraste(self, linha, posicao):
+        retangulo = self._retangulo_linha(linha)
+        retrato = self.viewport().grab(retangulo)
+        semi_transparente = QPixmap(retrato.size())
+        semi_transparente.setDevicePixelRatio(retrato.devicePixelRatio())
+        semi_transparente.fill(Qt.transparent)
+        pintor = QPainter(semi_transparente)
+        pintor.setOpacity(0.75)
+        pintor.drawPixmap(0, 0, retrato)
+        pintor.end()
+
+        mime = QMimeData()
+        mime.setData(self.MIME, str(linha).encode("ascii"))
+        drag = QDrag(self)
+        drag.setMimeData(mime)
+        drag.setPixmap(semi_transparente)
+        drag.setHotSpot(QPoint(int(posicao.x()), int(posicao.y()) - retangulo.top()))
+        drag.exec(Qt.MoveAction)
+        self._definir_indicador(None)
+
+    def _destino(self, y):
+        """Posição de inserção (0..rowCount) para um `y` do viewport."""
+        linha = self.rowAt(int(y))
+        if linha < 0:
+            return self.rowCount() if y > 0 else 0
+        return linha + 1 if y > self._retangulo_linha(linha).center().y() else linha
+
+    def _definir_indicador(self, destino):
+        if destino is None or self.rowCount() == 0:
+            self._y_indicador = None
+        elif destino >= self.rowCount():
+            self._y_indicador = self._retangulo_linha(self.rowCount() - 1).bottom()
+        else:
+            self._y_indicador = self.rowViewportPosition(destino)
+        self.viewport().update()
+
+    def dragEnterEvent(self, evento):
+        if evento.source() is self and evento.mimeData().hasFormat(self.MIME):
+            evento.acceptProposedAction()
+        else:
+            evento.ignore()
+
+    def dragMoveEvent(self, evento):
+        if evento.source() is not self:
+            evento.ignore()
+            return
+        self._definir_indicador(self._destino(evento.position().y()))
+        evento.acceptProposedAction()
+
+    def dragLeaveEvent(self, evento):
+        self._definir_indicador(None)
+
+    def dropEvent(self, evento):
+        if evento.source() is not self or not evento.mimeData().hasFormat(self.MIME):
+            evento.ignore()
+            return
+        origem = int(bytes(evento.mimeData().data(self.MIME)).decode("ascii"))
+        destino = self._destino(evento.position().y())
+        self._definir_indicador(None)
+        evento.acceptProposedAction()
+        if destino not in (origem, origem + 1):
+            self.linha_movida.emit(origem, destino)
+
+    def paintEvent(self, evento):
+        super().paintEvent(evento)
+        if self._y_indicador is None:
+            return
+        pintor = QPainter(self.viewport())
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(QPen(QColor(styles.COR_OURO), 2))
+        y = max(1, min(self._y_indicador, self.viewport().height() - 1))
+        pintor.drawLine(8, y, self.viewport().width() - 8, y)
+        pintor.setBrush(QColor(styles.COR_OURO))
+        pintor.drawEllipse(QPoint(8, y), 3, 3)
+
+
+class _Sinais(QObject):
+    """Ponte das threads daemon para a tela."""
+
+    youtube = Signal(int, str)
+    youtube_fim = Signal(int)
+    echo = Signal(int, str)
+
+
+class TabelaFaixas(_TabelaArrastavel):
+    """`chave_config`: onde a escolha de colunas fica salva. `disponiveis` e
+    `padrao`: colunas de `COLUNAS` que a tela oferece e as que vêm ligadas.
+    `acoes(faixa, linha)`: botões da linha (sem ela, a tabela não tem a
+    coluna de ações). `ao_tocar(linha, faixa)`: duplo clique ou Enter.
+    `youtube`: "colunas" busca os dados do YouTube só com uma coluna deles à
+    mostra, "sempre" busca de qualquer jeito (ordem das playlists), "nunca"
+    usa só o que a faixa traz (Busca). `ordenavel`: clicar no cabeçalho
+    ordena (só onde a ordem não é sua). `altura_pelo_conteudo`: sem rolagem
+    própria, para telas que rolam inteiras (Artista). `marcar_puladas`: título
+    apagado nas não curtidas (True lê `faixa["voto"]`; ou uma função)."""
+
+    youtube_andamento = Signal(int, int)  # feitos, total
+    youtube_pronto = Signal()
+
+    def __init__(self, chave_config, disponiveis, padrao, *, acoes=None, largura_acoes=0, ao_tocar=None,
+                 ao_abrir_artista=None, youtube="colunas", ordenavel=False, arrastavel=False,
+                 altura_pelo_conteudo=False, marcar_puladas=False, parent=None):
+        super().__init__(parent)
+        _tabelas.add(self)
+        self._chave_config = chave_config
+        self._disponiveis = [c for c in COLUNAS if c in disponiveis]
+        self._padrao = list(padrao)
+        self._acoes = acoes
+        self._largura_acoes = largura_acoes if acoes is not None else 0
+        self._ao_tocar = ao_tocar
+        self._ao_abrir_artista = ao_abrir_artista
+        self._modo_youtube = youtube
+        self._ordenavel = ordenavel
+        self._altura_pelo_conteudo = altura_pelo_conteudo
+        self._marcar_puladas = marcar_puladas
+        self._faixas = []
+        self._posicoes = {}
+        self._ordem = None  # (coluna, crescente) ou None = ordem original
+        self._criadas = set()
+        self._colunas = self._ler_colunas()
+        self._sinais = _Sinais(self)
+        self._sinais.youtube.connect(self._ao_chegar_youtube)
+        self._sinais.youtube_fim.connect(self._ao_terminar_youtube)
+        self._sinais.echo.connect(self._ao_chegar_echo)
+        self._geracao = 0
+        self._parar = threading.Event()
+        self._youtube_pendentes = set()
+        self._youtube_feitos = 0
+        self._youtube_total = 0
+        self._echo_rodando = False
+        self.definir_arraste(arrastavel)
+
+        self.setObjectName("tabelaFaixas")
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setShowGrid(False)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setMouseTracking(True)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        if altura_pelo_conteudo:
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.verticalHeader().setVisible(False)
+        self.verticalHeader().setDefaultSectionSize(faixas_ui.ALTURA_LINHA)
+        cabecalho = self.horizontalHeader()
+        cabecalho.setHighlightSections(False)
+        cabecalho.setStretchLastSection(False)
+        cabecalho.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        cabecalho.setContextMenuPolicy(Qt.CustomContextMenu)
+        cabecalho.customContextMenuRequested.connect(lambda pos: self.abrir_menu_colunas(cabecalho.mapToGlobal(pos)))
+        cabecalho.setSectionsClickable(ordenavel)
+        cabecalho.sectionClicked.connect(self._ao_clicar_cabecalho)
+        self.cellDoubleClicked.connect(lambda linha, _c: self._tocar(linha))
+        self.verticalScrollBar().valueChanged.connect(lambda _v: self._criar_visiveis())
+        self._configurar_colunas()
+
+    # ---------------- colunas ----------------
+
+    def _ler_colunas(self):
+        salvas = config_mod.obter(self._chave_config)
+        escolhidas = self._padrao if salvas is None else salvas
+        return [c for c in self._disponiveis if c in escolhidas]
+
+    def colunas(self):
+        """Ordem final: #, Título, opcionais à mostra e ações."""
+        return ["numero", "titulo"] + self._colunas + (["acoes"] if self._acoes is not None else [])
+
+    def abrir_menu_colunas(self, posicao_global):
+        menu = QMenu(self)
+        titulo = menu.addAction("Colunas")
+        titulo.setEnabled(False)
+        for chave in self._disponiveis:
+            acao = menu.addAction(COLUNAS[chave][0])
+            acao.setCheckable(True)
+            acao.setChecked(chave in self._colunas)
+            acao.toggled.connect(lambda marcada, c=chave: self.alternar_coluna(c, marcada))
+        menu.exec(posicao_global)
+
+    def alternar_coluna(self, chave, visivel):
+        escolhidas = [c for c in self._colunas if c != chave] + ([chave] if visivel else [])
+        config_mod.definir(self._chave_config, [c for c in self._disponiveis if c in escolhidas])
+        for tabela in list(_tabelas):
+            if tabela._chave_config == self._chave_config:
+                tabela._recarregar_colunas()
+
+    def _recarregar_colunas(self):
+        self._colunas = self._ler_colunas()
+        self._montar()
+        self._buscar_dados()
+
+    def _configurar_colunas(self):
+        colunas = self.colunas()
+        rotulos = {"numero": "#", "titulo": "Título", "acoes": ""}
+        rotulos.update({c: r for c, (r, _l) in COLUNAS.items()})
+        self.setColumnCount(len(colunas))
+        self.setHorizontalHeaderLabels([rotulos[c] for c in colunas])
+        cabecalho = self.horizontalHeader()
+        for indice, coluna in enumerate(colunas):
+            cabecalho.setSectionResizeMode(indice, QHeaderView.Fixed)
+            if coluna in A_DIREITA:
+                self.horizontalHeaderItem(indice).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        if self._ordem is not None and self._ordem[0] in colunas:
+            cabecalho.setSortIndicatorShown(True)
+            cabecalho.setSortIndicator(colunas.index(self._ordem[0]),
+                                       Qt.AscendingOrder if self._ordem[1] else Qt.DescendingOrder)
+        else:
+            cabecalho.setSortIndicatorShown(False)
+        self._ajustar_larguras()
+
+    def _largura(self, coluna):
+        if coluna == "numero":
+            return LARGURA_NUMERO
+        if coluna == "acoes":
+            return self._largura_acoes
+        return COLUNAS[coluna][1]
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self._ajustar_larguras()
+        QTimer.singleShot(0, self._criar_visiveis)
+
+    def showEvent(self, evento):
+        super().showEvent(evento)
+        QTimer.singleShot(0, self._criar_visiveis)
+
+    def _ajustar_larguras(self):
+        """Título fica com o que sobra, nunca menos que
+        `LARGURA_MINIMA_TITULO`: com colunas demais aparece rolagem
+        horizontal em vez de uma coluna invadir a outra."""
+        colunas = self.colunas()
+        if self.columnCount() != len(colunas):
+            return
+        disponivel = self.viewport().width()
+        if self.verticalScrollBar().isVisible():
+            disponivel = self.width() - self.verticalScrollBar().width() - 2
+        soma = 0
+        for indice, coluna in enumerate(colunas):
+            if coluna != "titulo":
+                self.setColumnWidth(indice, self._largura(coluna))
+                soma += self._largura(coluna)
+        self.setColumnWidth(1, max(faixas_ui.LARGURA_MINIMA_TITULO, disponivel - soma))
+
+    # ---------------- conteúdo ----------------
+
+    def mostrar(self, faixas):
+        """Troca as faixas e busca o que falta delas."""
+        self._faixas_originais = list(faixas)
+        self._posicoes = {id(f): i for i, f in enumerate(self._faixas_originais)}
+        self._aplicar_ordem()
+        self._montar()
+        self._buscar_dados()
+
+    def reordenar(self, faixas):
+        """Mesmas faixas em outra ordem (arraste, ordem padrão): sem buscar
+        nada de novo."""
+        self._faixas_originais = list(faixas)
+        self._posicoes = {id(f): i for i, f in enumerate(self._faixas_originais)}
+        self._aplicar_ordem()
+        rolagem = self.verticalScrollBar().value()
+        self._montar()
+        self.verticalScrollBar().setValue(rolagem)
+
+    def faixas(self):
+        return list(self._faixas)
+
+    def faixa(self, linha):
+        return self._faixas[linha] if 0 <= linha < len(self._faixas) else None
+
+    def faixa_selecionada(self):
+        return self.faixa(self.currentRow())
+
+    def _aplicar_ordem(self):
+        faixas = list(getattr(self, "_faixas_originais", []))
+        if self._ordem is not None and self._ordem[0] != "numero":
+            coluna, crescente = self._ordem
+            com_valor = [f for f in faixas if valor(coluna, f) is not None]
+            sem_valor = [f for f in faixas if valor(coluna, f) is None]
+            com_valor.sort(key=lambda f: valor(coluna, f), reverse=not crescente)
+            faixas = com_valor + sem_valor
+        self._faixas = faixas
+
+    def _ao_clicar_cabecalho(self, indice):
+        if not self._ordenavel:
+            return
+        coluna = self.colunas()[indice]
+        if coluna == "acoes":
+            return
+        if coluna == "numero":
+            self._ordem = None
+        elif self._ordem and self._ordem[0] == coluna:
+            self._ordem = (coluna, not self._ordem[1])
+        else:
+            # números grandes primeiro (mais vistas, mais longas); texto de A a Z
+            self._ordem = (coluna, coluna in ("titulo", "album", "origem"))
+        self._aplicar_ordem()
+        self._montar()
+
+    def _montar(self):
+        # Zera antes: `setItem` não tira um widget de célula antigo.
+        self.clearContents()
+        self.setRowCount(0)
+        self._criadas = set()
+        self._configurar_colunas()
+        self.setRowCount(len(self._faixas))
+        cor_fraca = QColor(styles.COR_TEXTO_FRACO)
+        for linha, faixa in enumerate(self._faixas):
+            for indice, coluna in enumerate(self.colunas()):
+                if coluna in ("titulo", "acoes"):
+                    self.setItem(linha, indice, QTableWidgetItem(""))
+                    continue
+                item = QTableWidgetItem(self._texto(coluna, faixa, linha))
+                if coluna == "album":
+                    item.setToolTip(item.text())
+                alinhamento = Qt.AlignRight | Qt.AlignVCenter if coluna in A_DIREITA else Qt.AlignLeft | Qt.AlignVCenter
+                item.setTextAlignment(Qt.AlignCenter if coluna == "numero" else alinhamento)
+                item.setForeground(cor_fraca)
+                self.setItem(linha, indice, item)
+        if self._altura_pelo_conteudo:
+            self.setFixedHeight(self.horizontalHeader().height() + faixas_ui.ALTURA_LINHA * len(self._faixas) + 18)
+        self._ajustar_larguras()
+        QTimer.singleShot(0, self._criar_visiveis)
+
+    def _texto(self, coluna, faixa, linha):
+        if coluna == "numero":
+            return str(self._posicoes.get(id(faixa), linha) + 1)
+        aguardando = (coluna in COLUNAS_YOUTUBE and chave_faixa(faixa) in self._youtube_pendentes)
+        return texto(coluna, faixa, aguardando)
+
+    def atualizar_textos(self, chave=None):
+        """Refaz as células de texto (todas, ou só as da faixa `chave`)."""
+        colunas = self.colunas()
+        for linha, faixa in enumerate(self._faixas):
+            if chave is not None and chave_faixa(faixa) != chave:
+                continue
+            for indice, coluna in enumerate(colunas):
+                if coluna not in ("numero", "titulo", "acoes") and self.item(linha, indice) is not None:
+                    self.item(linha, indice).setText(self._texto(coluna, faixa, linha))
+
+    def recriar_widgets(self):
+        """Votos mudaram em outro lugar: refaz título e ações das linhas."""
+        for linha in self._criadas:
+            for indice in (1, self.columnCount() - 1):
+                self.removeCellWidget(linha, indice)
+        self._criadas = set()
+        self._criar_visiveis()
+
+    def _criar_visiveis(self):
+        if not self._faixas or not self.isVisible():
+            return
+        altura = self.viewport().height()
+        primeira = max(0, self.rowAt(0))
+        ultima = self.rowAt(altura - 1)
+        ultima = len(self._faixas) - 1 if ultima < 0 else ultima
+        tem_acoes = self._acoes is not None
+        for linha in range(primeira, ultima + 1):
+            if linha in self._criadas or self.isRowHidden(linha):
+                continue
+            faixa = self._faixas[linha]
+            if callable(self._marcar_puladas):
+                pulada = self._marcar_puladas(faixa)
+            else:
+                pulada = self._marcar_puladas and faixa.get("voto") == "negativo"
+            self.setCellWidget(linha, 1, faixas_ui.CelulaTitulo(faixa, self._ao_abrir_artista, pulada=pulada))
+            if tem_acoes:
+                self.setCellWidget(linha, self.columnCount() - 1, celula_acoes(self._acoes(faixa, linha)))
+            self._criadas.add(linha)
+
+    def filtrar(self, combina):
+        """Esconde as linhas em que `combina(faixa)` é falso; devolve
+        quantas ficaram."""
+        visiveis = 0
+        for linha, faixa in enumerate(self._faixas):
+            mostrar = combina(faixa)
+            self.setRowHidden(linha, not mostrar)
+            visiveis += mostrar
+        QTimer.singleShot(0, self._criar_visiveis)
+        return visiveis
+
+    def _tocar(self, linha):
+        faixa = self.faixa(linha)
+        if faixa is not None and self._ao_tocar is not None:
+            self._ao_tocar(linha, faixa)
+
+    def keyPressEvent(self, evento):
+        if evento.key() in (Qt.Key_Return, Qt.Key_Enter) and self.currentRow() >= 0:
+            self._tocar(self.currentRow())
+            return
+        super().keyPressEvent(evento)
+
+    # ---------------- dados em segundo plano ----------------
+
+    def _buscar_dados(self):
+        self._parar.set()
+        self._parar = threading.Event()
+        self._geracao += 1
+        self._youtube_pendentes = set()
+        self._youtube_feitos = self._youtube_total = 0
+        self._echo_rodando = False
+        mostrar_youtube = any(c in self._colunas for c in COLUNAS_YOUTUBE)
+        if self._modo_youtube == "sempre" or (self._modo_youtube == "colunas" and mostrar_youtube):
+            pendentes = {}
+            for faixa in self._faixas:
+                if cache_mod.precisa_youtube(faixa["titulo"], faixa["artista"]):
+                    pendentes.setdefault(chave_faixa(faixa), faixa)
+            self._youtube_pendentes = set(pendentes)
+            self._youtube_total = len(pendentes)
+            if pendentes:
+                threading.Thread(target=self._rodar_youtube, args=(self._geracao, list(pendentes.values()), self._parar),
+                                 name="youtube-tabela", daemon=True).start()
+            self.youtube_andamento.emit(0, self._youtube_total)
+            if self._youtube_pendentes:
+                self.atualizar_textos()
+        if any(c in self._colunas for c in COLUNAS_ECHO):
+            vistas, pendentes = set(), []
+            for faixa in self._faixas:
+                chave = (faixa["titulo"], faixa["artista"])
+                if chave not in vistas and cache_mod.precisa_consultar(*chave):
+                    vistas.add(chave)
+                    pendentes.append(chave)
+            if pendentes:
+                self._echo_rodando = True
+                threading.Thread(target=self._rodar_echo, args=(self._geracao, pendentes, self._parar),
+                                 name="echo-tabela", daemon=True).start()
+
+    def parar(self):
+        self._parar.set()
+
+    def _emitir(self, sinal, *args):
+        try:
+            sinal.emit(*args)
+        except RuntimeError:
+            pass  # a tela já foi fechada
+
+    def _rodar_youtube(self, geracao, faixas, parar):
+        def uma(faixa):
+            if parar.is_set():
+                return
+            dados = resolver.dados_youtube(faixa["titulo"], faixa["artista"])
+            if parar.is_set():
+                return  # trocou de lista ou fechou: o dado vem na próxima vez
+            cache_mod.registrar_youtube(faixa["titulo"], faixa["artista"], dados)
+            if not parar.is_set():
+                self._emitir(self._sinais.youtube, geracao, chave_faixa(faixa))
+
+        with ThreadPoolExecutor(max_workers=YOUTUBE_PARALELAS) as executor:
+            list(executor.map(uma, faixas))
+        if not parar.is_set():
+            self._emitir(self._sinais.youtube_fim, geracao)
+
+    def _rodar_echo(self, geracao, faixas, parar):
+        for titulo, artista in faixas:
+            if parar.is_set():
+                return
+            info = echo_client.obter_info_faixa(artista, titulo)
+            if info is None:
+                return  # ECHO fora do ar: tenta de novo na próxima vez que a lista abrir
+            cache_mod.registrar(titulo, artista, album=info.get("album"), duracao=info.get("duracao"), consultado=True)
+            self._emitir(self._sinais.echo, geracao, chave_faixa({"titulo": titulo, "artista": artista}))
+
+    def _ao_chegar_youtube(self, geracao, chave):
+        if geracao != self._geracao:
+            return
+        self._youtube_pendentes.discard(chave)
+        self._youtube_feitos += 1
+        self.atualizar_textos(chave)
+        self.youtube_andamento.emit(self._youtube_feitos, self._youtube_total)
+
+    def _ao_terminar_youtube(self, geracao):
+        if geracao != self._geracao:
+            return
+        self._youtube_pendentes = set()
+        self._youtube_feitos = self._youtube_total
+        self.atualizar_textos()
+        self.youtube_andamento.emit(self._youtube_feitos, self._youtube_total)
+        self.youtube_pronto.emit()
+
+    def _ao_chegar_echo(self, geracao, chave):
+        if geracao == self._geracao:
+            self.atualizar_textos(chave)

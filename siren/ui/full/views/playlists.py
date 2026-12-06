@@ -1,28 +1,29 @@
 # -*- coding: utf-8 -*-
 import unicodedata
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from siren.core import cache_faixas as cache_mod
 from siren.core import importador_texto
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.ui.full.import_worker import ImportYoutubeWorker
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import icones, styles
+from siren.ui.full import tabela_faixas as tabela_mod
 from siren.ui.full.widgets import PainelAcoesFaixa
 
 
-ALTURA_LINHA = 74  # a mesma da Busca: título, visualizações e artista
+COLUNAS_PLAYLIST = ("album", "visualizacoes", "data", "curtidas", "duracao")
+PADRAO_PLAYLIST = ("visualizacoes", "data", "curtidas", "duracao")
+LARGURA_ACOES = 90
 DICA_SEM_CURTIDAS = "Toca só faixas que você ainda não votou, no estilo deste mix. Quem sugere é o ECHO."
 DICA_MAIS_VISTAS = "Volta à ordem padrão: mais visualizações no YouTube primeiro."
 DICA_MIXES = "Montados sozinhos com Músicas Curtidas, por gênero, década e artista. Mudam quando as curtidas mudam."
-LADO_BOTAO_VOTO = 28
 
 
 def _normalizar(texto):
@@ -38,65 +39,6 @@ def faixa_combina(faixa, busca):
     return all(palavra in alvo for palavra in _normalizar(busca).split())
 
 
-class LinhaFaixa(QWidget):
-    """Linha da lista de uma playlist (2026-10-14, pedido do usuário: "podia
-    mostrar quais estao curtidas, e permitir trocar entre os 3 status"):
-    título, "visualizações · data · curtidas" e artista, como na Busca
-    (2026-12-06), duração e o mesmo par curtir/não curtir da Fila. O texto
-    deixa o mouse passar pra lista (selecionar, arrastar, duplo clique)."""
-
-    def __init__(self, faixa, voto, ao_votar, dados=None):
-        super().__init__()
-        self._faixa = faixa
-        self._ao_votar = ao_votar
-        fraco = f"font-size: 12px; color: {styles.COR_TEXTO_FRACO};"
-        titulo = faixas_ui.RotuloElidido(faixa["titulo"], f"font-size: 14px; color: {styles.COR_TEXTO};")
-        self._info = QLabel()
-        self._info.setStyleSheet(fraco)
-        artista = faixas_ui.RotuloElidido(faixa["artista"], fraco)
-        self._duracao = QLabel()
-        self._duracao.setStyleSheet(fraco)
-        textos = QVBoxLayout()
-        textos.setContentsMargins(0, 0, 0, 0)
-        textos.setSpacing(2)
-        for rotulo in (titulo, self._info, artista):
-            rotulo.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-            textos.addWidget(rotulo)
-        self._duracao.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 0, 8, 0)
-        layout.setSpacing(6)
-        layout.addLayout(textos, stretch=1)
-        layout.addWidget(self._duracao)
-        layout.addSpacing(10)
-        self._curtir, self._nao_curtir = faixas_ui.botoes_voto(voto, self._votar)
-        # A linha só tem ALTURA_LINHA menos o padding do item da lista (8 px
-        # em cima e embaixo): o botão de 30 px da Fila ficava cortado.
-        for botao in (self._curtir, self._nao_curtir):
-            botao.setFixedSize(LADO_BOTAO_VOTO, LADO_BOTAO_VOTO)
-            botao.setIconSize(QSize(14, 14))
-            botao.setStyleSheet(f"border-radius: {LADO_BOTAO_VOTO // 2}px;")
-            layout.addWidget(botao)
-        self.definir_voto(voto)
-        self.aplicar_youtube(dados or {})
-
-    def aplicar_youtube(self, dados):
-        self._info.setText(faixas_ui.texto_info_youtube(dados))
-        segundos = dados.get("duracao") or (cache_mod.obter(self._faixa["titulo"], self._faixa["artista"]) or {}).get("duracao")
-        self._duracao.setText(cache_mod.formatar_duracao(segundos) if segundos else "")
-
-    def definir_voto(self, voto):
-        self._voto = voto
-        self._curtir.setChecked(voto == "positivo")
-        self._nao_curtir.setChecked(voto == "negativo")
-
-    def _votar(self, voto):
-        # Reclicar no botão já marcado tira o voto (mesma regra da Fila).
-        novo = None if self._voto == voto else voto
-        self.definir_voto(novo)
-        self._ao_votar(self._faixa, None if novo is None else novo == "positivo")
-
-
 class ViewPlaylists(QWidget):
     def __init__(self, ao_tocar, fila=None, ao_votar=None, ao_tocar_lista=None, ao_tocar_radio=None):
         """`ao_votar(faixa, positivo)`: mesmo caminho dos votos da Fila
@@ -110,12 +52,8 @@ class ViewPlaylists(QWidget):
         self._ao_tocar_radio = ao_tocar_radio
         self._playlist_atual = None
         self._worker_importacao = None
-        self._buscador = faixas_ui.BuscadorYoutube(self)
-        self._buscador.dado.connect(self._ao_chegar_dado_youtube)
-        self._buscador.fim.connect(self._ao_terminar_youtube)
-        self._geracao_youtube = 0
-        self._youtube_total = 0
-        self._youtube_feitos = 0
+        self._youtube = (0, 0)  # feitos, total
+        self._filtro_visiveis = None
         self._reordenada = False
 
         layout = QVBoxLayout(self)
@@ -177,14 +115,16 @@ class ViewPlaylists(QWidget):
         self._busca.textChanged.connect(self._filtrar_faixas)
         self._rotulo_resultado = QLabel("")
         self._rotulo_resultado.setObjectName("legendaView")
-        self._lista_faixas = QListWidget()
-        self._lista_faixas.itemActivated.connect(self._tocar_faixa_selecionada)
         # Arrastar reordena e a ordem fica salva (desligado durante a busca,
         # que esconde faixas e deixaria a ordem ambígua).
-        self._lista_faixas.setDefaultDropAction(Qt.MoveAction)
-        self._lista_faixas.model().rowsMoved.connect(self._ao_reordenar)
-        self._lista_faixas.verticalScrollBar().valueChanged.connect(self._criar_linhas_visiveis)
-        self._lista_faixas.installEventFilter(self)
+        self._tabela = tabela_mod.TabelaFaixas(
+            "playlists_colunas", COLUNAS_PLAYLIST, PADRAO_PLAYLIST,
+            acoes=self._botoes_voto if ao_votar is not None else None, largura_acoes=LARGURA_ACOES,
+            ao_tocar=self._tocar_da_linha, youtube="sempre", arrastavel=True,
+        )
+        self._tabela.linha_movida.connect(self._ao_reordenar)
+        self._tabela.youtube_andamento.connect(self._ao_andar_youtube)
+        self._tabela.youtube_pronto.connect(self._ao_terminar_youtube)
         layout_detalhe.addWidget(botao_voltar)
         linha_nome = QHBoxLayout()
         linha_nome.addWidget(self._rotulo_playlist_atual)
@@ -196,9 +136,10 @@ class ViewPlaylists(QWidget):
         linha_busca.addWidget(self._busca)
         linha_busca.addWidget(self._rotulo_resultado)
         linha_busca.addStretch()
+        linha_busca.addWidget(tabela_mod.botao_colunas(self._tabela))
         layout_detalhe.addLayout(linha_busca)
-        layout_detalhe.addWidget(self._lista_faixas, stretch=1)
-        self._painel_acoes = PainelAcoesFaixa(self._lista_faixas, fila=fila, origem_padrao="playlist")
+        layout_detalhe.addWidget(self._tabela, stretch=1)
+        self._painel_acoes = PainelAcoesFaixa(self._tabela, fila=fila, origem_padrao="playlist")
         layout_detalhe.addWidget(self._painel_acoes)
 
         self._pilha.addWidget(self._lista_playlists)
@@ -276,142 +217,82 @@ class ViewPlaylists(QWidget):
         self._rotulo_playlist_atual.setText(nome)
         eh_mix = nome not in playlists_mod.carregar() and mixes_mod.e_mix(nome)
         self._botao_sem_curtidas.setVisible(eh_mix and self._ao_tocar_radio is not None)
-        self._preencher_faixas(nome)
-        self._busca.clear()
-        self._filtrar_faixas("")
-        self._pilha.setCurrentIndex(1)
-        faixas = [self._lista_faixas.item(i).data(Qt.UserRole) for i in range(self._lista_faixas.count())]
         self._reordenada = False
-        self._youtube_feitos = 0
-        self._youtube_total = sum(cache_mod.precisa_youtube(f["titulo"], f["artista"]) for f in faixas)
-        self._geracao_youtube = self._buscador.buscar(faixas)
-        self._mostrar_contagem()
-        QTimer.singleShot(0, self._criar_linhas_visiveis)
-
-    def _preencher_faixas(self, nome):
-        self._lista_faixas.clear()
+        self._pilha.setCurrentIndex(1)
+        self._busca.blockSignals(True)
+        self._busca.clear()
+        self._busca.blockSignals(False)
         self._botao_mais_vistas.setVisible(playlists_mod.tem_ordem(nome))
-        for faixa in mixes_mod.faixas_de(nome):
-            if self._ao_votar is None:
-                entrada = QListWidgetItem(f"{faixa['titulo']} - {faixa['artista']}")
-            else:
-                entrada = QListWidgetItem()  # o texto fica na LinhaFaixa
-                entrada.setSizeHint(QSize(0, ALTURA_LINHA))
-            entrada.setData(Qt.UserRole, faixa)
-            self._lista_faixas.addItem(entrada)
+        self._tabela.mostrar(mixes_mod.faixas_de(nome))
+        self._filtrar_faixas("")
 
-    def _criar_linhas_visiveis(self):
-        """Cria a `LinhaFaixa` só das linhas que aparecem na tela: montar as
-        998 de Não Curtidas de uma vez travava a janela por ~1,3 s. As já
-        criadas ficam (rolar de volta não recria nada)."""
-        if self._ao_votar is None or self._pilha.currentIndex() != 1:
-            return
-        lista = self._lista_faixas
-        area = lista.viewport().rect()
-        primeira = lista.indexAt(area.topLeft())
-        if not primeira.isValid():
-            return
-        votos = None
-        for indice in range(primeira.row(), lista.count()):
-            item = lista.item(indice)
-            if item.isHidden():
-                continue
-            if lista.visualItemRect(item).top() > area.bottom():
-                break
-            if lista.itemWidget(item) is None:
-                if votos is None:
-                    votos = playlists_mod.votos_locais()
-                faixa = item.data(Qt.UserRole)
-                voto = playlists_mod.voto_local(faixa["titulo"], faixa["artista"], votos)
-                dados = cache_mod.dados_youtube(faixa["titulo"], faixa["artista"])
-                lista.setItemWidget(item, LinhaFaixa(faixa, voto, self._ao_votar, dados))
+    def _botoes_voto(self, faixa, _linha):
+        voto = playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
+        curtir, nao_curtir = faixas_ui.botoes_voto(voto, lambda novo: None)
+        for botao in (curtir, nao_curtir):
+            botao.clicked.disconnect()
 
-    def eventFilter(self, objeto, evento):
-        if objeto is self._lista_faixas and evento.type() in (QEvent.Resize, QEvent.Show):
-            QTimer.singleShot(0, self._criar_linhas_visiveis)
-        return super().eventFilter(objeto, evento)
+        def votar(clicado):
+            atual = playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
+            novo = None if atual == clicado else clicado  # reclicar no marcado tira o voto (mesma regra da Fila)
+            curtir.setChecked(novo == "positivo")
+            nao_curtir.setChecked(novo == "negativo")
+            self._ao_votar(faixa, None if novo is None else novo == "positivo")
+
+        curtir.clicked.connect(lambda _=False: votar("positivo"))
+        nao_curtir.clicked.connect(lambda _=False: votar("negativo"))
+        return [curtir, nao_curtir]
 
     def atualizar_votos(self):
         """Voto dado em outro lugar (player, Fila, miniplayer) aparece na
         lista aberta sem recarregá-la."""
-        if self._pilha.currentIndex() != 1 or self._ao_votar is None:
-            return
-        votos = playlists_mod.votos_locais()
-        for indice in range(self._lista_faixas.count()):
-            item = self._lista_faixas.item(indice)
-            linha = self._lista_faixas.itemWidget(item)
-            if linha is not None:
-                faixa = item.data(Qt.UserRole)
-                linha.definir_voto(playlists_mod.voto_local(faixa["titulo"], faixa["artista"], votos))
+        if self._pilha.currentIndex() == 1 and self._ao_votar is not None:
+            self._tabela.recriar_widgets()
 
     def _filtrar_faixas(self, texto):
-        total = self._lista_faixas.count()
-        visiveis = 0
-        for indice in range(total):
-            item = self._lista_faixas.item(indice)
-            mostrar = faixa_combina(item.data(Qt.UserRole), texto)
-            item.setHidden(not mostrar)
-            visiveis += mostrar
+        visiveis = self._tabela.filtrar(lambda faixa: faixa_combina(faixa, texto))
         self._filtro_visiveis = visiveis if texto.strip() else None
-        self._lista_faixas.setDragDropMode(
-            QAbstractItemView.NoDragDrop if texto.strip() else QAbstractItemView.InternalMove)
+        self._tabela.definir_arraste(not texto.strip())
         self._mostrar_contagem()
-        QTimer.singleShot(0, self._criar_linhas_visiveis)
 
     def _mostrar_contagem(self):
-        total = self._lista_faixas.count()
-        visiveis = getattr(self, "_filtro_visiveis", None)
+        total = self._tabela.rowCount()
+        visiveis = self._filtro_visiveis
         texto = f"{visiveis} de {total}" if visiveis is not None else f"{total} faixas"
-        if self._youtube_feitos < self._youtube_total:
-            texto += f" · YouTube {self._youtube_feitos}/{self._youtube_total}"
+        feitos, pendentes = self._youtube
+        if feitos < pendentes:
+            texto += f" · YouTube {feitos}/{pendentes}"
         self._rotulo_resultado.setText(texto)
 
-    def _item_da_chave(self, chave):
-        for indice in range(self._lista_faixas.count()):
-            item = self._lista_faixas.item(indice)
-            faixa = item.data(Qt.UserRole)
-            if f"{faixa['artista'].strip().lower()}::{faixa['titulo'].strip().lower()}" == chave:
-                return item
-        return None
-
-    def _ao_chegar_dado_youtube(self, geracao, chave, dados):
-        if geracao != self._geracao_youtube:
-            return
-        self._youtube_feitos += 1
-        item = self._item_da_chave(chave)
-        linha = item and self._lista_faixas.itemWidget(item)
-        if linha is not None:
-            linha.aplicar_youtube(dados)
+    def _ao_andar_youtube(self, feitos, total):
+        self._youtube = (feitos, total)
         self._mostrar_contagem()
 
-    def _ao_terminar_youtube(self, geracao):
+    def _ao_terminar_youtube(self):
         """Com os dados todos, reordena por visualizações, se você ainda não
         arrumou a ordem à mão nem está buscando dentro da playlist."""
-        if geracao != self._geracao_youtube:
-            return
-        self._youtube_feitos = self._youtube_total
-        reordenar = (self._youtube_total and self._pilha.currentIndex() == 1 and not self._reordenada
-                     and not self._busca.text().strip() and not playlists_mod.tem_ordem(self._playlist_atual))
+        reordenar = (self._pilha.currentIndex() == 1 and not self._reordenada and not self._busca.text().strip()
+                     and not playlists_mod.tem_ordem(self._playlist_atual))
         if reordenar:
-            rolagem = self._lista_faixas.verticalScrollBar().value()
-            self._preencher_faixas(self._playlist_atual)
-            self._filtrar_faixas("")
-            self._lista_faixas.verticalScrollBar().setValue(rolagem)
-        self._mostrar_contagem()
+            self._tabela.reordenar(mixes_mod.faixas_de(self._playlist_atual))
 
-    def _ao_reordenar(self, *_):
+    def _ao_reordenar(self, origem, destino):
         """Arrastou uma faixa: grava a ordem da lista inteira."""
         if self._playlist_atual is None:
             return
-        faixas = [self._lista_faixas.item(i).data(Qt.UserRole) for i in range(self._lista_faixas.count())]
+        faixas = self._tabela.faixas()
+        faixa = faixas.pop(origem)
+        faixas.insert(destino - 1 if destino > origem else destino, faixa)
         playlists_mod.salvar_ordem(self._playlist_atual, faixas)
         self._reordenada = True
         self._botao_mais_vistas.setVisible(True)
-        QTimer.singleShot(0, self._criar_linhas_visiveis)
+        self._tabela.reordenar(faixas)
 
     def _voltar_ordem_padrao(self):
         playlists_mod.limpar_ordem(self._playlist_atual)
-        self._preencher_faixas(self._playlist_atual)
+        self._botao_mais_vistas.setVisible(False)
+        self._reordenada = False
+        self._tabela.reordenar(mixes_mod.faixas_de(self._playlist_atual))
         self._filtrar_faixas(self._busca.text())
 
     def _tocar_sem_curtidas(self):
@@ -419,18 +300,16 @@ class ViewPlaylists(QWidget):
             self._ao_tocar_radio(self._playlist_atual)
 
     def parar_buscas(self):
-        self._buscador.parar()
+        self._tabela.parar()
 
-    def _tocar_faixa_selecionada(self, item):
+    def _tocar_da_linha(self, linha, faixa):
         """Duplo clique toca a playlist a partir daquela faixa, com o resto
         dela na fila (2026-10-14: tocava só a faixa e o Caos assumia em
         seguida - "n ta seguindo a playlist")."""
         origem = f"playlist:{self._playlist_atual}"
         if self._ao_tocar_lista is not None:
-            faixas = [self._lista_faixas.item(i).data(Qt.UserRole) for i in range(self._lista_faixas.count())]
-            self._ao_tocar_lista(faixas[self._lista_faixas.row(item):], origem)
+            self._ao_tocar_lista(self._tabela.faixas()[linha:], origem)
             return
-        faixa = item.data(Qt.UserRole)
         self._ao_tocar(faixa["titulo"], faixa["artista"], origem=origem)
 
     def atualizar(self):
