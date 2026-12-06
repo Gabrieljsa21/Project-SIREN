@@ -858,8 +858,7 @@ class FullWindow(QWidget):
         self._sync_votos_ativa = True
         self._ultima_sync_votos = time.monotonic()
         worker = ImportEchoVotesWorker(self)
-        worker.concluido.connect(
-            lambda aprovadas, desaprovadas: self._aplicar_votos_echo(aprovadas, desaprovadas, tentativa))
+        worker.concluido.connect(lambda votos: self._aplicar_votos_echo(votos, tentativa))
         worker.finished.connect(self._fim_sync_votos)
         worker.finished.connect(worker.deleteLater)
         self._worker_votos = worker
@@ -874,14 +873,17 @@ class FullWindow(QWidget):
                 and time.monotonic() - self._ultima_sync_votos >= INTERVALO_MINIMO_SYNC_FOCO_S):
             self._sincronizar_votos_echo(TENTATIVAS_SYNC_VOTOS)
 
-    def _aplicar_votos_echo(self, aprovadas, desaprovadas, tentativa=1):
+    def _aplicar_votos_echo(self, votos, tentativa=1):
         # O SIREN costuma abrir alguns segundos antes do ECHO (2026-10-13,
         # achado real: 6 s de diferença). Sem resposta, tenta de novo em vez
         # de desistir até o próximo reinício.
-        if not aprovadas and not desaprovadas and tentativa < TENTATIVAS_SYNC_VOTOS:
-            QTimer.singleShot(INTERVALO_SYNC_VOTOS_MS, lambda: self._sincronizar_votos_echo(tentativa + 1))
+        if votos is None:
+            if tentativa < TENTATIVAS_SYNC_VOTOS:
+                QTimer.singleShot(INTERVALO_SYNC_VOTOS_MS, lambda: self._sincronizar_votos_echo(tentativa + 1))
             return
-        mudaram = playlists_mod.aplicar_votos_echo(aprovadas, desaprovadas, votos_pendentes_mod.ids_pendentes())
+        aprovadas, desaprovadas, pendentes_antes = votos
+        mudaram = playlists_mod.aplicar_votos_echo(
+            aprovadas, desaprovadas, pendentes_antes | votos_pendentes_mod.ids_pendentes(), remover_ausentes=True)
         if mudaram:
             registrar(f"VOTOS do ECHO sincronizados: {len(mudaram)} faixa(s)")
             self._ctrl.recarregar_votos()  # coração da faixa atual, sidebar e tela de playlist

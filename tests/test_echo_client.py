@@ -73,3 +73,20 @@ def test_obter_aprovados_devolve_lista(monkeypatch):
 def test_obter_desaprovados_devolve_lista(monkeypatch):
     monkeypatch.setattr(echo_client, "_get", lambda *a, **k: {"desaprovadas": [{"titulo": "Song Ruim", "artista": "Artista Y"}]})
     assert echo_client.obter_desaprovados() == [{"titulo": "Song Ruim", "artista": "Artista Y"}]
+
+
+def test_obter_votos_none_quando_uma_lista_falha(monkeypatch):
+    respostas = iter([{"aprovadas": [{"titulo": "A", "artista": "X"}]}, None])
+    monkeypatch.setattr(echo_client, "_get", lambda *a, **k: next(respostas))
+    assert echo_client.obter_votos() is None
+
+
+def test_obter_votos_none_com_resposta_de_erro(monkeypatch):
+    monkeypatch.setattr(echo_client, "_get", lambda *a, **k: {"erro": "interno"})
+    assert echo_client.obter_votos() is None
+
+
+def test_obter_votos_devolve_as_duas_listas(monkeypatch):
+    respostas = iter([{"aprovadas": [{"titulo": "A", "artista": "X"}]}, {"desaprovadas": []}])
+    monkeypatch.setattr(echo_client, "_get", lambda *a, **k: next(respostas))
+    assert echo_client.obter_votos() == ([{"titulo": "A", "artista": "X"}], [])

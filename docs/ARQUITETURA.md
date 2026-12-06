@@ -79,7 +79,7 @@ Cliente em `integrations/echo_client.py`: toda chamada devolve um valor usável 
 
 O voto é gravado primeiro no SIREN. Se o ECHO não responde, `core/votos_pendentes.py` guarda o voto em `data/votos_pendentes.json` e reenvia quando ele voltar. Voto local ainda pendente não é sobrescrito pelo voto antigo do ECHO.
 
-Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a cada 15 segundos enquanto o ECHO não responde, depois a cada 3 minutos e ao trazer a janela para a frente (no máximo a cada 20 segundos). A aplicação é em lote (`playlists.aplicar_votos_echo`): o arquivo é lido e gravado uma vez, e só muda faixa com voto diferente.
+Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a cada 15 segundos enquanto o ECHO não responde, depois a cada 3 minutos e ao trazer a janela para a frente (no máximo a cada 20 segundos). A aplicação é em lote (`playlists.aplicar_votos_echo`): o arquivo é lido e gravado uma vez, e só muda faixa com voto diferente. Desde a 0.8.0, o voto que sumiu do ECHO também sai daqui, só com as duas listas do ECHO lidas, nunca o que ainda está na fila de envio e no máximo 20 de uma vez (`LIMITE_REMOCOES_SYNC`).
 
 ## Dados locais
 

@@ -132,12 +132,22 @@ def remover_faixa(nome, titulo, artista):
     return restantes
 
 
-def aplicar_votos_echo(aprovadas, desaprovadas, ignorar=()):
+# Proteção da sincronização: se mais votos que isso sumirem do ECHO de uma
+# vez, é mais provável perda de dados no ECHO do que você tirando votos.
+LIMITE_REMOCOES_SYNC = 20
+
+
+def aplicar_votos_echo(aprovadas, desaprovadas, ignorar=(), remover_ausentes=False):
     """Traz os votos do ECHO para Músicas Curtidas/Não Curtidas de uma vez:
     lê e grava o arquivo uma vez só e mexe apenas nas faixas cujo voto local
     é diferente. `ignorar`: ids de faixas com voto local ainda a caminho do
     ECHO (fila de pendentes), que valem mais que o voto antigo dele.
     Devolve a lista das faixas que mudaram (vazia: nada gravado).
+
+    `remover_ausentes` (2026-12-06): o voto local que não existe mais no
+    ECHO sai das duas playlists (voto tirado pelo ERIS ou pela Gala). Só com
+    as duas listas do ECHO lidas com sucesso, e nunca mais que
+    `LIMITE_REMOCOES_SYNC` de uma vez.
 
     Roda a cada poucos minutos com o SIREN aberto (2026-12-04), para a
     curtida feita pela Gala ou pelo ERIS aparecer sem reabrir. Antes, cada
@@ -164,6 +174,18 @@ def aplicar_votos_echo(aprovadas, desaprovadas, ignorar=()):
             playlists.setdefault(destino, []).append({"titulo": titulo, "artista": artista})
             locais[alvo] = voto
             mudaram.append({"titulo": titulo, "artista": artista, "voto": voto})
+    if remover_ausentes:
+        no_echo = {_track_id(f.get("titulo") or "", f.get("artista") or "") for f in list(aprovadas) + list(desaprovadas)}
+        ausentes = {k for k in locais if k not in no_echo and k not in ignorar}
+        if len(ausentes) > LIMITE_REMOCOES_SYNC:
+            registro_mod.registrar(f"VOTOS: {len(ausentes)} votos sumiram do ECHO de uma vez; nada removido")
+        elif ausentes:
+            for nome in (NOME_PLAYLIST_CURTIDAS, NOME_PLAYLIST_NAO_CURTIDAS):
+                faixas = playlists.get(nome, [])
+                for faixa in faixas:
+                    if _track_id(faixa["titulo"], faixa["artista"]) in ausentes:
+                        mudaram.append({"titulo": faixa["titulo"], "artista": faixa["artista"], "voto": None})
+                playlists[nome] = [f for f in faixas if _track_id(f["titulo"], f["artista"]) not in ausentes]
     if mudaram:
         _salvar(playlists)
     return mudaram
