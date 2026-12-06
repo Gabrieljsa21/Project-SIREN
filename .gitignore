@@ -16,6 +16,9 @@ dist/
 
 # Dados gerados em runtime (playlists/favoritos/histórico locais)
 data/*.json
+data/*.jsonl
+data/*.migrado
+data/capas/
 data/*.json.bak
 data/*.json.tmp
 data/*.tmp

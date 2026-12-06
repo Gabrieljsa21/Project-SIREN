@@ -920,6 +920,11 @@ class FullWindow(QWidget):
         self._stack.setCurrentWidget(self._views["artista"])
         self._marcar_navegacao()
 
+    def _abrir_retrospectiva(self, ano):
+        """Cartão da Retrospectiva na tela Início."""
+        self._views["retrospectiva"].definir_ano(ano)
+        self._mudar_view("retrospectiva")
+
     def _trocar_pro_leve(self):
         mode_switch.trocar_modo(QApplication.instance(), self, "lite")
 
@@ -937,6 +942,7 @@ class FullWindow(QWidget):
                 ao_abrir_playlist=self._abrir_playlist,
                 ao_iniciar_caos=self._iniciar_caos,
                 ao_tocar_playlist=self._tocar_playlist,
+                ao_abrir_retrospectiva=self._abrir_retrospectiva,
             ),
             "now": ViewTocandoAgora(ao_iniciar_caos=self._iniciar_caos, player=self._player),
             "playlists": ViewPlaylists(

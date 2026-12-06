@@ -83,7 +83,7 @@ Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a 
 
 ## Dados locais
 
-Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.json` (até 60 mil faixas, com `segundos` ouvidos), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
+Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
 
 ## Download offline
 
@@ -103,6 +103,10 @@ O provedor `llm` nasceu com um cliente Groq dentro do SIREN, que duplicava a rot
 ## Histórico e Retrospectiva
 
 `core/historico_local.py` registra cada faixa tocada e, na saída, os segundos ouvidos. `core/retrospectiva.py` calcula o ano a partir dele: conta como ouvida a faixa que passou de 30 segundos e o ranking segue o tempo ouvido (a contagem simples colocava um canal de AMV com muitas faixas puladas em primeiro). Em entradas antigas sem `segundos`, o tempo é estimado pelo intervalo até a faixa seguinte, limitado pela duração em `cache_faixas`. O histórico guardava só 500 faixas até a 0.5.0; `scripts/importar_historico_logs.py` recupera as antigas a partir dos logs.
+
+Desde a 0.9.0 o histórico é JSON Lines: `registrar` só acrescenta uma linha (e uma quebra antes, se a anterior ficou cortada) e `registrar_segundos` reescreve só a última linha, lida dos últimos 4 KB. O corte do limite regrava o arquivo inteiro, o que só acontece passadas as 60 mil faixas. Entradas com `sem_hora` (escutas antigas do ECHO, só com o dia) contam em tudo, menos no horário. Os artistas da playlist "AMVs" ficam fora do ranking de artistas, porque o canal não é quem canta.
+
+Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem: fotos e capas por `integrations/capas.py` (Deezer, sem chave, conferindo o nome do artista; cache em disco com "não achou" por 30 dias e falha de rede sem cache) e gêneros por `echo_client.obter_generos` (`GET /generos` do ECHO, tags do Last.fm), pesados em `retrospectiva.top_generos`. O slide de gênero entra antes do perfil só quando há resultado.
 
 ## Integração com o LOKI
 

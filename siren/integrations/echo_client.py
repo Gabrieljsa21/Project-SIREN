@@ -140,6 +140,17 @@ def obter_artista(nome):
     return _get(f"/artista?{query}")
 
 
+def obter_generos(nomes):
+    """`/generos` (ECHO 0.6.0) - tags do Last.fm de cada artista, para a
+    Retrospectiva: `{nome em minúsculas: [tags]}`. `{}` se o ECHO não
+    respondeu ou não tem a rota."""
+    if not nomes:
+        return {}
+    dados = _get(f"/generos?artistas={urllib.parse.quote('|'.join(nomes))}", timeout=30)
+    generos = (dados or {}).get("generos")
+    return generos if isinstance(generos, dict) else {}
+
+
 def obter_artistas():
     """`/perfil/artistas` (2026-09-26) - nota, estado e votos de cada
     artista; `None` se o ECHO não respondeu (a tela Artistas mostra só os
