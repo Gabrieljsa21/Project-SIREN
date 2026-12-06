@@ -251,3 +251,27 @@ def test_albuns_e_era_pesados_pelos_minutos():
     era = retro_mod.era_musical(por_faixa, info)
     assert era["decada"] == 2000 and era["ano_mediano"] == 2003 and era["fatia"] == 1.0
     assert retro_mod.era_musical(por_faixa, {}) is None
+
+
+def test_idade_musical():
+    era = {"ano_mediano": 2017}
+    assert retro_mod.idade_musical(era, 2026) == {"musical": 26, "real": None}
+    assert retro_mod.idade_musical(era, 2026, 1997) == {"musical": 26, "real": 29}
+
+
+def test_comparar_paradas():
+    faixas = [{"titulo": "Numb", "artista": "Linkin Park"}, {"titulo": "Raro", "artista": "X"}]
+    r = retro_mod.comparar_paradas(faixas, {("linkinpark", "numb")}, set(), lambda f: (
+        f["artista"].lower().replace(" ", ""), f["titulo"].lower()))
+    assert r["total"] == 2 and [f["titulo"] for f in r["br"]] == ["Numb"] and r["global"] == []
+
+
+def test_linha_do_tempo_so_com_dois_anos(monkeypatch):
+    monkeypatch.setattr(retro_mod, "artistas_sem_ranking", lambda: set())
+    monkeypatch.setattr(retro_mod, "faixas_curtidas", lambda: set())
+    um_ano = [_entrada("Numb", "Linkin Park", "2026-03-01T10:00:00", segundos=200)]
+    assert retro_mod.linha_do_tempo(um_ano, _sem_duracao) == []
+    dois = um_ano + [_entrada("Toxic", "Britney", "2025-03-01T10:00:00", segundos=200)]
+    linha = retro_mod.linha_do_tempo(dois, _sem_duracao)
+    assert [(a["ano"], a["artista"], a["faixa"]) for a in linha] == [
+        (2025, "Britney", "Toxic"), (2026, "Linkin Park", "Numb")]

@@ -94,3 +94,29 @@ def test_info_faixa_sem_rede_nao_grava(tmp_path, monkeypatch):
     monkeypatch.setattr(capas_mod.requests, "get", sem_rede)
     assert capas_mod.info_faixa("Numb", "Linkin Park") is None
     assert not (tmp_path / "capas" / "info.json").exists()
+
+
+def test_gemeo_escolhe_a_playlist_com_mais_artistas_em_comum(tmp_path, monkeypatch):
+    monkeypatch.setattr(capas_mod, "PASTA", str(tmp_path / "capas"))
+
+    def faixa(artista, titulo):
+        return {"artist": {"name": artista}, "title": titulo}
+
+    playlists = {
+        "1": [faixa("A", "a1"), faixa("B", "b1"), faixa("Z", "z1")] * 6,
+        "2": [faixa("A", "a1"), faixa("B", "b1"), faixa("C", "c1"), faixa("C", "nova")] * 5,
+    }
+
+    def falso_get(url, params=None, timeout=None):
+        if url.endswith("/search/playlist"):
+            return _Resposta({"data": [{"id": "1", "nb_tracks": 18}, {"id": "2", "nb_tracks": 20}]})
+        pid = url.rsplit("/", 1)[1]
+        return _Resposta({"title": f"Lista {pid}", "link": f"http://d/{pid}", "creator": {"name": "Fulano"},
+                          "tracks": {"data": playlists[pid]}})
+
+    monkeypatch.setattr(capas_mod.requests, "get", falso_get)
+    conhecidas = {("a", "a1"), ("b", "b1"), ("c", "c1")}
+    gemeo = capas_mod.gemeo_de_audio(["A", "B", "C", "D"], conhecidas)
+    assert gemeo["playlist"] == "Lista 2" and gemeo["em_comum"] == ["A", "B", "C"]
+    assert gemeo["sugestao"] == {"titulo": "nova", "artista": "C"}
+    assert "dono" not in gemeo  # anônimo, como no Spotify
