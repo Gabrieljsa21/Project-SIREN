@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-06
+
+### Adicionado
+
+- **Seus mixes** - playlists automáticas feitas com Músicas Curtidas, no molde dos mixes do Spotify: por gênero (Rock, Pop, Eletrônica, Sertanejo...), por década (Anos 2000, 2010...) e por artista (os 10 com mais curtidas). Aparecem numa fileira no Início e num grupo em Playlists, cada uma com a foto do artista mais frequente nela. São refeitas sozinhas quando as curtidas mudam e não aceitam edição. O gênero vem das tags que o ECHO guarda, resumidas numa família por artista, e o ano vem do Deezer.
+
 ## [0.12.1] - 2026-12-06
 
 ### Corrigido

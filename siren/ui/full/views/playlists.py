@@ -2,12 +2,14 @@
 import unicodedata
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from siren.core import importador_texto
+from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.ui.full.import_worker import ImportYoutubeWorker
 from siren.ui.full import faixas as faixas_ui
@@ -16,6 +18,7 @@ from siren.ui.full.widgets import PainelAcoesFaixa
 
 
 ALTURA_LINHA = 40
+DICA_MIXES = "Montados sozinhos com Músicas Curtidas, por gênero, década e artista. Mudam quando as curtidas mudam."
 LADO_BOTAO_VOTO = 24
 
 
@@ -222,7 +225,7 @@ class ViewPlaylists(QWidget):
         self._painel_acoes.definir_origem_padrao(f"playlist:{nome}")
         self._rotulo_playlist_atual.setText(nome)
         self._lista_faixas.clear()
-        for faixa in playlists_mod.obter_faixas(nome):
+        for faixa in mixes_mod.faixas_de(nome):
             if self._ao_votar is None:
                 entrada = QListWidgetItem(f"{faixa['titulo']} - {faixa['artista']}")
             else:
@@ -314,3 +317,23 @@ class ViewPlaylists(QWidget):
             item = QListWidgetItem(f"{pl['nome']} ({pl['quantidade']} faixas)")
             item.setData(Qt.UserRole, pl["nome"])
             self._lista_playlists.addItem(item)
+        mixes = mixes_mod.listar()
+        if mixes:
+            cabecalho = QListWidgetItem("SEUS MIXES")
+            cabecalho.setFlags(Qt.NoItemFlags)
+            cabecalho.setForeground(QColor(styles.COR_TEXTO_FRACO))
+            fonte = cabecalho.font()
+            fonte.setBold(True)
+            fonte.setPointSizeF(fonte.pointSizeF() * 0.85)
+            cabecalho.setFont(fonte)
+            cabecalho.setToolTip(DICA_MIXES)
+            self._lista_playlists.addItem(cabecalho)
+        for mix in mixes:
+            item = QListWidgetItem(f"{mix['nome']} ({mix['quantidade']} faixas)")
+            item.setData(Qt.UserRole, mix["nome"])
+            self._lista_playlists.addItem(item)
+
+    def atualizar_mixes(self):
+        """Mixes refeitos: só a lista geral muda; a playlist aberta fica."""
+        if self._pilha.currentIndex() == 0:
+            self.atualizar()

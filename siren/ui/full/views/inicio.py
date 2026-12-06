@@ -9,19 +9,21 @@ import time
 from datetime import datetime
 
 from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
     QSizePolicy, QStyle, QStyleOption, QVBoxLayout, QWidget,
 )
 
+from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.core import retrospectiva as retro_mod
-from siren.integrations import echo_client
+from siren.integrations import capas, echo_client
 from siren.ui.full import arte, icones, neon, styles
 
 LIMITE_CARTOES_PLAYLIST = 6
 LIMITE_CARTOES_FAIXA = 8
+LARGURA_CARTAO_MIX = 260
 
 
 class _CarregarInicioWorker(QThread):
@@ -118,10 +120,15 @@ class CartaoPlaylist(_Clicavel):
     ICONE_POR_TEMA = {"curtidas": "coracao_cheio", "nao_curtidas": "coracao_partido"}
     RAIO = 14
 
-    def __init__(self, nome, rotulo, quantidade, ao_abrir, ao_tocar, parent=None):
+    def __init__(self, nome, rotulo, quantidade, ao_abrir, ao_tocar, parent=None, foto=None):
+        """`foto`: bytes de uma imagem que substitui a capa desenhada (a
+        foto do artista nos mixes)."""
         super().__init__(lambda: ao_abrir(nome), parent)
         self._tema = arte.tema_da_playlist(nome)
         self._nome = nome
+        self._foto = QPixmap()
+        if foto:
+            self._foto.loadFromData(foto)
         self.setFixedHeight(156)
         self.setMinimumWidth(220)
 
@@ -159,7 +166,8 @@ class CartaoPlaylist(_Clicavel):
         caminho = QPainterPath()
         caminho.addRoundedRect(retangulo, self.RAIO, self.RAIO)
         pintor.setClipPath(caminho)
-        _desenhar_capa_cortada(pintor, arte.capa(self._tema, 420, 170, self._nome), retangulo)
+        capa = self._foto if not self._foto.isNull() else arte.capa(self._tema, 420, 170, self._nome)
+        _desenhar_capa_cortada(pintor, capa, retangulo)
         sombra = QLinearGradient(0, retangulo.height() * 0.35, 0, retangulo.height())
         sombra.setColorAt(0, QColor(4, 8, 20, 0))
         sombra.setColorAt(1, QColor(4, 8, 20, 215))
@@ -469,6 +477,8 @@ class ViewInicio(QWidget):
         self._grade_atalhos.setVerticalSpacing(18)
         layout.addLayout(self._grade_atalhos)
 
+        self._secao_mixes = _Secao("Seus mixes")
+        layout.addWidget(self._secao_mixes)
         self._secao_feito = _Secao("Feito para você")
         layout.addWidget(self._secao_feito)
         self._secao_voltar = _Secao("Vale ouvir de novo")
@@ -521,6 +531,33 @@ class ViewInicio(QWidget):
             self._grade_atalhos.addWidget(cartao, indice // colunas, indice % colunas)
         for coluna in range(3):
             self._grade_atalhos.setColumnStretch(coluna, 1 if coluna < colunas else 0)
+
+    def atualizar_mixes(self):
+        """Cartões de Seus mixes numa fileira com rolagem lateral, como os
+        mixes do Spotify; some enquanto não houver nenhum."""
+        mixes = mixes_mod.listar()
+        self._secao_mixes.setVisible(bool(mixes))
+        if not mixes:
+            return
+        container = QWidget()
+        linha = QHBoxLayout(container)
+        linha.setContentsMargins(0, 0, 0, 0)
+        linha.setSpacing(18)
+        for mix in mixes:
+            cartao = CartaoPlaylist(
+                mix["nome"], mix["nome"], mix["quantidade"],
+                ao_abrir=self._ao_abrir_playlist, ao_tocar=self._ao_tocar_playlist,
+                foto=capas.foto_em_cache(mix["capa"]) if mix.get("capa") else None,
+            )
+            cartao.setFixedWidth(LARGURA_CARTAO_MIX)
+            linha.addWidget(cartao)
+        linha.addStretch()
+        rolagem = QScrollArea()
+        rolagem.setWidgetResizable(True)
+        rolagem.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        rolagem.setFixedHeight(container.sizeHint().height() + 14)
+        rolagem.setWidget(container)
+        self._secao_mixes.definir("Feitos com suas curtidas.", rolagem)
 
     def _tocar_faixa(self, faixa):
         self._ao_tocar(faixa["titulo"], faixa["artista"], origem="descoberta")
@@ -576,6 +613,7 @@ class ViewInicio(QWidget):
     def atualizar(self):
         self._preencher_retrospectiva()
         self._preencher_atalhos()
+        self.atualizar_mixes()
         if self._worker is not None and self._worker.isRunning():
             return
         if self._carregado:

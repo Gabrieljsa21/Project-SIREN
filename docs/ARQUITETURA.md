@@ -83,7 +83,7 @@ Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a 
 
 ## Dados locais
 
-Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
+Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `mixes.json` (Seus mixes e a família de gênero de cada artista), `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
 
 ## Download offline
 
@@ -99,6 +99,14 @@ O provedor `llm` nasceu com um cliente Groq dentro do SIREN, que duplicava a rot
 
 - **YouTube:** `integrations/importador_youtube.py` lista os vídeos de uma playlist pública com yt-dlp (`extract_flat`, sem baixar). Aceita também o link de um vídeo dentro da playlist (`watch?v=...&list=...`), usando o parâmetro `list`, porque o yt-dlp trataria o link como um vídeo só.
 - **Texto:** `core/importador_texto.py` lê linhas "Artista - Título" coladas de qualquer fonte. Existe porque a API do Spotify exige assinatura Premium ativa do usuário, o mesmo motivo registrado na arquitetura do ECHO.
+
+## Seus mixes
+
+`core/mixes.py` agrupa as faixas de Músicas Curtidas em mixes de gênero, década e artista. É organização das próprias curtidas, sem faixa nova, então não invade a recomendação do ECHO. O gênero sai das tags do Last.fm que o ECHO guarda (`GET /generos`, em lotes de 20 artistas, uns 12 s por lote quando o ECHO ainda não conhece o artista), resumidas numa família pela tabela `FAMILIAS` ("pop punk" é Rock, "dance-pop" é Pop). A família de cada artista fica guardada em `data/mixes.json`, e o ECHO só é consultado por artista novo. O ano vem de `capas.info_faixa` (Deezer, com cache); a primeira passada nas 800 curtidas leva uns 15 minutos e regrava os mixes a cada 100 faixas.
+
+Limites: gênero e década com 15 faixas ou mais (até 8 gêneros), artista com 8 ou mais (os 10 maiores). As faixas seguem da curtida mais recente para a mais antiga. A capa é a foto do artista mais frequente no mix, sem repetir a de outro mix.
+
+Os mixes ficam fora de `playlists.json`, para não virarem playlist editável nem se misturarem à biblioteca da sidebar. `mixes.faixas_de(nome)` resolve playlist do usuário ou mix (a do usuário ganha num nome igual). A atualização roda em `ui/full/import_worker.AtualizadorMixes`, numa thread daemon: uma QThread ainda buscando no Deezer derrubaria o processo ao fechar a janela. Ela roda 10 s depois de abrir o Completo e 10 s depois da última mudança de votos; um pedido durante uma rodada vira mais uma rodada no fim.
 
 ## Histórico e Retrospectiva
 

@@ -24,6 +24,7 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a biblioteca de playlists, com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
 
 - **Início:** atalhos para tocar e abrir playlists e iniciar o Caos. Em dezembro e janeiro, um cartão abre a Retrospectiva do ano.
+- **Seus mixes:** playlists montadas sozinhas com Músicas Curtidas, por gênero (Mix Rock, Mix Sertanejo), década (Mix Anos 2000) e artista (Mix Linkin Park), cada uma com a foto do artista que mais aparece nela. Ficam numa fileira no Início e num grupo próprio em Playlists, mudam quando as curtidas mudam e não aceitam edição à mão. Sem o ECHO, só os mixes de artista e de década aparecem.
 - **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
 - **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
 - **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
