@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-06
+
+### Corrigido
+
+- **Escutas trazidas do ECHO no ranking só quando curtidas** - as escutas de 26/08 a 06/09 voltaram ao histórico (492, sem os dias 27 e 28/08, que tinham cara de teste). Como o ECHO não registra se a faixa foi escolhida ou tocou sozinha, a origem `echo` segue a regra do Caos: conta nos minutos e nos meses e só entra nos rankings se estiver em Músicas Curtidas.
+
 ## [0.12.0] - 2026-12-06
 
 ### Adicionado

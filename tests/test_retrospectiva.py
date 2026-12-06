@@ -275,3 +275,14 @@ def test_linha_do_tempo_so_com_dois_anos(monkeypatch):
     linha = retro_mod.linha_do_tempo(dois, _sem_duracao)
     assert [(a["ano"], a["artista"], a["faixa"]) for a in linha] == [
         (2025, "Britney", "Toxic"), (2026, "Linkin Park", "Numb")]
+
+
+def test_escuta_do_echo_so_entra_no_ranking_curtida():
+    historico = [
+        _entrada("Antiga", "Muse", "2026-09-01T12:00:00", segundos=300, origem="echo"),
+        _entrada("Curtida", "Paramore", "2026-09-01T12:00:00", segundos=200, origem="echo"),
+        _entrada("Buscada", "Ira!", "2026-10-06T12:00:00", segundos=100),
+    ]
+    r = retro_mod.calcular(2026, historico, _sem_duracao, sem_ranking=set(), curtidas={("paramore", "curtida")})
+    assert [a["nome"] for a in r["top_artistas"]] == ["Paramore", "Ira!"]
+    assert r["minutos"] == 600 // 60

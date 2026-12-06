@@ -14,7 +14,7 @@ ficam fora do ranking de artistas: o canal não é quem canta.
 
 Os rankings (artistas, músicas, top 50 e gênero) contam só o que você
 escolheu ou curtiu (0.9.1): faixa vinda de busca, playlist ou tela de artista,
-ou faixa do Caos que está em Músicas Curtidas. O Caos era 94% do tempo
+ou faixa do Caos (ou trazida do ECHO, 0.12.1) que está em Músicas Curtidas. O Caos era 94% do tempo
 ouvido e enchia o ranking de artista que você nunca curtiu. Minutos, mês,
 horário e perfil continuam contando tudo o que tocou."""
 import re
@@ -84,8 +84,11 @@ def faixas_curtidas():
 
 
 def _escolhida(entrada, curtidas):
-    """Entra no ranking: não veio do Caos, ou veio e você curtiu."""
-    if not (entrada.get("origem") or "").startswith("caos"):
+    """Entra no ranking: veio de uma escolha sua, ou você curtiu. Caos e as
+    escutas trazidas do ECHO (que não dizem se foram escolhidas) só entram
+    curtidas."""
+    origem = entrada.get("origem") or ""
+    if not (origem.startswith("caos") or origem == "echo"):
         return True
     return (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower()) in curtidas
 
