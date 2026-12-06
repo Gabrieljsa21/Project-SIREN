@@ -976,8 +976,8 @@ class FullWindow(QWidget):
             ),
             "search": ViewBusca(ao_tocar=self._tocar_faixa),
             "artistas": ViewArtistas(ao_abrir_artista=self._abrir_artista),
-            "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa),
-            "historico": ViewHistorico(ao_tocar=self._tocar_faixa, fila=self._fila),
+            "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa, ao_abrir_artista=self._abrir_artista),
+            "historico": ViewHistorico(ao_tocar=self._tocar_faixa, fila=self._fila, ao_abrir_artista=self._abrir_artista),
             "retrospectiva": ViewRetrospectiva(
                 ao_tocar=self._tocar_faixa, ao_tocar_lista=self._tocar_lista,
                 ao_playlist_criada=self._atualizar_sidebar_playlists,

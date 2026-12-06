@@ -10,8 +10,8 @@ from siren.ui.full.download_worker import DownloadWorker
 
 
 class PainelAcoesFaixa(QWidget):
-    """Barra de ações sobre o item atualmente selecionado de uma
-    `QListWidget` (`item.data(Qt.UserRole)` precisa ser um dict com
+    """Barra de ações sobre a faixa selecionada de uma `TabelaFaixas` ou de
+    uma `QListWidget` (`item.data(Qt.UserRole)` precisa ser um dict com
     "titulo"/"artista"): tocar a seguir, adicionar ao final da fila, baixar
     pra ouvir offline. `fila`: instância compartilhada de `core.fila.Fila`
     (a mesma que a `ViewFila` lê) - `None` esconde os 2 botões de fila
@@ -56,11 +56,11 @@ class PainelAcoesFaixa(QWidget):
         self._origem_padrao = origem
 
     def _faixa_selecionada(self):
-        item = self._lista.currentItem()
-        if item is None:
-            self._label_status.setText("Selecione uma faixa primeiro.")
-            return None
-        faixa = item.data(Qt.UserRole)
+        if hasattr(self._lista, "faixa_selecionada"):  # tabela_faixas.TabelaFaixas
+            faixa = self._lista.faixa_selecionada()
+        else:
+            item = self._lista.currentItem()
+            faixa = item.data(Qt.UserRole) if item is not None else None
         if not faixa:
             self._label_status.setText("Selecione uma faixa primeiro.")
             return None

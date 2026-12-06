@@ -64,18 +64,26 @@ def test_importacao_youtube_bloqueia_segundo_clique_e_reabilita(monkeypatch):
     app.processEvents()
 
 
-def test_linha_da_playlist_alterna_entre_os_tres_votos():
+def test_votos_da_playlist_alternam_entre_os_tres_estados(monkeypatch):
     QApplication.instance() or QApplication([])
     enviados = []
-    faixa = {"titulo": "Doomsday", "artista": "MF DOOM"}
-    linha = view_mod.LinhaFaixa(faixa, "positivo", lambda f, positivo: enviados.append(positivo))
-    assert linha._curtir.isChecked() and not linha._nao_curtir.isChecked()
+    votos = {"atual": "positivo"}
+    monkeypatch.setattr(view_mod.playlists_mod, "voto_local", lambda titulo, artista, v=None: votos["atual"])
 
-    linha._curtir.click()      # reclicar no ❤️ marcado tira o voto
-    linha._nao_curtir.click()  # 👎
-    linha._curtir.click()      # 👎 -> ❤️ direto
+    def votar(faixa, positivo):
+        enviados.append(positivo)
+        votos["atual"] = None if positivo is None else ("positivo" if positivo else "negativo")
+
+    view = view_mod.ViewPlaylists(ao_tocar=lambda *a, **k: None, ao_votar=votar)
+    curtir, nao_curtir = view._botoes_voto({"titulo": "Doomsday", "artista": "MF DOOM"}, 0)
+    assert curtir.isChecked() and not nao_curtir.isChecked()
+
+    curtir.click()      # reclicar no coração marcado tira o voto
+    nao_curtir.click()  # não curtir
+    curtir.click()      # de não curtir direto para curtir
     assert enviados == [None, False, True]
-    assert linha._curtir.isChecked() and not linha._nao_curtir.isChecked()
+    assert curtir.isChecked() and not nao_curtir.isChecked()
+    view.deleteLater()
 
 
 def test_duplo_clique_toca_a_playlist_a_partir_da_faixa(monkeypatch):
@@ -86,6 +94,6 @@ def test_duplo_clique_toca_a_playlist_a_partir_da_faixa(monkeypatch):
     view = view_mod.ViewPlaylists(ao_tocar=lambda *a, **k: None, ao_tocar_lista=lambda f, origem: tocadas.append((f, origem)))
     view.abrir("Treino")
 
-    view._tocar_faixa_selecionada(view._lista_faixas.item(1))
+    view._tocar_da_linha(1, faixas[1])
 
     assert tocadas == [(faixas[1:], "playlist:Treino")]

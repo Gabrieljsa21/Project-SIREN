@@ -1,18 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Peças compartilhadas das listas de faixas em tabela (tela Fila e tela do
-artista, 2026-09-26): célula de título com capa e artista clicável, botões
-de ação por linha e o worker que busca álbum/duração no ECHO."""
-import threading
+"""Peças das listas de faixas (`tabela_faixas.py`): célula de título com capa
+e artista clicável, botões de ação por linha e os textos de álbum, duração e
+dados do YouTube."""
 import time
-from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QObject, QSize, Qt, QThread, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
-from siren.integrations import echo_client
-from siren.playback import resolver
 from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
@@ -235,83 +231,3 @@ def texto_info_youtube(dados):
     if curtidas:
         partes.append(f"{curtidas} curtidas")
     return " · ".join(partes)
-
-
-class BuscadorYoutube(QObject):
-    """Busca no YouTube os dados que a Busca mostra para as faixas de uma
-    playlist, várias ao mesmo tempo, e guarda no cache de faixas. Thread
-    daemon: a primeira passada num mix grande leva minutos, e uma QThread
-    ainda rodando ao fechar a janela derruba o processo. `dado` sai por
-    faixa (com a chave `artista::título`); `fim`, quando acabar."""
-
-    dado = Signal(int, str, dict)
-    fim = Signal(int)
-
-    PARALELAS = 4
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._geracao = 0
-        self._parar = threading.Event()
-
-    def buscar(self, faixas):
-        """Troca o trabalho em andamento pelo destas faixas; devolve a
-        geração que os sinais vão trazer."""
-        self._parar.set()
-        self._parar = threading.Event()
-        self._geracao += 1
-        pendentes = [f for f in faixas if cache_mod.precisa_youtube(f["titulo"], f["artista"])]
-        threading.Thread(target=self._rodar, args=(self._geracao, pendentes, self._parar),
-                         name="youtube-playlist", daemon=True).start()
-        return self._geracao
-
-    def parar(self):
-        self._parar.set()
-
-    def _rodar(self, geracao, faixas, parar):
-        def uma(faixa):
-            if parar.is_set():
-                return
-            dados = resolver.dados_youtube(faixa["titulo"], faixa["artista"])
-            cache_mod.registrar_youtube(faixa["titulo"], faixa["artista"], dados)
-            if not parar.is_set():
-                chave = f"{faixa['artista'].strip().lower()}::{faixa['titulo'].strip().lower()}"
-                self.dado.emit(geracao, chave, dados or {})
-
-        with ThreadPoolExecutor(max_workers=self.PARALELAS) as executor:
-            list(executor.map(uma, faixas))
-        if not parar.is_set():
-            self.fim.emit(geracao)
-
-
-class InfoFaixasWorker(QThread):
-    """Pede ao ECHO álbum/duração das faixas que o cache ainda não
-    consultou, uma por vez, e grava no cache. Emite `info_pronta(titulo,
-    artista)` a cada uma - a tela só atualiza as duas células daquela
-    linha."""
-
-    info_pronta = Signal(str, str)
-
-    def __init__(self, faixas, parent=None):
-        super().__init__(parent)
-        self.falhou = False
-        vistas = set()
-        self._faixas = []
-        for faixa in faixas:
-            chave = (faixa["titulo"], faixa["artista"])
-            if chave not in vistas and cache_mod.precisa_consultar(*chave):
-                vistas.add(chave)
-                self._faixas.append(chave)
-
-    @property
-    def tem_trabalho(self):
-        return bool(self._faixas)
-
-    def run(self):
-        for titulo, artista in self._faixas:
-            info = echo_client.obter_info_faixa(artista, titulo)
-            if info is None:
-                self.falhou = True
-                return  # ECHO fora do ar: tenta de novo na próxima vez que a lista abrir
-            cache_mod.registrar(titulo, artista, album=info.get("album"), duracao=info.get("duracao"), consultado=True)
-            self.info_pronta.emit(titulo, artista)

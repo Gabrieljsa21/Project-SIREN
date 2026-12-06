@@ -13,6 +13,7 @@ from siren.core import downloads as downloads_mod
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
+from siren.integrations import echo_client
 from siren.playback import resolver as resolver_mod
 
 
@@ -28,6 +29,9 @@ def isolar_persistencia(tmp_path, monkeypatch):
     # Nenhum teste pesquisa no YouTube de verdade (a tela de playlist busca
     # os dados das faixas sozinha ao abrir).
     monkeypatch.setattr(resolver_mod, "dados_youtube", lambda titulo, artista: None)
+    # Nem pede álbum e duração ao ECHO de verdade: uma thread das tabelas que
+    # terminasse depois do teste gravaria o cache no diretório do seguinte.
+    monkeypatch.setattr(echo_client, "obter_info_faixa", lambda artista, titulo: None)
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))
     monkeypatch.setattr(cache_faixas_mod, "ARQUIVO_CACHE", str(tmp_path / "cache_faixas.json"))
@@ -40,3 +44,6 @@ def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(sessao_mod, "ARQUIVO_JANELA_MINI", str(tmp_path / "janela_mini.json"))
     monkeypatch.setattr(sessao_mod, "ARQUIVO_TROCA", str(tmp_path / "troca.json"))
     yield
+    from siren.ui.full import tabela_faixas
+    for tabela in list(tabela_faixas._tabelas):
+        tabela.parar()

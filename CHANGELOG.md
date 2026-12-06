@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-06
+
+### Mudado
+
+- **Todas as listas na mesma tabela** - Busca, Playlists, Fila, Artista, Histórico e Descoberta mostram as faixas do mesmo jeito: número, capa, título, artista, as colunas escolhidas e as ações. O botão **Colunas** (ou o clique direito no cabeçalho) liga álbum, visualizações, data, curtidas e duração em qualquer lista, e cada tela guarda a sua escolha. Histórico e Descoberta deixam de ser só texto; nas listas cuja ordem não é sua, clicar no cabeçalho ordena pela coluna.
+
+### Corrigido
+
+- **Origem do rádio do mix na Fila** - aparecia como "Caos:mix linkin park"; agora "Rádio · Mix Linkin Park".
+
 ## [0.14.0] - 2026-12-06
 
 ### Adicionado

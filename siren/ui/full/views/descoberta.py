@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from siren.integrations import echo_client
+from siren.ui.full import tabela_faixas as tabela_mod
+
+COLUNAS_DESCOBERTA = ("album", "visualizacoes", "data", "curtidas", "duracao")
+PADRAO_DESCOBERTA = ("album", "duracao")
 
 
 class _CarregarDescobertaWorker(QThread):
@@ -26,9 +30,10 @@ class ViewDescoberta(QWidget):
     SIREN) quando ele está fora do ar, cada lista só fica vazia com um
     aviso (docs/ARQUITETURA.md)."""
 
-    def __init__(self, ao_tocar):
+    def __init__(self, ao_tocar, ao_abrir_artista=None):
         super().__init__()
         self._ao_tocar = ao_tocar
+        self._ao_abrir_artista = ao_abrir_artista
         self._worker = None
         self._tem_dados = False  # 1ª carga mostra "Carregando...", as próximas atualizam em silêncio (ver atualizar())
 
@@ -49,31 +54,49 @@ class ViewDescoberta(QWidget):
 
         rotulo_em_alta = QLabel("Em Alta")
         rotulo_em_alta.setStyleSheet("font-weight: 700; margin-top: 8px;")
-        self._lista_em_alta = QListWidget()
-        self._lista_em_alta.itemActivated.connect(self._tocar_item)
+        self._lista_em_alta = self._nova_tabela()
+        self._aviso_em_alta = self._novo_aviso()
 
         rotulo_redescobertas = QLabel("Redescobertas")
         rotulo_redescobertas.setStyleSheet("font-weight: 700; margin-top: 8px;")
-        self._lista_redescobertas = QListWidget()
-        self._lista_redescobertas.itemActivated.connect(self._tocar_item)
+        self._lista_redescobertas = self._nova_tabela()
+        self._aviso_redescobertas = self._novo_aviso()
 
         layout.addWidget(titulo)
         layout.addWidget(legenda)
-        layout.addWidget(botao_caos)
+        linha_botoes = QHBoxLayout()
+        linha_botoes.addWidget(botao_caos)
+        linha_botoes.addStretch()
+        linha_botoes.addWidget(tabela_mod.botao_colunas(self._lista_em_alta))
+        layout.addLayout(linha_botoes)
         layout.addWidget(rotulo_em_alta)
+        layout.addWidget(self._aviso_em_alta)
         layout.addWidget(self._lista_em_alta, stretch=1)
         layout.addWidget(rotulo_redescobertas)
+        layout.addWidget(self._aviso_redescobertas)
         layout.addWidget(self._lista_redescobertas, stretch=1)
+
+    def _nova_tabela(self):
+        # As duas tabelas usam a mesma chave: mudar as colunas de uma muda a outra.
+        return tabela_mod.TabelaFaixas(
+            "descoberta_colunas", COLUNAS_DESCOBERTA, PADRAO_DESCOBERTA, ao_tocar=self._tocar_linha,
+            ao_abrir_artista=self._ao_abrir_artista, ordenavel=True,
+        )
+
+    @staticmethod
+    def _novo_aviso():
+        aviso = QLabel("")
+        aviso.setObjectName("legendaView")
+        aviso.hide()
+        return aviso
 
     def _pedir_caos(self):
         faixa = echo_client.sugerir_semente()
         if faixa:
             self._ao_tocar(faixa["titulo"], faixa["artista"], origem="caos")
 
-    def _tocar_item(self, item):
-        faixa = item.data(Qt.UserRole)
-        if faixa:
-            self._ao_tocar(faixa["titulo"], faixa["artista"], origem="descoberta")
+    def _tocar_linha(self, _linha, faixa):
+        self._ao_tocar(faixa["titulo"], faixa["artista"], origem="descoberta")
 
     def atualizar(self):
         # 🔥 Achado do usuário (2026-09-06): "por que precisa carregar toda
@@ -86,8 +109,8 @@ class ViewDescoberta(QWidget):
         # quando a resposta nova chega, atualização silenciosa em segundo
         # plano.
         if not self._tem_dados:
-            self._mostrar_carregando(self._lista_em_alta)
-            self._mostrar_carregando(self._lista_redescobertas)
+            self._mostrar_aviso(self._lista_em_alta, self._aviso_em_alta, "Carregando...")
+            self._mostrar_aviso(self._lista_redescobertas, self._aviso_redescobertas, "Carregando...")
         worker = _CarregarDescobertaWorker(self)
         worker.concluido.connect(lambda em_alta, redescobertas, w=worker: self._ao_carregar(w, em_alta, redescobertas))
         self._worker = worker
@@ -99,23 +122,15 @@ class ViewDescoberta(QWidget):
         if worker is not self._worker:
             return
         self._tem_dados = True
-        self._preencher(self._lista_em_alta, em_alta)
-        self._preencher(self._lista_redescobertas, redescobertas)
+        self._preencher(self._lista_em_alta, self._aviso_em_alta, em_alta)
+        self._preencher(self._lista_redescobertas, self._aviso_redescobertas, redescobertas)
 
-    def _mostrar_carregando(self, lista):
-        lista.clear()
-        item = QListWidgetItem("Carregando...")
-        item.setFlags(Qt.NoItemFlags)
-        lista.addItem(item)
+    @staticmethod
+    def _mostrar_aviso(tabela, aviso, texto):
+        aviso.setText(texto)
+        aviso.setVisible(bool(texto))
+        tabela.setVisible(not texto)
 
-    def _preencher(self, lista, faixas):
-        lista.clear()
-        if not faixas:
-            item = QListWidgetItem("ECHO indisponível ou sem sugestão agora")
-            item.setFlags(Qt.NoItemFlags)
-            lista.addItem(item)
-            return
-        for faixa in faixas:
-            item = QListWidgetItem(f"{faixa['titulo']} - {faixa['artista']}")
-            item.setData(Qt.UserRole, faixa)
-            lista.addItem(item)
+    def _preencher(self, tabela, aviso, faixas):
+        self._mostrar_aviso(tabela, aviso, "" if faixas else "ECHO indisponível ou sem sugestão agora")
+        tabela.mostrar(faixas or [])
