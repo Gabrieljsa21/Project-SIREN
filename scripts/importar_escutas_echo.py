@@ -7,8 +7,9 @@ O histórico do SIREN começa em 2026-10-06 (o que veio dos logs). O
 quanto foi ouvido, mas sem horário e sem dizer se veio do SIREN ou do bot
 de música do Discord (ERIS). Só entram os eventos de antes da primeira
 faixa do histórico, com a origem "echo" e `sem_hora: true`: contam nos
-minutos, nos rankings e nos meses da Retrospectiva, e ficam fora do
-horário de pico.
+minutos e nos meses da Retrospectiva, ficam fora do horário de pico e, como
+não dizem se foram escolhidas, só entram nos rankings se estiverem em
+Músicas Curtidas (0.12.1).
 
 Uso, da raiz do repositório e com o SIREN fechado:
 `python scripts/importar_escutas_echo.py` (`--simular` só conta;
