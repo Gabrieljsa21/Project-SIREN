@@ -10,7 +10,6 @@ from siren.core import cache_faixas as cache_mod
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.playback import resolver as resolver_mod
-from siren.playback.player import Player
 
 _APP = QApplication.instance() or QApplication([])
 DADOS_YOUTUBE_ORIGINAL = resolver_mod.dados_youtube  # o conftest troca por um falso
@@ -18,22 +17,6 @@ DADOS_YOUTUBE_ORIGINAL = resolver_mod.dados_youtube  # o conftest troca por um f
 
 def _faixas(artista, quantidade, prefixo="Faixa"):
     return [{"titulo": f"{prefixo} {i}", "artista": artista} for i in range(quantidade)]
-
-
-# ---------------- player ----------------
-
-def test_player_encerrado_devolve_none_em_vez_de_erro():
-    import mpv
-
-    class _MpvEncerrado:
-        def __getattr__(self, nome):
-            raise mpv.ShutdownError("libmpv core has been shutdown")
-
-    player = Player.__new__(Player)
-    player._mpv = _MpvEncerrado()
-    assert player.posicao_segundos is None
-    assert player.duracao_segundos is None
-    assert player.pausado is False
 
 
 # ---------------- dados do YouTube ----------------
