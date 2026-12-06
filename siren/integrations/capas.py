@@ -119,6 +119,12 @@ def foto_artista(nome):
     return _com_cache(f"artista::{_normalizar(nome)}", achar)
 
 
+def foto_em_cache(nome):
+    """Bytes da foto do artista só se já estiver baixada (sem rede), para
+    a interface desenhar sem esperar."""
+    return _do_cache(f"artista::{_normalizar(nome)}")[1]
+
+
 def capa_faixa(titulo, artista):
     """Bytes da capa do álbum da faixa, ou `None`."""
     def achar():
@@ -213,6 +219,26 @@ def info_faixa(titulo, artista):
                     "ano": escolhida["ano"] if escolhida else None}
     _guardar_info(novos)
     return {"album": escolhida["titulo"], "ano": escolhida["ano"]} if escolhida else None
+
+
+def anos_conhecidos(faixas):
+    """Só o cache, sem rede: `({"artista::título" em minúsculas: ano},
+    faixas que ainda pedem busca)`. "Não achou" recente não volta a pedir."""
+    info = _ler_info()
+    anos, faltando = {}, []
+    for faixa in faixas:
+        registro = info.get(f"faixa::{_normalizar(faixa['artista'])}::{_normalizar(faixa['titulo'])}")
+        if registro and registro.get("ano"):
+            anos[f"{faixa['artista'].strip().lower()}::{faixa['titulo'].strip().lower()}"] = registro["ano"]
+            continue
+        if registro:
+            try:
+                if (date.today() - date.fromisoformat(registro.get("em", ""))).days < DIAS_PARA_TENTAR_DE_NOVO:
+                    continue
+            except ValueError:
+                pass
+        faltando.append(faixa)
+    return anos, faltando
 
 
 # ---------------- gêmeo de áudio ----------------

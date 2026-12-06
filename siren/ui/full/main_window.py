@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from siren.core import config as config_mod
 from siren.core import favoritos as favoritos_mod
+from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
@@ -34,7 +35,7 @@ from siren.ui import chrome
 from siren.ui import mode_switch
 from siren.ui.full import arte, icones, neon, styles
 from siren.ui.full import faixas as faixas_ui
-from siren.ui.full.import_worker import EchoStatusWorker, ImportEchoVotesWorker
+from siren.ui.full.import_worker import AtualizadorMixes, EchoStatusWorker, ImportEchoVotesWorker
 from siren.ui.full.ondas import CamadaOndas
 from siren.ui.full.views.artista import ViewArtista
 from siren.ui.full.views.artistas import ViewArtistas
@@ -93,6 +94,7 @@ INTERVALO_SONAR = 0.8  # s entre pulsos enquanto o ECHO está sendo consultado
 # sonar agora fica em volta do pontinho do indicador do ECHO.
 RAIO_GOTA = 26
 RAIO_SONAR = 16
+ATRASO_MIXES_MS = 10_000
 RAIO_LUAR = 0.27  # fração da largura da janela
 
 # Coleções mantidas pelo próprio SIREN a partir dos votos - ficam num grupo
@@ -392,6 +394,14 @@ class FullWindow(QWidget):
         self._timer_sync_votos = QTimer(self)
         self._timer_sync_votos.timeout.connect(lambda: self._sincronizar_votos_echo(TENTATIVAS_SYNC_VOTOS))
         self._timer_sync_votos.start(INTERVALO_SYNC_PERIODICO_MS)
+        # Seus mixes: refeitos pouco depois de abrir e quando as curtidas
+        # mudam (com folga, para uma rajada de votos virar uma volta só).
+        self._mixes = AtualizadorMixes(self)
+        self._mixes.atualizado.connect(self._ao_atualizar_mixes)
+        self._timer_mixes = QTimer(self)
+        self._timer_mixes.setSingleShot(True)
+        self._timer_mixes.timeout.connect(self._mixes.iniciar)
+        self._timer_mixes.start(ATRASO_MIXES_MS)
         self._conectar_controlador()
         self._ctrl.retomar_sessao()
 
@@ -900,11 +910,15 @@ class FullWindow(QWidget):
 
     def _tocar_playlist(self, nome):
         """Botão ▶ dos cartões da Home."""
-        faixas = playlists_mod.obter_faixas(nome)
+        faixas = mixes_mod.faixas_de(nome)
         if not faixas:
             self._label_faixa_atual.setText(f"\"{nome}\" ainda está vazia")
             return
         self._tocar_lista(faixas, f"playlist:{nome}")
+
+    def _ao_atualizar_mixes(self):
+        self._views["home"].atualizar_mixes()
+        self._views["playlists"].atualizar_mixes()
 
     def _tocar_lista(self, faixas, origem):
         self._ctrl.tocar_lista(faixas, origem)
@@ -1214,6 +1228,7 @@ class FullWindow(QWidget):
         ctrl.modos_mudaram.connect(lambda *_: self._atualizar_botoes_modo())
         ctrl.votos_mudaram.connect(self._atualizar_sidebar_playlists)
         ctrl.votos_mudaram.connect(self._views["playlists"].atualizar_votos)
+        ctrl.votos_mudaram.connect(lambda: self._timer_mixes.start(ATRASO_MIXES_MS))
         ctrl.troca_concluida.connect(self.close)
 
     def _ao_mudar_faixa(self, faixa):
@@ -1276,6 +1291,7 @@ class FullWindow(QWidget):
             QApplication.restoreOverrideCursor()
         QApplication.instance().removeEventFilter(self)
         self._timer_efeitos.stop()
+        self._mixes.parar()
         self._ctrl.encerrar()
         super().closeEvent(event)
 

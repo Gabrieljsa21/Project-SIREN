@@ -81,7 +81,7 @@ def test_linha_da_playlist_alterna_entre_os_tres_votos():
 def test_duplo_clique_toca_a_playlist_a_partir_da_faixa(monkeypatch):
     QApplication.instance() or QApplication([])
     faixas = [{"titulo": f"Faixa {n}", "artista": "MF DOOM"} for n in range(4)]
-    monkeypatch.setattr(view_mod.playlists_mod, "obter_faixas", lambda nome: faixas)
+    monkeypatch.setattr(view_mod.mixes_mod, "faixas_de", lambda nome: faixas)
     tocadas = []
     view = view_mod.ViewPlaylists(ao_tocar=lambda *a, **k: None, ao_tocar_lista=lambda f, origem: tocadas.append((f, origem)))
     view.abrir("Treino")

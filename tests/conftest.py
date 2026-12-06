@@ -5,6 +5,7 @@ sem isso, os testes leriam/escreveriam em cima de `data/` de verdade."""
 import pytest
 
 from siren.core import favoritos as favoritos_mod
+from siren.core import mixes as mixes_mod
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
 from siren.core import config as config_mod
@@ -21,6 +22,7 @@ def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(historico_mod, "ARQUIVO_LEGADO", str(tmp_path / "historico_local.json"))
     monkeypatch.setattr(historico_mod, "_contagem", None)
     monkeypatch.setattr(playlists_mod, "ARQUIVO_PLAYLISTS", str(tmp_path / "playlists.json"))
+    monkeypatch.setattr(mixes_mod, "ARQUIVO_MIXES", str(tmp_path / "mixes.json"))
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))
     monkeypatch.setattr(cache_faixas_mod, "ARQUIVO_CACHE", str(tmp_path / "cache_faixas.json"))
