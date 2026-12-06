@@ -208,3 +208,46 @@ def test_faixas_por_hora_tem_24_posicoes():
     assert len(r["faixas_por_hora"]) == 24
     assert r["faixas_por_hora"][15] == 2 and r["faixas_por_hora"][3] == 1
     assert r["hora_pico"] == 15
+
+
+def _historico_wrapped():
+    return [
+        _entrada("Numb", "Linkin Park", "2026-03-01T10:00:00", segundos=200),
+        _entrada("Numb", "Linkin Park", "2026-03-01T10:05:00", segundos=200),
+        _entrada("In the End", "Linkin Park", "2026-05-02T10:00:00", segundos=210),
+        _entrada("Faint", "Linkin Park", "2026-05-03T10:00:00", segundos=10),  # pulada
+        _entrada("Toxic", "Britney", "2026-05-03T11:00:00", segundos=190, origem="playlist:Pop"),
+        _entrada("Aleatoria", "Caos", "2026-05-03T12:00:00", segundos=900, origem="caos"),
+    ]
+
+
+def test_dias_marcantes_fa_playlists_e_pulos():
+    r = retro_mod.calcular(2026, _historico_wrapped(), _sem_duracao, sem_ranking=set(), curtidas=set())
+    assert r["dias_marcantes"][0]["data"].isoformat() == "2026-05-03"
+    assert r["dias_marcantes"][0]["faixa"]["titulo"] == "Aleatoria"  # o dia conta tudo
+    fa = r["fa"]
+    assert fa["nome"] == "Linkin Park" and fa["plays"] == 3 and fa["dias"] == 3
+    assert fa["faixa_favorita"] == "Numb" and fa["mes_pico"] == "Março"
+    assert r["top_playlists"] == [{"nome": "Pop", "faixas": 1, "minutos": 3}]
+    assert r["taxa_pulos"] is None  # menos de 20 faixas com segundos: não dá para medir
+    assert r["minutos_por_faixa"][0]["titulo"] == "Numb"
+
+
+def test_albuns_e_era_pesados_pelos_minutos():
+    por_faixa = [
+        {"titulo": "Numb", "artista": "Linkin Park", "faixas": 5, "minutos": 30},
+        {"titulo": "Faint", "artista": "Linkin Park", "faixas": 3, "minutos": 20},
+        {"titulo": "Toxic", "artista": "Britney", "faixas": 2, "minutos": 40},
+        {"titulo": "Sem Info", "artista": "X", "faixas": 1, "minutos": 10},
+    ]
+    info = {
+        ("Numb", "Linkin Park"): {"album": "Meteora", "ano": 2003},
+        ("Faint", "Linkin Park"): {"album": "Meteora", "ano": 2003},
+        ("Toxic", "Britney"): {"album": "In the Zone", "ano": 2003},
+    }
+    albuns = retro_mod.top_albuns(por_faixa, info)
+    assert [(a["album"], a["minutos"]) for a in albuns] == [("Meteora", 50), ("In the Zone", 40)]
+    assert albuns[0]["faixa"]["titulo"] == "Numb"
+    era = retro_mod.era_musical(por_faixa, info)
+    assert era["decada"] == 2000 and era["ano_mediano"] == 2003 and era["fatia"] == 1.0
+    assert retro_mod.era_musical(por_faixa, {}) is None

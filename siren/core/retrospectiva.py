@@ -29,6 +29,9 @@ DURACAO_TIPICA = 210  # segundos, para faixa sem duração conhecida
 INTERVALO_MAXIMO = 2 * 3600  # acima disso entre duas faixas, a sessão já tinha acabado
 MINIMO_PARA_CONTAR = 30  # segundos: faixa pulada antes disso soma minutos, mas não conta como ouvida
 TOP = 5
+DIAS_MARCANTES = 5
+FAIXAS_PARA_ALBUM = 100  # faixas mais ouvidas que vão ao Deezer buscar álbum e ano
+MINIMO_PARA_ERA = 0.3  # fração dos minutos com ano conhecido para o slide da era aparecer
 
 MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
          "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
@@ -161,6 +164,10 @@ def _perfil(r):
     top_artista = r["top_artistas"][0] if r["top_artistas"] else None
     if madrugada / max(1, sum(r["por_periodo"].values())) >= 0.3:
         return "Coruja", "Boa parte do seu ano tocou de madrugada."
+    if r["taxa_pulos"] is not None and r["taxa_pulos"] >= 0.4:
+        return "Exigente", f"Você pulou {r['taxa_pulos']:.0%} do que tocou."
+    if r["repeticao"] >= 4:
+        return "Repetidor", f"Cada música tocou {r['repeticao']:.1f} vezes, em média.".replace(".", ",", 1)
     if top_artista and top_artista["faixas"] / plays >= 0.12:
         return "Fiel", f"Você sempre volta para {top_artista['nome']}."
     if r["artistas_distintos"] / plays >= 0.35:
@@ -168,6 +175,80 @@ def _perfil(r):
     if r["dia_recorde"] and r["dia_recorde"]["minutos"] >= 240:
         return "Maratonista", "Teve dia de música do começo ao fim."
     return "Eclético", "Um pouco de tudo, sem pressa."
+
+
+def _fa(artista, do_ano, curtidas):
+    """Você e o artista do ano: o que o Spotify mostra no cartão de fã."""
+    alvo = artista.strip().lower()
+    dias, meses, faixas = Counter(), Counter(), Counter()
+    plays, primeira = 0, None
+    for entrada, seg in do_ano:
+        if entrada["artista"].strip().lower() != alvo or not _escolhida(entrada, curtidas):
+            continue
+        quando = _quando(entrada)
+        primeira = primeira or quando.date()
+        plays += seg >= MINIMO_PARA_CONTAR
+        dias[quando.date()] += seg
+        meses[quando.month - 1] += seg
+        faixas[entrada["titulo"].strip()] += seg
+    if not plays:
+        return None
+    return {
+        "nome": artista,
+        "plays": plays,
+        "dias": len(dias),
+        "primeira_vez": primeira,
+        "mes_pico": MESES[meses.most_common(1)[0][0]],
+        "faixa_favorita": faixas.most_common(1)[0][0],
+    }
+
+
+def top_albuns(minutos_por_faixa, info, limite=TOP):
+    """Álbuns mais ouvidos. `info`: {(título, artista): {"album", "ano"}}
+    (de `capas.info_faixa`). Devolve [{"album", "artista", "minutos",
+    "faixa"}], com `faixa` a mais ouvida dele (para a capa)."""
+    albuns = {}
+    for faixa in minutos_por_faixa:
+        dados = info.get((faixa["titulo"], faixa["artista"]))
+        if not dados or not dados.get("album"):
+            continue
+        chave = (dados["album"].strip().lower(), faixa["artista"].strip().lower())
+        album = albuns.setdefault(chave, {"album": dados["album"], "artista": faixa["artista"],
+                                          "minutos": 0, "faixa": faixa})
+        album["minutos"] += faixa["minutos"]
+    return sorted(albuns.values(), key=lambda a: a["minutos"], reverse=True)[:limite]
+
+
+def era_musical(minutos_por_faixa, info):
+    """Década de lançamento que mais tocou, pesada pelos minutos: a "idade
+    musical" do Spotify sem a comparação com outros ouvintes. `None` se
+    menos de `MINIMO_PARA_ERA` dos minutos tem ano conhecido."""
+    por_decada = Counter()
+    anos = []
+    for faixa in minutos_por_faixa:
+        ano = (info.get((faixa["titulo"], faixa["artista"])) or {}).get("ano")
+        if ano and faixa["minutos"]:
+            por_decada[ano // 10 * 10] += faixa["minutos"]
+            anos.append((ano, faixa["minutos"]))
+    total = sum(f["minutos"] for f in minutos_por_faixa)
+    conhecido = sum(por_decada.values())
+    if not total or conhecido / total < MINIMO_PARA_ERA:
+        return None
+    anos.sort()
+    meio, acumulado = conhecido / 2, 0
+    mediano = anos[-1][0]
+    for ano, minutos in anos:
+        acumulado += minutos
+        if acumulado >= meio:
+            mediano = ano
+            break
+    decada, minutos = por_decada.most_common(1)[0]
+    return {
+        "decada": decada,
+        "fatia": minutos / conhecido,
+        "ano_mediano": mediano,
+        "por_decada": sorted(por_decada.items()),
+    }
 
 
 def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curtidas=None):
@@ -192,6 +273,9 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
     por_hora = Counter()
     por_periodo = Counter()
     por_origem = Counter()
+    por_playlist = defaultdict(lambda: {"faixas": 0, "segundos": 0})
+    faixa_do_dia = defaultdict(Counter)
+    registradas = puladas = 0
     artistas_vistos = set()
     faixas_vistas = set()
     ouvidas = 0
@@ -215,6 +299,15 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
             alvo["segundos"] += seg
         por_mes[quando.month - 1] += seg
         por_dia[quando.date()] += seg
+        faixa_do_dia[quando.date()][chave_faixa] += seg
+        if entrada.get("segundos") is not None:  # estimado não diz se pulou
+            registradas += 1
+            puladas += not ouvida
+        origem = entrada.get("origem") or ""
+        if origem.startswith("playlist:"):
+            playlist = por_playlist[origem.split(":", 1)[1]]
+            playlist["faixas"] += ouvida
+            playlist["segundos"] += seg
         if ouvida:
             ouvidas += 1
             por_origem[(entrada.get("origem") or "outra").split(":")[0]] += 1
@@ -239,6 +332,15 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
     mes_top = max(range(12), key=lambda m: por_mes[m])
     dia_recorde, seg_recorde = por_dia.most_common(1)[0]
     hora_pico = por_hora.most_common(1)[0][0] if por_hora else None
+    dias_marcantes = [
+        {"data": dia, "minutos": seg // 60, "faixa": {"titulo": nomes[faixa_do_dia[dia].most_common(1)[0][0]][0],
+                                                      "artista": nomes[faixa_do_dia[dia].most_common(1)[0][0]][1]}}
+        for dia, seg in por_dia.most_common(DIAS_MARCANTES)
+    ]
+    top_playlists = [
+        {"nome": nome, "faixas": v["faixas"], "minutos": v["segundos"] // 60}
+        for nome, v in ordenar(por_playlist)[:TOP] if v["faixas"]
+    ]
 
     resultado = {
         "ano": ano,
@@ -256,6 +358,16 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
         "minutos_por_artista": {nomes[chave]: v["segundos"] // 60 for chave, v in por_artista.items()},
         "hora_pico": hora_pico,
         "faixas_por_hora": [por_hora[h] for h in range(24)],
+        "dias_marcantes": dias_marcantes,
+        "top_playlists": top_playlists,
+        "taxa_pulos": puladas / registradas if registradas >= 20 else None,
+        "repeticao": ouvidas / max(1, len(faixas_vistas)),
+        "minutos_por_faixa": [
+            {"titulo": nomes[chave][0], "artista": nomes[chave][1], "faixas": v["faixas"],
+             "minutos": v["segundos"] // 60}
+            for chave, v in ordenar(por_faixa)[:FAIXAS_PARA_ALBUM]
+        ],
+        "fa": _fa(top_artistas[0]["nome"], do_ano, curtidas) if top_artistas else None,
         "periodo_pico": _periodo(hora_pico) if hora_pico is not None else None,
         "por_periodo": dict(por_periodo),
         "por_origem": dict(por_origem),

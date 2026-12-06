@@ -4,6 +4,14 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-06
+
+### Adicionado
+
+- **Retrospectiva no molde do Wrapped 2025 e 2026** - seis slides novos: dias marcantes (os 5 dias com mais música e a mais tocada de cada), cartão de fã do artista do ano (faixas, dias juntos, primeira vez, mês de pico e favorita), quiz da música do ano (quatro opções, a certa em dourado), álbuns do ano com capa, era musical (década de lançamento mais ouvida e o ano mediano) e recibo de escuta (top 5 com vezes e minutos, repetição média, puladas, playlist do ano e total).
+- Álbum e ano de lançamento das cem faixas mais ouvidas pelo Deezer (`capas.info_faixa`), ficando com a versão mais antiga do mesmo artista; cache em `data/capas/info.json`.
+- Perfis Exigente (40% ou mais de puladas) e Repetidor (cada música tocada 4 vezes ou mais, em média).
+
 ## [0.10.0] - 2026-12-06
 
 ### Alterado

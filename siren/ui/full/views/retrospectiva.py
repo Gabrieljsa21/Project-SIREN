@@ -1,15 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Retrospectiva do ano, no formato da do Spotify: uma sequência de telas
-cheias (abertura, minutos, artista, músicas, ritmo, gêneros, perfil e
-resumo), com a barra de progresso em segmentos no topo. Clique na metade
+"""Retrospectiva do ano, no formato do Wrapped do Spotify: uma sequência de
+telas cheias (abertura, minutos, dias marcantes, artista, cartão de fã, quiz,
+músicas, álbuns, era musical, ritmo, gêneros, perfil, recibo e resumo), com
+a barra de progresso em segmentos no topo. Clique na metade
 direita ou seta para a direita avança; metade esquerda ou seta para a
 esquerda volta.
 
 Os números vêm de `core/retrospectiva.py`. Fotos de artista, capas e os
 gêneros (pelo ECHO) chegam depois, de uma thread: as telas aparecem na
-hora e se completam quando eles chegam. Sem ECHO, a tela de gêneros não
-entra; sem foto, fica só o texto."""
+hora e se completam quando eles chegam. Álbuns e era musical dependem do
+álbum e do ano de cada faixa no Deezer e entram por último. Sem ECHO, a
+tela de gêneros não entra; sem foto, fica só o texto."""
 import os
+import random
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QStandardPaths, Qt, QThread, QVariantAnimation, Signal
 from PySide6.QtGui import (
@@ -28,7 +31,8 @@ from siren.ui.full import icones, styles
 INFO_RETROSPECTIVA = (
     "Feita do histórico local do SIREN. Conta como ouvida a faixa que passou de 30 s; "
     "o ranking segue o tempo ouvido. Minutos de antes da versão 0.6.0 são estimados. "
-    "Canais de AMV ficam fora do ranking de artistas. Fotos e capas vêm do Deezer; gêneros, do ECHO."
+    "Rankings contam só o que você escolheu ou curtiu; o Caos entra nos minutos. "
+    "Canais de AMV ficam fora do ranking de artistas. Fotos, capas, álbuns e anos vêm do Deezer; gêneros, do ECHO."
 )
 TOP_PARA_TOCAR = 50
 LARGURA_CONTEUDO = 760  # pixels lógicos; o resto do palco fica para o fundo
@@ -43,12 +47,25 @@ FUNDOS = {
     "artista": ("#be123c", "#140a26"),
     "musicas": ("#7c3aed", "#120a24"),
     "ritmo": ("#1e3a8a", "#04201f"),
+    "dias": ("#0369a1", "#0a1628"),
+    "fa": ("#db2777", "#1a0b24"),
+    "quiz": ("#4f46e5", "#0c0a24"),
+    "albuns": ("#0f766e", "#071a1f"),
+    "era": ("#9333ea", "#0e0a24"),
+    "recibo": ("#334155", "#05070f"),
     "generos": ("#047857", "#061a24"),
     "perfil": ("#a21caf", "#0b0f2a"),
     "resumo": ("#1d4ed8", "#0b1022"),
     "vazia": ("#1e293b", "#060b18"),
 }
 ALTURA_PROGRESSO = 4
+OPCOES_QUIZ = 4
+FAIXAS_NO_RECIBO = 5
+ESTILO_OPCAO = (
+    "QPushButton {{ background: {fundo}; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;"
+    " color: {cor}; font-size: 16px; font-weight: 600; text-align: left; padding: 0 18px; }}"
+    " QPushButton:hover {{ border-color: rgba(255,255,255,0.45); }}"
+)
 
 
 def _numero(n):
@@ -114,12 +131,16 @@ class _Imagem(QLabel):
 
 
 class _ExtrasWorker(QThread):
-    """Fotos, capas e gêneros: rede, fora da thread da interface."""
+    """Fotos, capas e gêneros e, depois, álbum e ano das faixas: rede, fora
+    da thread da interface. Dois sinais para o gênero não esperar o Deezer
+    conferir cem faixas."""
     pronto = Signal(object)
+    metadados = Signal(object)
 
-    def __init__(self, artistas, faixas, minutos_por_artista, parent=None):
+    def __init__(self, artistas, faixas, minutos_por_artista, minutos_por_faixa, parent=None):
         super().__init__(parent)
         self._artistas, self._faixas, self._minutos = artistas, faixas, minutos_por_artista
+        self._por_faixa = minutos_por_faixa
 
     def run(self):
         fotos = {nome: capas_mod.foto_artista(nome) for nome in self._artistas}
@@ -129,6 +150,19 @@ class _ExtrasWorker(QThread):
             {nome: self._minutos[nome] for nome in maiores}, echo_client.obter_generos(maiores),
         )
         self.pronto.emit({"fotos": fotos, "capas": capas, "generos": generos})
+        info = {}
+        for faixa in self._por_faixa:
+            if self.isInterruptionRequested():
+                return
+            dados = capas_mod.info_faixa(faixa["titulo"], faixa["artista"])
+            if dados:
+                info[(faixa["titulo"], faixa["artista"])] = dados
+        albuns = retro_mod.top_albuns(self._por_faixa, info)
+        capas_albuns = {
+            (a["faixa"]["titulo"], a["faixa"]["artista"]): capas_mod.capa_faixa(a["faixa"]["titulo"], a["faixa"]["artista"])
+            for a in albuns
+        }
+        self.metadados.emit({"albuns": albuns, "capas": capas_albuns, "era": retro_mod.era_musical(self._por_faixa, info)})
 
 
 class _Barras(QWidget):
@@ -385,11 +419,17 @@ class ViewRetrospectiva(QWidget):
             telas = [self._tela_vazia()]
         else:
             telas = [self._tela_abertura(d), self._tela_minutos(d)]
+            if len(d["dias_marcantes"]) > 1:
+                telas.append(self._tela_dias(d))
             if d["top_artistas"]:
                 telas.append(self._tela_artista(d))
+            if d["fa"]:
+                telas.append(self._tela_fa(d["fa"]))
+            if len(d["top_faixas"]) >= 3:
+                telas.append(self._tela_quiz(d))
             if d["top_faixas"]:
                 telas.append(self._tela_musicas(d))
-            telas += [self._tela_ritmo(d), self._tela_perfil(d), self._tela_resumo(d)]
+            telas += [self._tela_ritmo(d), self._tela_perfil(d), self._tela_recibo(d), self._tela_resumo(d)]
         self._telas = []
         for tela in telas:
             self._inserir_tela(len(self._telas), tela)
@@ -406,10 +446,17 @@ class ViewRetrospectiva(QWidget):
         if not self._dados:
             return
         d = self._dados
+        if self._worker is not None:
+            try:
+                self._worker.requestInterruption()
+            except RuntimeError:
+                pass  # já terminou e foi apagado
         worker = _ExtrasWorker(
-            [a["nome"] for a in d["top_artistas"]], d["top_faixas"], d["minutos_por_artista"], self,
+            [a["nome"] for a in d["top_artistas"]], d["top_faixas"], d["minutos_por_artista"],
+            d["minutos_por_faixa"], self,
         )
         worker.pronto.connect(lambda extras, w=worker, ano=self._ano: self._aplicar_extras(w, ano, extras))
+        worker.metadados.connect(lambda dados, w=worker, ano=self._ano: self._aplicar_metadados(w, ano, dados))
         worker.finished.connect(worker.deleteLater)
         self._worker = worker
         worker.start()
@@ -424,11 +471,25 @@ class ViewRetrospectiva(QWidget):
             for imagem in self._capas.get(chave, []):
                 imagem.definir(dados)
         if extras["generos"]:
-            posicao = next(i for i, t in enumerate(self._telas) if t.chave == "perfil")
-            self._inserir_tela(posicao, self._tela_generos(extras["generos"]))
-            if self._indice >= posicao:
-                self._indice += 1
-            self._mostrar(animar=False)
+            self._encaixar(self._posicao_de("perfil"), self._tela_generos(extras["generos"]))
+
+    def _aplicar_metadados(self, worker, ano, dados):
+        if worker is not self._worker or ano != self._ano:
+            return
+        if dados["albuns"]:
+            self._encaixar(self._posicao_de("ritmo"), self._tela_albuns(dados["albuns"], dados["capas"]))
+        if dados["era"]:
+            self._encaixar(self._posicao_de("ritmo"), self._tela_era(dados["era"]))
+
+    def _posicao_de(self, chave):
+        return next(i for i, t in enumerate(self._telas) if t.chave == chave)
+
+    def _encaixar(self, posicao, tela):
+        """Tela que chegou depois entra sem tirar o usuário de onde está."""
+        self._inserir_tela(posicao, tela)
+        if self._indice >= posicao:
+            self._indice += 1
+        self._mostrar(animar=False)
 
     # ---------------- navegação ----------------
 
@@ -567,6 +628,170 @@ class ViewRetrospectiva(QWidget):
         layout.addSpacing(14)
         for posicao, faixa in enumerate(d["top_faixas"], start=1):
             layout.addWidget(self._linha_faixa(posicao, faixa))
+        return tela
+
+    def _tela_dias(self, d):
+        tela, layout = self._tela("dias")
+        layout.addWidget(_rotulo("Seus dias marcantes", 30, 800, display=True))
+        layout.addSpacing(14)
+        for posicao, dia in enumerate(d["dias_marcantes"]):
+            linha = QHBoxLayout()
+            linha.setSpacing(18)
+            data = _rotulo(retro_mod.formatar_data(dia["data"]), 19, 700,
+                           styles.COR_OURO if posicao == 0 else styles.COR_TEXTO, quebra=False)
+            data.setFixedWidth(190)
+            textos = QVBoxLayout()
+            textos.setSpacing(0)
+            textos.addWidget(_rotulo(_horas(dia["minutos"]), 17, 700, quebra=False))
+            textos.addWidget(_rotulo(f"Mais tocada: {dia['faixa']['titulo']}, de {dia['faixa']['artista']}",
+                                     14, 500, styles.COR_LUAR, quebra=False))
+            linha.addWidget(data)
+            linha.addLayout(textos, stretch=1)
+            layout.addLayout(linha)
+            layout.addSpacing(8)
+        return tela
+
+    def _tela_fa(self, fa):
+        tela, layout = self._tela("fa")
+        layout.addWidget(self._foto(fa["nome"], 120))
+        layout.addSpacing(12)
+        layout.addWidget(_rotulo(f"Você e {fa['nome']}", 22, 600, styles.COR_LUAR))
+        numero = _rotulo(_numero(fa["plays"]), 96, 800, display=True, quebra=False)
+        layout.addWidget(numero)
+        layout.addWidget(_rotulo("faixas ouvidas juntos", 22, 600, styles.COR_LUAR))
+        layout.addSpacing(18)
+        for texto in (
+            f"Primeira vez: {retro_mod.formatar_data(fa['primeira_vez'])}.",
+            f"{fa['dias']} {'dia' if fa['dias'] == 1 else 'dias'} juntos, mais em {fa['mes_pico'].lower()}.",
+            f"Favorita: {fa['faixa_favorita']}.",
+        ):
+            layout.addWidget(_rotulo(texto, 17, 500))
+        tela.contador = (numero, fa["plays"])
+        return tela
+
+    def _tela_quiz(self, d):
+        tela, layout = self._tela("quiz")
+        layout.addWidget(_rotulo("Quiz", 22, 600, styles.COR_LUAR))
+        layout.addWidget(_rotulo("Qual foi sua música do ano?", 44, 800, display=True))
+        layout.addSpacing(18)
+        certa = d["top_faixas"][0]
+        opcoes = list(d["top_faixas"][:OPCOES_QUIZ])
+        random.Random(d["ano"]).shuffle(opcoes)
+        resposta = _rotulo("", 18, 700, styles.COR_OURO)
+        botoes = []
+        for faixa in opcoes:
+            botao = QPushButton(f"{faixa['titulo']}  ·  {faixa['artista']}")
+            botao.setStyleSheet(ESTILO_OPCAO.format(fundo="rgba(255,255,255,0.10)", cor=styles.COR_TEXTO))
+            botao.setFixedHeight(50)
+            botao.setCursor(Qt.PointingHandCursor)
+            botao.faixa = faixa
+            botoes.append(botao)
+            layout.addWidget(botao)
+            layout.addSpacing(4)
+        for botao in botoes:
+            botao.clicked.connect(lambda _=False, b=botao: self._responder_quiz(botoes, b, certa, resposta))
+        layout.addSpacing(8)
+        layout.addWidget(resposta)
+        return tela
+
+    @staticmethod
+    def _responder_quiz(botoes, escolhido, certa, resposta):
+        if resposta.text():
+            return  # já respondeu
+        for botao in botoes:
+            if botao.faixa is certa:
+                botao.setStyleSheet(ESTILO_OPCAO.format(fundo=styles.COR_OURO, cor="#0b1022"))
+            elif botao is escolhido:
+                botao.setStyleSheet(ESTILO_OPCAO.format(fundo="rgba(239,68,68,0.40)", cor=styles.COR_TEXTO))
+        resposta.setText("Acertou!" if escolhido.faixa is certa else f"Era {certa['titulo']}.")
+
+    def _tela_albuns(self, albuns, capas):
+        tela, layout = self._tela("albuns")
+        layout.addWidget(_rotulo("Seus álbuns do ano", 30, 800, display=True))
+        layout.addSpacing(14)
+        for posicao, album in enumerate(albuns, start=1):
+            linha = QHBoxLayout()
+            linha.setSpacing(16)
+            numero = _rotulo(str(posicao), 34, 800, styles.COR_OURO if posicao == 1 else styles.COR_TEXTO,
+                             quebra=False, display=True)
+            numero.setFixedWidth(40)
+            capa = _Imagem(52, redondo=False)
+            capa.definir(capas.get((album["faixa"]["titulo"], album["faixa"]["artista"])))
+            textos = QVBoxLayout()
+            textos.setSpacing(0)
+            textos.addWidget(_rotulo(album["album"], 19, 700, quebra=False))
+            textos.addWidget(_rotulo(f"{album['artista']}  ·  {_horas(album['minutos'])}", 14, 500,
+                                     styles.COR_LUAR, quebra=False))
+            linha.addWidget(numero)
+            linha.addWidget(capa)
+            linha.addLayout(textos, stretch=1)
+            layout.addLayout(linha)
+            layout.addSpacing(6)
+        return tela
+
+    def _tela_era(self, era):
+        tela, layout = self._tela("era")
+        decada = era["decada"]
+        layout.addWidget(_rotulo("Sua era musical", 22, 600, styles.COR_LUAR))
+        layout.addWidget(_rotulo(f"Anos {decada % 100:02d}" if decada < 2000 else f"Anos {decada}", 88, 800,
+                                 display=True))
+        layout.addWidget(_rotulo(f"{era['fatia']:.0%} do que você mais ouviu saiu nessa década.", 18, 600,
+                                 styles.COR_OURO))
+        layout.addWidget(_rotulo(f"Metade das suas músicas é de antes de {era['ano_mediano']}.", 17, 500))
+        layout.addSpacing(18)
+        decadas = [d for d, _m in era["por_decada"]]
+        layout.addWidget(_Barras(
+            [m for _d, m in era["por_decada"]],
+            [str(d) for d in decadas],
+            decadas.index(decada),
+            largura_max=48,
+        ))
+        return tela
+
+    def _tela_recibo(self, d):
+        """O "recibo" do Wrapped 2026: os números por trás do ranking."""
+        tela, layout = self._tela("recibo")
+        cartao = QWidget()
+        cartao.setObjectName("recibo")
+        cartao.setStyleSheet(
+            "#recibo { background: rgba(0,0,0,0.30); border: 1px dashed rgba(255,255,255,0.28); border-radius: 14px; }"
+        )
+        cartao.setMaximumWidth(560)
+        coluna = QVBoxLayout(cartao)
+        coluna.setContentsMargins(26, 22, 26, 22)
+        coluna.setSpacing(3)
+
+        def mono(texto, tamanho=14, peso=500, cor=styles.COR_TEXTO):
+            rotulo = _rotulo(texto, tamanho, peso, cor, quebra=False)
+            rotulo.setStyleSheet(rotulo.styleSheet() + " font-family: 'Cascadia Mono', 'Consolas', monospace;")
+            return rotulo
+
+        def linha(esquerda, direita, cor=styles.COR_TEXTO, peso=500):
+            caixa = QHBoxLayout()
+            caixa.addWidget(mono(esquerda, peso=peso, cor=cor), stretch=1)
+            caixa.addWidget(mono(direita, peso=peso, cor=cor))
+            coluna.addLayout(caixa)
+
+        def separador():
+            coluna.addWidget(mono("- " * 30, 12, cor=styles.COR_TEXTO_FRACO))
+
+        coluna.addWidget(mono("RECIBO DE ESCUTA", 18, 800))
+        coluna.addWidget(mono(f"SIREN · {d['ano']}", 13, 500, styles.COR_TEXTO_FRACO))
+        separador()
+        for posicao, faixa in enumerate(d["minutos_por_faixa"][:FAIXAS_NO_RECIBO], start=1):
+            nome = faixa["titulo"] if len(faixa["titulo"]) <= 30 else faixa["titulo"][:29] + "…"
+            linha(f"{posicao:02d} {nome}", f"{faixa['faixas']}x  {faixa['minutos']} min")
+        separador()
+        linha("Faixas ouvidas", _numero(d["total_faixas"]))
+        linha("Diferentes", _numero(d["faixas_distintas"]))
+        linha("Repetição média", f"{d['repeticao']:.1f}x".replace(".", ","))
+        if d["taxa_pulos"] is not None:
+            linha("Puladas", f"{d['taxa_pulos']:.0%}")
+        if d["top_playlists"]:
+            linha("Playlist do ano", d["top_playlists"][0]["nome"])
+        separador()
+        linha("TOTAL", f"{_numero(d['minutos'])} min", styles.COR_OURO, 800)
+        layout.addWidget(cartao)
         return tela
 
     def _tela_ritmo(self, d):
