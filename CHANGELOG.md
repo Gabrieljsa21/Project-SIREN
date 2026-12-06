@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-06
+
+### Alterado
+
+- **Ranking da Retrospectiva só com o que você escolheu** - artistas, músicas, top 50 e gêneros contam só faixas que não vieram do Caos, ou faixas do Caos que estão em "Músicas Curtidas". O Caos era 94% do tempo ouvido e enchia o ranking de artistas nunca escolhidos. Minutos, mês, horário e perfil continuam contando tudo.
+- Os slides limitam o conteúdo a 760 px de largura: em tela cheia, o botão de tocar fica perto do nome da música em vez de ir para a borda.
+
+### Adicionado
+
+- **Gráfico do ritmo responsivo** - as barras de mês vão só do primeiro ao último mês com música, com as horas ouvidas em cima de cada uma. Com espaço sobrando, aparece ao lado um gráfico das horas do dia com o pico em dourado; em janela estreita ele some.
+
 ## [0.9.0] - 2026-12-06
 
 ### Adicionado

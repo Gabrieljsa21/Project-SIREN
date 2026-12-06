@@ -10,7 +10,13 @@ faixa seguinte, limitado pela duração conhecida da faixa
 Entradas com `sem_hora` (escutas antigas trazidas do ECHO, só com o dia)
 contam em tudo, menos no horário de pico. Canais de AMV (os artistas da
 playlist "AMVs") e "Desconhecido" contam nos minutos e nas músicas, mas
-ficam fora do ranking de artistas: o canal não é quem canta."""
+ficam fora do ranking de artistas: o canal não é quem canta.
+
+Os rankings (artistas, músicas, top 50 e gênero) contam só o que você
+escolheu ou curtiu (0.9.1): faixa vinda de busca, playlist ou tela de artista,
+ou faixa do Caos que está em Músicas Curtidas. O Caos era 94% do tempo
+ouvido e enchia o ranking de artista que você nunca curtiu. Minutos, mês,
+horário e perfil continuam contando tudo o que tocou."""
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
@@ -61,6 +67,22 @@ def artistas_sem_ranking():
     except Exception:
         canais = set()
     return canais | ARTISTAS_DESCONHECIDOS
+
+
+def faixas_curtidas():
+    """(artista, título) em minúsculas de Músicas Curtidas."""
+    try:
+        return {(f["artista"].strip().lower(), f["titulo"].strip().lower())
+                for f in playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)}
+    except Exception:
+        return set()
+
+
+def _escolhida(entrada, curtidas):
+    """Entra no ranking: não veio do Caos, ou veio e você curtiu."""
+    if not (entrada.get("origem") or "").startswith("caos"):
+        return True
+    return (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower()) in curtidas
 
 
 def top_generos(minutos_por_artista, generos_por_artista, limite=TOP):
@@ -148,12 +170,14 @@ def _perfil(r):
     return "Eclético", "Um pouco de tudo, sem pressa."
 
 
-def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
+def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curtidas=None):
     """Resumo do ano, ou `None` se nada tocou nele. `sem_ranking`: artistas
     (em minúsculas) que ficam fora do ranking de artistas; por padrão,
-    `artistas_sem_ranking()`."""
+    `artistas_sem_ranking()`. `curtidas`: (artista, título) em minúsculas que
+    contam no ranking mesmo vindo do Caos; por padrão, `faixas_curtidas()`."""
     historico = historico_mod.carregar() if historico is None else historico
     sem_ranking = artistas_sem_ranking() if sem_ranking is None else sem_ranking
+    curtidas = faixas_curtidas() if curtidas is None else curtidas
     entradas = sorted((e for e in historico if _quando(e)), key=_quando)
     segundos = estimar_segundos(entradas, duracao)
     do_ano = [(e, s) for e, s in zip(entradas, segundos) if _quando(e).year == ano]
@@ -168,6 +192,8 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
     por_hora = Counter()
     por_periodo = Counter()
     por_origem = Counter()
+    artistas_vistos = set()
+    faixas_vistas = set()
     ouvidas = 0
     for entrada, seg in do_ano:
         quando = _quando(entrada)
@@ -177,9 +203,13 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
         nomes.setdefault(chave_artista, artista)
         nomes.setdefault(chave_faixa, (entrada["titulo"].strip(), artista))
         ouvida = seg >= MINIMO_PARA_CONTAR
-        alvos = [por_faixa[chave_faixa]]
-        if chave_artista not in sem_ranking:
-            alvos.append(por_artista[chave_artista])
+        artistas_vistos.add(chave_artista)
+        faixas_vistas.add(chave_faixa)
+        alvos = []
+        if _escolhida(entrada, curtidas):
+            alvos.append(por_faixa[chave_faixa])
+            if chave_artista not in sem_ranking:
+                alvos.append(por_artista[chave_artista])
         for alvo in alvos:
             alvo["faixas"] += ouvida
             alvo["segundos"] += seg
@@ -214,8 +244,8 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
         "ano": ano,
         "total_faixas": ouvidas,
         "minutos": sum(s for _e, s in do_ano) // 60,
-        "artistas_distintos": len(por_artista),
-        "faixas_distintas": len(por_faixa),
+        "artistas_distintos": len(artistas_vistos),
+        "faixas_distintas": len(faixas_vistas),
         "dias_com_musica": len(por_dia),
         "maior_sequencia": _maior_sequencia(por_dia),
         "top_artistas": top_artistas,
@@ -225,6 +255,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
         "dia_recorde": {"data": dia_recorde, "minutos": seg_recorde // 60},
         "minutos_por_artista": {nomes[chave]: v["segundos"] // 60 for chave, v in por_artista.items()},
         "hora_pico": hora_pico,
+        "faixas_por_hora": [por_hora[h] for h in range(24)],
         "periodo_pico": _periodo(hora_pico) if hora_pico is not None else None,
         "por_periodo": dict(por_periodo),
         "por_origem": dict(por_origem),
@@ -235,15 +266,16 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None):
     return resultado
 
 
-def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache):
-    """Para tocar ou salvar como playlist ("Top 2026"), na mesma ordem do
-    ranking da tela (tempo ouvido)."""
+def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache, curtidas=None):
+    """Para tocar ou salvar como playlist ("Top 2026"), na mesma ordem e
+    com a mesma regra do ranking da tela."""
     historico = historico_mod.carregar() if historico is None else historico
+    curtidas = faixas_curtidas() if curtidas is None else curtidas
     entradas = sorted((e for e in historico if _quando(e)), key=_quando)
     tempo = Counter()
     nomes = {}
     for entrada, seg in zip(entradas, estimar_segundos(entradas, duracao)):
-        if _quando(entrada).year != ano:
+        if _quando(entrada).year != ano or not _escolhida(entrada, curtidas):
             continue
         chave = (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower())
         tempo[chave] += seg

@@ -106,6 +106,10 @@ O provedor `llm` nasceu com um cliente Groq dentro do SIREN, que duplicava a rot
 
 Desde a 0.9.0 o histórico é JSON Lines: `registrar` só acrescenta uma linha (e uma quebra antes, se a anterior ficou cortada) e `registrar_segundos` reescreve só a última linha, lida dos últimos 4 KB. O corte do limite regrava o arquivo inteiro, o que só acontece passadas as 60 mil faixas. Entradas com `sem_hora` (escutas antigas do ECHO, só com o dia) contam em tudo, menos no horário. Os artistas da playlist "AMVs" ficam fora do ranking de artistas, porque o canal não é quem canta.
 
+Desde a 0.10.0 os rankings (artistas, músicas, top 50 e, por consequência, gêneros) contam só a faixa escolhida: origem fora do Caos, ou faixa do Caos que está em "Músicas Curtidas" (`retrospectiva._escolhida`). O Caos era 94% do tempo ouvido e tocar passivamente não diz o que o usuário gosta. Minutos, meses, horas e perfil continuam com tudo, porque medem o tempo de música.
+
+Os slides limitam o conteúdo a `LARGURA_CONTEUDO` (760 px) para a lista não esticar até a borda. O ritmo usa `LARGURA_GRAFICOS` (1400 px): `_GraficosRitmo` mostra o gráfico das horas do dia (`faixas_por_hora`) só quando tem 900 px ou mais, e as barras de mês cortam os meses vazios das pontas.
+
 Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem: fotos e capas por `integrations/capas.py` (Deezer, sem chave, conferindo o nome do artista; cache em disco com "não achou" por 30 dias e falha de rede sem cache) e gêneros por `echo_client.obter_generos` (`GET /generos` do ECHO, tags do Last.fm), pesados em `retrospectiva.top_generos`. O slide de gênero entra antes do perfil só quando há resultado.
 
 ## Integração com o LOKI
