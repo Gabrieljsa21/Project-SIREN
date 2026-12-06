@@ -7,10 +7,12 @@ import os
 import json
 import shutil
 
+from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import registro as registro_mod
 from siren.core.arquivos import gravar_json
 
 ARQUIVO_PLAYLISTS = "data/playlists.json"
+ARQUIVO_ORDEM = "data/ordem_playlists.json"
 # Coleção automática removida em 2026-09-25 (era um subconjunto de Músicas
 # Curtidas: só as curtidas vindas do ECHO) - o nome fica só pra
 # `remover_descobertas_legada` limpar o dado antigo.
@@ -92,6 +94,10 @@ def renomear(nome_atual, nome_novo):
         return False
     playlists[nome_novo] = playlists.pop(nome_atual)
     _salvar(playlists)
+    ordens = _ler_ordens()
+    if nome_atual in ordens:
+        ordens[nome_novo] = ordens.pop(nome_atual)
+        gravar_json(ARQUIVO_ORDEM, ordens)
     return True
 
 
@@ -102,6 +108,7 @@ def excluir(nome):
     if nome in playlists:
         del playlists[nome]
         _salvar(playlists)
+        limpar_ordem(nome)
         return True
     return False
 
@@ -257,3 +264,46 @@ def registrar_voto(titulo, artista, positivo):
     oposta = NOME_PLAYLIST_NAO_CURTIDAS if positivo else NOME_PLAYLIST_CURTIDAS
     remover_faixa(oposta, titulo, artista)
     return adicionar_faixa(destino, titulo, artista)
+
+
+# ---------------- ordem das faixas na tela ----------------
+# Padrão: mais visualizações no YouTube primeiro (sem o dado, no fim, na
+# ordem original). Arrastar uma faixa grava a ordem da playlist inteira em
+# `ordem_playlists.json`; faixa nova entra depois das ordenadas, pela regra
+# padrão. Vale também para os mixes, que são refeitos sem perder a ordem.
+
+
+def _ler_ordens():
+    try:
+        return _ler(ARQUIVO_ORDEM)
+    except (OSError, ValueError):
+        return {}
+
+
+def tem_ordem(nome):
+    return bool(_ler_ordens().get(nome))
+
+
+def ordenar(nome, faixas):
+    salva = {chave: i for i, chave in enumerate(_ler_ordens().get(nome) or [])}
+
+    def visualizacoes(faixa):
+        return cache_faixas_mod.dados_youtube(faixa["titulo"], faixa["artista"]).get("visualizacoes") or -1
+
+    ordenadas = sorted((f for f in faixas if _track_id(f["titulo"], f["artista"]) in salva),
+                       key=lambda f: salva[_track_id(f["titulo"], f["artista"])])
+    resto = sorted((f for f in faixas if _track_id(f["titulo"], f["artista"]) not in salva),
+                   key=lambda f: -visualizacoes(f))
+    return ordenadas + resto
+
+
+def salvar_ordem(nome, faixas):
+    ordens = _ler_ordens()
+    ordens[nome] = [_track_id(f["titulo"], f["artista"]) for f in faixas]
+    gravar_json(ARQUIVO_ORDEM, ordens)
+
+
+def limpar_ordem(nome):
+    ordens = _ler_ordens()
+    if ordens.pop(nome, None) is not None:
+        gravar_json(ARQUIVO_ORDEM, ordens)

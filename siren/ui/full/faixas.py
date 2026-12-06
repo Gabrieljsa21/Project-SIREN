@@ -2,12 +2,17 @@
 """Peças compartilhadas das listas de faixas em tabela (tela Fila e tela do
 artista, 2026-09-26): célula de título com capa e artista clicável, botões
 de ação por linha e o worker que busca álbum/duração no ECHO."""
-from PySide6.QtCore import QSize, Qt, QThread, Signal
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from PySide6.QtCore import QObject, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
 from siren.integrations import echo_client
+from siren.playback import resolver
 from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
@@ -180,6 +185,103 @@ def texto_duracao(faixa):
     if info.get("duracao"):
         return cache_mod.formatar_duracao(info["duracao"])
     return "…" if cache_mod.precisa_consultar(faixa["titulo"], faixa["artista"]) else "-"
+
+
+_UNIDADES_TEMPO = (
+    (365 * 86400, "ano", "anos"),
+    (30 * 86400, "mês", "meses"),
+    (7 * 86400, "semana", "semanas"),
+    (86400, "dia", "dias"),
+    (3600, "hora", "horas"),
+    (60, "minuto", "minutos"),
+)
+
+
+def formatar_contagem(numero):
+    """Contagem curta como o YouTube em português: 950, 1,8 mil, 7,4 mi."""
+    if numero is None:
+        return None
+    for base, sufixo in ((1_000_000_000, "bi"), (1_000_000, "mi"), (1_000, "mil")):
+        if numero >= base:
+            valor = numero / base
+            # trunca como o YouTube: 7.492.948 vira "7,4 mi", nunca "7,5 mi"
+            texto = f"{int(valor * 10) / 10:.1f}" if valor < 10 else f"{int(valor)}"
+            return f"{texto.removesuffix('.0').replace('.', ',')} {sufixo}"
+    return str(int(numero))
+
+
+def formatar_data_relativa(timestamp, agora=None):
+    """"há 4 anos", "há 1 mês" - mesma escala do YouTube."""
+    if not timestamp:
+        return None
+    segundos = max(0, (agora or time.time()) - timestamp)
+    for tamanho, singular, plural in _UNIDADES_TEMPO:
+        if segundos >= tamanho:
+            quantidade = int(segundos // tamanho)
+            return f"há {quantidade} {singular if quantidade == 1 else plural}"
+    return "agora há pouco"
+
+
+def texto_info_youtube(dados):
+    """ "7,4 mi visualizações · há 4 anos · 51 mil curtidas", com o que houver."""
+    partes = []
+    visualizacoes = formatar_contagem(dados.get("visualizacoes"))
+    if visualizacoes:
+        partes.append(f"{visualizacoes} visualizações")
+    data = formatar_data_relativa(dados.get("data"))
+    if data:
+        partes.append(data)
+    curtidas = formatar_contagem(dados.get("curtidas"))
+    if curtidas:
+        partes.append(f"{curtidas} curtidas")
+    return " · ".join(partes)
+
+
+class BuscadorYoutube(QObject):
+    """Busca no YouTube os dados que a Busca mostra para as faixas de uma
+    playlist, várias ao mesmo tempo, e guarda no cache de faixas. Thread
+    daemon: a primeira passada num mix grande leva minutos, e uma QThread
+    ainda rodando ao fechar a janela derruba o processo. `dado` sai por
+    faixa (com a chave `artista::título`); `fim`, quando acabar."""
+
+    dado = Signal(int, str, dict)
+    fim = Signal(int)
+
+    PARALELAS = 4
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._geracao = 0
+        self._parar = threading.Event()
+
+    def buscar(self, faixas):
+        """Troca o trabalho em andamento pelo destas faixas; devolve a
+        geração que os sinais vão trazer."""
+        self._parar.set()
+        self._parar = threading.Event()
+        self._geracao += 1
+        pendentes = [f for f in faixas if cache_mod.precisa_youtube(f["titulo"], f["artista"])]
+        threading.Thread(target=self._rodar, args=(self._geracao, pendentes, self._parar),
+                         name="youtube-playlist", daemon=True).start()
+        return self._geracao
+
+    def parar(self):
+        self._parar.set()
+
+    def _rodar(self, geracao, faixas, parar):
+        def uma(faixa):
+            if parar.is_set():
+                return
+            dados = resolver.dados_youtube(faixa["titulo"], faixa["artista"])
+            cache_mod.registrar_youtube(faixa["titulo"], faixa["artista"], dados)
+            if not parar.is_set():
+                chave = f"{faixa['artista'].strip().lower()}::{faixa['titulo'].strip().lower()}"
+                self.dado.emit(geracao, chave, dados or {})
+
+        with ThreadPoolExecutor(max_workers=self.PARALELAS) as executor:
+            list(executor.map(uma, faixas))
+        if not parar.is_set():
+            self.fim.emit(geracao)
 
 
 class InfoFaixasWorker(QThread):

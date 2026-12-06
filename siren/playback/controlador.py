@@ -37,6 +37,7 @@ from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import config as config_mod
 from siren.core import downloads as downloads_mod
 from siren.core import historico_local as historico_local_mod
+from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.core.registro import registrar
 from siren.core import sessao as sessao_mod
@@ -50,6 +51,9 @@ from siren.playback.resolver import ResolvedStream
 
 TAMANHO_FILA_CAOS = 10
 MINIMO_FILA_CAOS = 4
+TAMANHO_FILA_RADIO = 5  # o rádio do mix confere o estilo de cada sugestão: pede menos de cada vez
+MINIMO_FILA_RADIO = 2
+PREFIXO_RADIO = "caos:"  # origem "caos:<mix>": conta como Caos na Retrospectiva
 JANELA_DIVERSIDADE = 10  # últimas faixas (tocadas + na fila) que contam pra penalidade de artista repetido
 MODOS_REPETIR = ["desligado", "fila", "faixa"]
 INTERVALO_PROGRESSO_MS = 500
@@ -140,6 +144,36 @@ class _CaosWorker(QThread):
             self.faixa_pronta.emit(self._geracao, {"titulo": faixa["titulo"], "artista": faixa["artista"]})
             obtidas += 1
             atual = faixa
+        if not obtidas:
+            self.sem_resultado.emit(self._geracao)
+
+
+class _RadioWorker(QThread):
+    """Rádio do mix: faixas sem voto no estilo do mix (`mixes.sugerir_radio`),
+    uma por vez para a 1ª tocar logo. Mesmos sinais do `_CaosWorker`."""
+
+    faixa_pronta = Signal(int, dict)
+    sem_resultado = Signal(int)
+
+    def __init__(self, geracao, nome, excluidos, quantidade, parent=None):
+        super().__init__(parent)
+        self._geracao = geracao
+        self._nome = nome
+        self._excluidos = list(excluidos)
+        self._quantidade = quantidade
+
+    def run(self):
+        obtidas = 0
+        for _ in range(self._quantidade):
+            if self.isInterruptionRequested():
+                break
+            achadas = mixes_mod.sugerir_radio(self._nome, self._excluidos, 1, self.isInterruptionRequested)
+            if not achadas:
+                break
+            faixa = achadas[0]
+            self._excluidos.append(id_faixa(faixa["titulo"], faixa["artista"]))
+            self.faixa_pronta.emit(self._geracao, {**faixa, "origem": PREFIXO_RADIO + self._nome})
+            obtidas += 1
         if not obtidas:
             self.sem_resultado.emit(self._geracao)
 
@@ -451,8 +485,7 @@ class ControladorReproducao(QObject):
         self.progresso.emit(0.0, float(self.duracao))
         self._recarga_audio_feita = False
         registrar(f"TOCANDO {artista} - {titulo} | origem: {origem} | voto: {voto or '-'} | fila: {len(self.fila.listar())}")
-        if origem == "caos":
-            self._garantir_fila_caos()
+        self._garantir_fila_da_origem(origem)
         self._eventos_loki.faixa_iniciada(titulo, artista, origem=origem, duracao=resolvido.duration)
         self._pre_resolver_proxima()
 
@@ -589,7 +622,11 @@ class ControladorReproducao(QObject):
         continua pelo Caos."""
         proxima = self.fila.proxima(aleatorio=self.aleatorio)
         if proxima is None:
-            self.iniciar_caos(semente=self.faixa_atual)
+            mix = self._mix_da_origem((self.faixa_atual or {}).get("origem", ""))
+            if mix:
+                self.iniciar_radio(mix)  # as curtidas do mix acabaram: segue no mesmo estilo
+            else:
+                self.iniciar_caos(semente=self.faixa_atual)
             return
         self.fila_mudou.emit()
         self.tocar_faixa(
@@ -828,6 +865,59 @@ class ControladorReproducao(QObject):
             return
         self._iniciar_worker_caos(semente, TAMANHO_FILA_CAOS - len(faixas_caos))
 
+    @staticmethod
+    def _mix_da_origem(origem):
+        """Nome do mix de uma origem `playlist:<mix>` ou `caos:<mix>`, ou None."""
+        if origem.startswith(PREFIXO_RADIO):
+            return origem[len(PREFIXO_RADIO):] or None
+        if origem.startswith("playlist:"):
+            nome = origem[len("playlist:"):]
+            if nome not in playlists_mod.carregar() and mixes_mod.e_mix(nome):
+                return nome
+        return None
+
+    def _garantir_fila_da_origem(self, origem):
+        if origem == "caos":
+            self._garantir_fila_caos()
+        elif origem.startswith(PREFIXO_RADIO):
+            self._garantir_fila_radio(origem[len(PREFIXO_RADIO):])
+
+    def _iniciar_worker_radio(self, nome, quantidade):
+        worker = _RadioWorker(self._geracao_caos, nome, self._excluidos_sessao + self._ids_na_fila(), quantidade, self)
+        registrar(f"Rádio do {nome}: pedindo {quantidade} faixa(s) ao ECHO")
+        worker.faixa_pronta.connect(self._ao_receber_faixa_caos)
+        worker.sem_resultado.connect(lambda geracao, n=nome: self._ao_radio_sem_resultado(geracao, n))
+        worker.finished.connect(lambda w=worker: self._finalizar_worker_caos(w))
+        self._worker_caos = worker
+        worker.start()
+
+    def iniciar_radio(self, nome):
+        """Toca o mix `nome` só com faixas sem voto do mesmo estilo (botão
+        "Sem curtidas", ou o fim das curtidas do mix). Substitui a fila."""
+        if self._worker_caos is not None:
+            self._worker_caos.requestInterruption()
+            self._worker_caos = None
+        self._geracao_caos += 1
+        self.fila.limpar()
+        self.fila_mudou.emit()
+        self.aguardando_caos = True
+        self.mensagem.emit(f"Buscando faixas novas do {nome}…")
+        self._iniciar_worker_radio(nome, 1 + TAMANHO_FILA_RADIO)
+
+    def _garantir_fila_radio(self, nome):
+        if self._worker_caos is not None:
+            return
+        origem = PREFIXO_RADIO + nome
+        do_radio = [f for f in self.fila.listar() if f.get("origem") == origem and f.get("voto") != "negativo"]
+        if len(do_radio) < MINIMO_FILA_RADIO:
+            self._iniciar_worker_radio(nome, TAMANHO_FILA_RADIO - len(do_radio))
+
+    def _ao_radio_sem_resultado(self, geracao, nome):
+        registrar(f"Rádio do {nome}: ECHO sem faixa nova desse estilo")
+        if geracao == self._geracao_caos and self.aguardando_caos:
+            self.mensagem.emit(f"Sem faixas novas do {nome}; seguindo pelo Caos")
+            self.iniciar_caos(semente=self.faixa_atual)
+
     def _ao_receber_faixa_caos(self, geracao, faixa):
         if geracao != self._geracao_caos:
             return  # Caos antigo (trocou de playlist ou pediu outro Caos no meio)
@@ -836,11 +926,12 @@ class ControladorReproducao(QObject):
         if chave in ja_vistas:
             registrar(f"Caos: ignorada (já tocou/está na fila): {faixa['artista']} - {faixa['titulo']}")
             return
+        origem = faixa.get("origem", "caos")
         if self.aguardando_caos:
             self.aguardando_caos = False
-            self.tocar_faixa(faixa["titulo"], faixa["artista"], origem="caos", ao_falhar=self._tocar_proxima_da_fila)
+            self.tocar_faixa(faixa["titulo"], faixa["artista"], origem=origem, ao_falhar=self._tocar_proxima_da_fila)
             return
-        self.fila.adicionar(faixa["titulo"], faixa["artista"], origem="caos")
+        self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=origem)
         registrar(f"Caos: na fila: {faixa['artista']} - {faixa['titulo']} (fila: {len(self.fila.listar())})")
         self.fila_mudou.emit()
         if self._pedido is None:
@@ -938,8 +1029,7 @@ class ControladorReproducao(QObject):
         self._escuta_valida = True  # a retomada só conta depois que tocou
         self._definir_tocando(True)
         self._eventos_loki.faixa_iniciada(faixa["titulo"], faixa["artista"], origem=faixa.get("origem", "fila"), duracao=self.duracao or None)
-        if faixa.get("origem") == "caos":
-            self._garantir_fila_caos()
+        self._garantir_fila_da_origem(faixa.get("origem", "fila"))
 
     # ---------------- troca de modo sem parar a música ----------------
 

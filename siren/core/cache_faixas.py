@@ -12,6 +12,7 @@ Um campo já conhecido nunca é apagado por uma resposta sem ele."""
 import atexit
 import json
 import threading
+from datetime import date
 
 from siren.core.arquivos import gravar_json
 
@@ -22,6 +23,7 @@ ARQUIVO_CACHE = "data/cache_faixas.json"
 # este intervalo e junta as mudanças; `descarregar` grava o que faltar ao
 # fechar. 0 grava na hora (testes).
 INTERVALO_GRAVACAO = 5.0
+DIAS_YOUTUBE = 30
 
 _lock = threading.Lock()
 _memoria = None
@@ -92,6 +94,35 @@ def registrar(titulo, artista, album=None, duracao=None, consultado=False):
             entrada["consultado"] = True
         _salvar()
         return dict(entrada)
+
+
+def registrar_youtube(titulo, artista, dados):
+    """Guarda o que a Busca mostra (visualizações, data, curtidas, canal,
+    duração, endereço) com a data da consulta. `dados=None` (não achou)
+    também fica guardado, para não pesquisar de novo antes do prazo."""
+    with _lock:
+        cache = _carregar()
+        entrada = cache.setdefault(_id(titulo, artista), {"album": None, "duracao": None, "consultado": False})
+        entrada["youtube"] = {**(dados or {}), "em": date.today().isoformat()}
+        if dados and dados.get("duracao") and not entrada.get("duracao"):
+            entrada["duracao"] = int(dados["duracao"])
+        _salvar()
+        return dict(entrada)
+
+
+def dados_youtube(titulo, artista):
+    entrada = obter(titulo, artista) or {}
+    return entrada.get("youtube") or {}
+
+
+def precisa_youtube(titulo, artista):
+    """Nunca consultado, ou consultado há mais de `DIAS_YOUTUBE` dias
+    (as visualizações mudam)."""
+    em = dados_youtube(titulo, artista).get("em")
+    try:
+        return (date.today() - date.fromisoformat(em)).days >= DIAS_YOUTUBE
+    except (TypeError, ValueError):
+        return True
 
 
 def precisa_consultar(titulo, artista):

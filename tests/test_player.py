@@ -28,3 +28,17 @@ def test_duracao_segundos_reflete_mpv():
     player = _player_sem_mpv_real()
     player._mpv.duration = 185.2
     assert player.duracao_segundos == 185.2
+
+
+def test_player_encerrado_devolve_none_em_vez_de_erro():
+    import mpv
+
+    class _MpvEncerrado:
+        def __getattr__(self, nome):
+            raise mpv.ShutdownError("libmpv core has been shutdown")
+
+    player = Player.__new__(Player)
+    player._mpv = _MpvEncerrado()
+    assert player.posicao_segundos is None
+    assert player.duracao_segundos is None
+    assert player.pausado is False

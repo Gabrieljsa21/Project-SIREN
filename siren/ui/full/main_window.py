@@ -920,6 +920,9 @@ class FullWindow(QWidget):
         self._views["home"].atualizar_mixes()
         self._views["playlists"].atualizar_mixes()
 
+    def _tocar_radio(self, nome):
+        self._ctrl.iniciar_radio(nome)
+
     def _tocar_lista(self, faixas, origem):
         self._ctrl.tocar_lista(faixas, origem)
 
@@ -961,7 +964,7 @@ class FullWindow(QWidget):
             "now": ViewTocandoAgora(ao_iniciar_caos=self._iniciar_caos, player=self._player),
             "playlists": ViewPlaylists(
                 ao_tocar=self._tocar_faixa, fila=self._fila, ao_votar=self._votar_faixa_da_fila,
-                ao_tocar_lista=self._tocar_lista,
+                ao_tocar_lista=self._tocar_lista, ao_tocar_radio=self._tocar_radio,
             ),
             "queue": ViewFila(
                 self._fila, ao_tocar=self._tocar_faixa, ao_votar=self._votar_faixa_da_fila,
@@ -1292,6 +1295,7 @@ class FullWindow(QWidget):
         QApplication.instance().removeEventFilter(self)
         self._timer_efeitos.stop()
         self._mixes.parar()
+        self._views["playlists"].parar_buscas()
         self._ctrl.encerrar()
         super().closeEvent(event)
 

@@ -43,7 +43,7 @@ Python, PySide6, MPV (`python-mpv`, exige `libmpv-2.dll`) e yt-dlp. Não há Tau
 
 ## Resolver de reprodução
 
-`siren/playback/resolver.py` recebe artista e título, busca no yt-dlp, escolhe o primeiro resultado e extrai o stream. Devolve URL, título, artista, duração, capa, fonte e validade. É local ao SIREN, sem múltiplas fontes nem fallback elaborado. O `orquestrador.tocar_faixa` confere antes se a faixa foi baixada e só então resolve pela rede, o que faz o modo offline funcionar. O controlador pré-resolve a próxima faixa da fila e roda a resolução em thread, para a interface não parar.
+`siren/playback/resolver.py` recebe artista e título, busca no yt-dlp, escolhe o primeiro resultado e extrai o stream. Desde a 0.14.0 usa os clientes padrão do YouTube no yt-dlp: o `android`, fixo desde a v1, passou a entregar só o vídeo de 360p ou nada ("Requested format is not available"). Devolve URL, título, artista, duração, capa, fonte e validade. É local ao SIREN, sem múltiplas fontes nem fallback elaborado. O `orquestrador.tocar_faixa` confere antes se a faixa foi baixada e só então resolve pela rede, o que faz o modo offline funcionar. O controlador pré-resolve a próxima faixa da fila e roda a resolução em thread, para a interface não parar.
 
 ## Dois modos, um motor
 
@@ -83,7 +83,7 @@ Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a 
 
 ## Dados locais
 
-Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `mixes.json` (Seus mixes e a família de gênero de cada artista), `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
+Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `ordem_playlists.json` (ordem arrastada de cada playlist), `mixes.json` (Seus mixes e a família de gênero de cada artista), `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
 
 ## Download offline
 
@@ -107,6 +107,10 @@ O provedor `llm` nasceu com um cliente Groq dentro do SIREN, que duplicava a rot
 Limites: gênero e década com 15 faixas ou mais (até 8 gêneros), artista com 8 ou mais (os 10 maiores). As faixas seguem da curtida mais recente para a mais antiga. A capa é a foto do artista mais frequente no mix, sem repetir a de outro mix.
 
 Os mixes ficam fora de `playlists.json`, para não virarem playlist editável nem se misturarem à biblioteca da sidebar. `mixes.faixas_de(nome)` resolve playlist do usuário ou mix (a do usuário ganha num nome igual). A atualização roda em `ui/full/import_worker.AtualizadorMixes`, numa thread daemon: uma QThread ainda buscando no Deezer derrubaria o processo ao fechar a janela. Ela roda 10 s depois de abrir o Completo e 10 s depois da última mudança de votos; um pedido durante uma rodada vira mais uma rodada no fim.
+
+Rádio do mix (0.14.0): quando a fila de um mix acaba, ou no botão "Sem curtidas", o controlador chama `iniciar_radio(nome)` no lugar do Caos. `mixes.sugerir_radio` pede ao ECHO (`/radar/proxima`) a partir de uma curtida sorteada do mix, nunca da sugestão anterior, para não derivar do estilo, e confere cada resposta: gênero pelas tags que vêm na sugestão, década pelo ano do Deezer, artista pelo nome. Mix de artista começa pelas populares do ECHO (só 10) e segue pelas 50 mais tocadas no Deezer (`capas.top_do_artista`). Curtidas, Não Curtidas, o que já tocou e o que está na fila ficam de fora. A origem é `caos:<mix>`: a Retrospectiva conta como Caos, e a fila se reabastece como a do Caos, de 5 em 5. Sem resultado, segue pelo Caos comum.
+
+Dados do YouTube nas playlists (0.14.0): `resolver.dados_youtube` faz a mesma pesquisa que a reprodução ("artista título") e abre o vídeo pelas curtidas e pela data exata. Fica em `cache_faixas.json` (campo `youtube`), refeito depois de 30 dias. `ui/full/faixas.BuscadorYoutube` busca as faixas da playlist aberta, 4 de cada vez, numa thread daemon, e a tela mostra o andamento ("YouTube 34/225"). A ordem vem de `playlists.ordenar`: a ordem arrastada, gravada em `ordem_playlists.json`, e depois o resto pelas visualizações. A mesma ordem vale para o botão de tocar do Início.
 
 ## Histórico e Retrospectiva
 

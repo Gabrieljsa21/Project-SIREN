@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
+### Adicionado
+
+- **Mix que continua depois das curtidas** - quando as curtidas de um mix acabam, ele segue com faixas que você ainda não votou, do mesmo estilo, sugeridas pelo ECHO e conferidas pelo SIREN (gênero, década ou artista). Dentro do mix, o botão **Sem curtidas** toca só essas. Mix de artista usa as populares do ECHO e as mais tocadas no Deezer.
+- **Playlists com os dados da Busca** - cada faixa mostra visualizações, data e curtidas no YouTube, artista e duração. A lista começa pelas mais vistas; arrastar uma faixa muda a ordem, que fica salva, e **Mais vistas** volta à ordem padrão. Os dados são buscados em segundo plano, com o andamento na tela, e ficam em cache por 30 dias.
+
+### Corrigido
+
+- **"Requested format is not available" do yt-dlp** - o SIREN forçava o cliente `android` do YouTube, que passou a entregar só o vídeo de 360p ou nada, e faixas eram puladas várias vezes por dia. Agora usa os clientes padrão do yt-dlp (áudio 251 nos mesmos vídeos), atualizado para a 2026.12.6.
+- **Erro no log ao fechar** - um timer da tela Tocando Agora lia o MPV já encerrado e gravava um `ShutdownError` a cada saída.
+
 ## [0.13.0] - 2026-12-06
 
 ### Adicionado

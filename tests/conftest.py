@@ -13,6 +13,7 @@ from siren.core import downloads as downloads_mod
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
+from siren.playback import resolver as resolver_mod
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +24,10 @@ def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(historico_mod, "_contagem", None)
     monkeypatch.setattr(playlists_mod, "ARQUIVO_PLAYLISTS", str(tmp_path / "playlists.json"))
     monkeypatch.setattr(mixes_mod, "ARQUIVO_MIXES", str(tmp_path / "mixes.json"))
+    monkeypatch.setattr(playlists_mod, "ARQUIVO_ORDEM", str(tmp_path / "ordem_playlists.json"))
+    # Nenhum teste pesquisa no YouTube de verdade (a tela de playlist busca
+    # os dados das faixas sozinha ao abrir).
+    monkeypatch.setattr(resolver_mod, "dados_youtube", lambda titulo, artista: None)
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))
     monkeypatch.setattr(cache_faixas_mod, "ARQUIVO_CACHE", str(tmp_path / "cache_faixas.json"))

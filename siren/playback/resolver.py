@@ -25,7 +25,10 @@ OPCOES_BASE = {
     "default_search": "ytsearch1",
     "quiet": True,
     "no_warnings": True,
-    "extractor_args": {"youtube": {"player_client": ["android"]}},
+    # Sem forçar cliente do YouTube (2026-12-06): o `android`, fixo desde a
+    # v1, passou a entregar só o formato 18 (vídeo 360p) e às vezes nada
+    # ("Requested format is not available", várias por dia no log). Os
+    # clientes padrão do yt-dlp entregam o áudio 251 nos mesmos vídeos.
 }
 
 # URL de stream do YouTube expira - 5h é uma folga confortável pra qualquer
@@ -196,7 +199,7 @@ def buscar_faixas(texto, limite=5):
         "skip_download": True,
         # Sem isso a busca não traz data nenhuma: o YouTube só manda o texto
         # "há 2 anos", que o yt-dlp converte numa data aproximada.
-        "extractor_args": {**OPCOES_BASE["extractor_args"], "youtubetab": {"approximate_date": [""]}},
+        "extractor_args": {"youtubetab": {"approximate_date": [""]}},
     })
     try:
         with yt_dlp.YoutubeDL(opcoes) as ydl:
@@ -234,3 +237,19 @@ def detalhes_video(url):
 
 def stream_expirado(resolved_stream):
     return time.time() >= resolved_stream.expires_at
+
+
+def dados_youtube(titulo, artista):
+    """Visualizações, data, curtidas, canal, duração e endereço do vídeo que
+    a reprodução tocaria (a mesma pesquisa "artista título"), para as listas
+    das playlists mostrarem o mesmo que a Busca. `None` se não achou nada."""
+    resultados = buscar_faixas(montar_query(titulo, artista), limite=1)
+    if not resultados:
+        return None
+    video = resultados[0]
+    dados = {chave: video.get(chave) for chave in ("visualizacoes", "data", "canal", "duracao", "url")}
+    detalhes = detalhes_video(url_do_video(video["url"])) if video.get("url") else {}
+    dados["curtidas"] = detalhes.get("curtidas")
+    if detalhes.get("data"):
+        dados["data"] = detalhes["data"]
+    return dados

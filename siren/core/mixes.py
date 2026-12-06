@@ -12,6 +12,7 @@ refeitos a cada mudança nas curtidas e não aceitam edição à mão.
 `montar` é puro; `atualizar` faz rede e disco (chamar fora da interface)."""
 import json
 import os
+import random
 import time
 from collections import Counter
 
@@ -28,6 +29,7 @@ MINIMO_DECADA = 15
 MINIMO_ARTISTA = 8
 MAXIMO_ARTISTAS = 10
 ARTISTAS_POR_CONSULTA = 20  # o ECHO leva uns 12 s por lote de 20 artistas novos
+TENTATIVAS_RADIO = 4  # pedidos ao ECHO por faixa que o rádio do mix precisa achar
 ANOS_POR_GRAVACAO = 100  # a cada quantas faixas buscadas no Deezer os mixes são regravados
 PAUSA_DEEZER_S = 0.2
 
@@ -153,10 +155,10 @@ def obter_faixas(nome):
 
 def faixas_de(nome):
     """Faixas de uma playlist do usuário ou de um mix (a do usuário ganha
-    se os nomes coincidirem)."""
+    se os nomes coincidirem), na ordem da tela (`playlists.ordenar`)."""
     if nome in playlists_mod.carregar():
-        return playlists_mod.obter_faixas(nome)
-    return obter_faixas(nome)
+        return playlists_mod.ordenar(nome, playlists_mod.obter_faixas(nome))
+    return playlists_mod.ordenar(nome, obter_faixas(nome))
 
 
 def _consultar_familias(artistas, familias, interrompido):
@@ -223,3 +225,75 @@ def atualizar(interrompido=lambda: False, ao_parcial=None):
             if ao_parcial:
                 ao_parcial()
     return mixes
+
+
+# ---------------- rádio do mix ----------------
+# Quando as curtidas de um mix acabam (ou no botão "Sem curtidas"), o mix
+# segue com faixas que você ainda não votou, do mesmo estilo. Quem sugere é
+# o ECHO; aqui só se escolhe a semente e se confere o estilo do que veio.
+
+
+def obter_mix(nome):
+    return next((m for m in carregar()["mixes"] if m["nome"] == nome), None)
+
+
+def _familia_de(artista, familias):
+    chave = artista.strip().lower()
+    if chave not in familias:
+        tags = echo_client.obter_generos([artista]).get(chave)
+        familias[chave] = familia(tags) if tags is not None else None
+    return familias[chave]
+
+
+def combina(mix, faixa, familias):
+    """A faixa é do estilo do mix? Gênero pelas tags que vêm na sugestão
+    do ECHO ou, sem elas, pela família do artista; década pelo ano do Deezer; artista
+    pelo nome. Sem saber o gênero ou o ano, fica de fora."""
+    if mix["tipo"] == "artista":
+        return faixa["artista"].strip().lower() == (mix.get("capa") or "").strip().lower()
+    if mix["tipo"] == "genero":
+        genero = familia(faixa["generos"]) if faixa.get("generos") else _familia_de(faixa["artista"], familias)
+        return genero == mix["nome"].removeprefix("Mix ")
+    info = capas.info_faixa(faixa["titulo"], faixa["artista"])
+    ano = info and info.get("ano")
+    return bool(ano) and f"Mix {nome_decada(ano)}" == mix["nome"]
+
+
+def sugerir_radio(nome, excluidos, quantidade, interrompido=lambda: False):
+    """Até `quantidade` faixas sem voto no estilo do mix `nome`. Mix de
+    artista começa pelas populares dele no ECHO e segue pelas mais tocadas
+    no Deezer (o ECHO só conhece 10); depois (e nos outros
+    mixes) cada pedido parte de uma curtida sorteada do mix, para não
+    derivar para longe do estilo como o Caos encadeado."""
+    mix = obter_mix(nome)
+    if mix is None:
+        return []
+    excluir = set(excluidos) | set(playlists_mod.votos_locais())
+    familias = dict(carregar()["familias"])
+    achadas = []
+
+    def aceitar(faixa):
+        chave = _chave(faixa)
+        if chave in excluir:
+            return
+        excluir.add(chave)
+        if combina(mix, faixa, familias):
+            achadas.append({"titulo": faixa["titulo"], "artista": faixa["artista"]})
+
+    if mix["tipo"] == "artista":
+        populares = (echo_client.obter_artista(mix["capa"]) or {}).get("populares") or []
+        for fonte in (populares, None):
+            for faixa in fonte if fonte is not None else capas.top_do_artista(mix["capa"]):
+                if len(achadas) >= quantidade or interrompido():
+                    return achadas
+                if faixa.get("titulo") and faixa.get("artista"):
+                    aceitar(faixa)
+    for _ in range(quantidade * TENTATIVAS_RADIO):
+        if len(achadas) >= quantidade or interrompido():
+            break
+        semente = random.choice(mix["faixas"])
+        faixa = echo_client.sugerir_proxima(semente["artista"], semente["titulo"], excluidos=sorted(excluir))
+        if faixa is None:
+            break  # ECHO fora do ar ou sem nada novo: não adianta insistir
+        aceitar(faixa)
+    return achadas
