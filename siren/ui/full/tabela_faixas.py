@@ -58,8 +58,8 @@ LARGURA_NUMERO = 44
 YOUTUBE_PARALELAS = 4
 LADO_BOTAO = 34
 DICA_COLUNAS = "Colunas (também no clique direito do cabeçalho)"
-LADO_BOTAO_COLUNAS = 28
-LARGURA_CANTO = 44  # coluna final sem ações: só o botão de colunas
+ALTURA_BOTAO_COLUNAS = 26
+LARGURA_CANTO = 112  # a última coluna sempre cabe o botão Colunas do cabeçalho
 
 _tabelas = weakref.WeakSet()  # para as tabelas da mesma tela mudarem juntas
 
@@ -179,14 +179,15 @@ def celula_acoes(botoes):
 
 
 def _botao_colunas(tabela):
-    """Ícone de colunas no canto direito do cabeçalho, dentro da tabela, ao
-    lado dos títulos que ele liga e desliga (2026-12-07: o botão solto no
-    topo da tela ficava longe das colunas)."""
-    botao = QPushButton(tabela.horizontalHeader())
+    """Botão Colunas no canto direito do cabeçalho, dentro da tabela, ao
+    lado dos títulos que ele liga e desliga (2026-12-07: solto no topo da
+    tela ficava longe das colunas; só o ícone ficou feio, então volta o
+    botão com texto, menor, na altura do cabeçalho)."""
+    botao = QPushButton("  Colunas", tabela.horizontalHeader())
     botao.setObjectName("botaoColunas")
-    botao.setFixedSize(LADO_BOTAO_COLUNAS, LADO_BOTAO_COLUNAS)
-    botao.setIcon(icones.icone("colunas", styles.COR_TEXTO_FRACO, 16))
-    botao.setIconSize(QSize(16, 16))
+    botao.setFixedHeight(ALTURA_BOTAO_COLUNAS)
+    botao.setIcon(icones.icone("fila", styles.COR_TEXTO_FRACO, 14))
+    botao.setIconSize(QSize(14, 14))
     botao.setCursor(Qt.PointingHandCursor)
     botao.setToolTip(DICA_COLUNAS)
     botao.setFocusPolicy(Qt.NoFocus)  # sem o contorno de foco depois do clique
@@ -198,7 +199,8 @@ def _botao_colunas(tabela):
         janela.update(canto.x(), canto.y(), botao.width(), botao.height())
 
     def abrir():
-        tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(botao.width() - 200, botao.height() + 4)))
+        # O menu abre embaixo do botão, com a borda direita alinhada à dele.
+        tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(botao.width(), botao.height() + 4)), alinhar_direita=True)
         # O menu prende o mouse e a dica fica por cima: o fundo translúcido do
         # botão ficava com uma mancha mais clara onde foi clicado até a
         # janela repintar. Repinta a área inteira depois que o menu some.
@@ -544,11 +546,13 @@ class TabelaFaixas(_TabelaArrastavel):
         # cabeçalho guarda o botão de colunas.
         return ["numero", "titulo"] + self._colunas + ["acoes"]
 
-    def abrir_menu_colunas(self, posicao_global):
+    def abrir_menu_colunas(self, posicao_global, alinhar_direita=False):
         menu = _MenuColunas(self)
         for chave in self._disponiveis:
             menu.adicionar(COLUNAS[chave][0], chave in self._colunas,
                            lambda marcada, c=chave: self.alternar_coluna(c, marcada))
+        if alinhar_direita:
+            posicao_global = QPoint(posicao_global.x() - menu.sizeHint().width(), posicao_global.y())
         menu.exec(posicao_global)
 
     def alternar_coluna(self, chave, visivel):
@@ -600,8 +604,9 @@ class TabelaFaixas(_TabelaArrastavel):
         if ultima < 0:
             return
         direita = cabecalho.sectionViewportPosition(ultima) + cabecalho.sectionSize(ultima)
-        x = min(direita, cabecalho.width()) - LADO_BOTAO_COLUNAS - 8
-        self.botao_colunas.move(max(0, x), (cabecalho.height() - LADO_BOTAO_COLUNAS) // 2)
+        self.botao_colunas.adjustSize()
+        x = min(direita, cabecalho.width()) - self.botao_colunas.width() - 8
+        self.botao_colunas.move(max(0, x), (cabecalho.height() - ALTURA_BOTAO_COLUNAS) // 2)
         self.botao_colunas.raise_()
         QTimer.singleShot(0, self._criar_visiveis)
 

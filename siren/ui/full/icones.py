@@ -44,7 +44,6 @@ _CAMINHOS = {
     "alca": '<circle fill="currentColor" stroke="none" cx="8" cy="10" r="1.3"/><circle fill="currentColor" stroke="none" cx="12" cy="10" r="1.3"/><circle fill="currentColor" stroke="none" cx="16" cy="10" r="1.3"/><circle fill="currentColor" stroke="none" cx="8" cy="14" r="1.3"/><circle fill="currentColor" stroke="none" cx="12" cy="14" r="1.3"/><circle fill="currentColor" stroke="none" cx="16" cy="14" r="1.3"/>',
     "expandir": '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
     "mais_circulo": '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-    "colunas": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
     "check": '<path d="m5 12.5 4.5 4.5L19 7"/>',
     "check_circulo": '<circle fill="currentColor" stroke="none" cx="12" cy="12" r="10"/><path stroke="#0b1430" stroke-width="2.4" d="m7.5 12.5 3 3 6-6.5"/>',
     "volume_mudo": '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6M22 9l-5 6"/>',
