@@ -4,7 +4,7 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
-## [0.16.0] - 2026-12-06
+## [0.16.0] - 2026-12-07
 
 ### Adicionado
 
