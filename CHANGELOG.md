@@ -4,6 +4,15 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-06
+
+### Corrigido
+
+- **Hover na linha inteira** - passar o mouse numa lista acendia só a célula embaixo do cursor; agora acende a linha toda, como o clique.
+- **Menu Colunas** - as colunas ligadas ganham um check azul (antes não dava para ver o que estava marcado), o menu continua aberto para marcar várias de uma vez e perdeu o título repetido.
+- **Botão Colunas** - não fica mais com contorno nem cor de hover depois de fechar o menu.
+- **Botão de tocar** - círculo azul sólido, sem o degradê e a borda clara que deixavam o contorno borrado (Artista e Início).
+
 ## [0.15.0] - 2026-12-06
 
 ### Mudado
