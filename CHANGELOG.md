@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-07
+
+### Adicionado
+
+- **Seguir artista** - o botão **Seguir** da tela do artista põe o artista em Sua Biblioteca, com foto redonda, e avisa o ECHO, que passa a tratá-lo como favorito nas recomendações. Clicar de novo em **Seguindo** tira o artista da biblioteca; o ECHO não tem como desfazer o favorito.
+
 ## [0.17.0] - 2026-12-07
 
 ### Adicionado
