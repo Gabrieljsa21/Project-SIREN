@@ -45,7 +45,6 @@ class ViewFila(QWidget):
         textos.addWidget(titulo)
         textos.addWidget(legenda)
         cabecalho.addLayout(textos, stretch=1)
-        cabecalho.addWidget(tabela_mod.botao_colunas(self._tabela), alignment=Qt.AlignBottom)
 
         self._vazia = QLabel("Fila vazia - toque algo de uma playlist ou peça Caos.")
         self._vazia.setObjectName("legendaView")

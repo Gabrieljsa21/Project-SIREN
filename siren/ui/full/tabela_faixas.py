@@ -25,7 +25,7 @@ import weakref
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QDrag, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QHBoxLayout, QHeaderView, QMenu, QPushButton,
@@ -57,7 +57,9 @@ A_DIREITA = ("visualizacoes", "curtidas", "duracao")
 LARGURA_NUMERO = 44
 YOUTUBE_PARALELAS = 4
 LADO_BOTAO = 34
-DICA_COLUNAS = "Escolher colunas (também no clique direito do cabeçalho)"
+DICA_COLUNAS = "Colunas (também no clique direito do cabeçalho)"
+LADO_BOTAO_COLUNAS = 28
+LARGURA_CANTO = 44  # coluna final sem ações: só o botão de colunas
 
 _tabelas = weakref.WeakSet()  # para as tabelas da mesma tela mudarem juntas
 
@@ -76,6 +78,17 @@ def descrever_origem(origem):
         "caos": "Caos", "descoberta": "Descoberta", "busca": "Busca", "fila": "Adicionada por você",
         "historico": "Histórico", "desconhecida": "-",
     }.get(origem, origem.capitalize())
+
+
+def texto_ano(instante):
+    """Ano de publicação ("2007"), no lugar do "há 19 anos" de antes
+    (2026-12-07)."""
+    if not instante:
+        return None
+    try:
+        return str(datetime.fromtimestamp(float(instante)).year)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def descrever_quando(instante):
@@ -139,7 +152,7 @@ def texto(coluna, faixa, aguardando=False):
     if coluna == "curtidas":
         return faixas_ui.formatar_contagem(valor(coluna, faixa)) or vazio
     if coluna == "data":
-        return faixas_ui.formatar_data_relativa(valor(coluna, faixa)) or vazio
+        return texto_ano(valor(coluna, faixa)) or vazio
     if coluna == "duracao":
         segundos = _segundos(faixa)
         return cache_mod.formatar_duracao(segundos) if segundos else faixas_ui.texto_duracao(faixa)
@@ -165,10 +178,15 @@ def celula_acoes(botoes):
     return celula
 
 
-def botao_colunas(tabela):
-    botao = QPushButton("  Colunas")
-    botao.setObjectName("botaoSecundario")
-    botao.setIcon(icones.icone("fila", styles.COR_TEXTO_FRACO, 16))
+def _botao_colunas(tabela):
+    """Ícone de colunas no canto direito do cabeçalho, dentro da tabela, ao
+    lado dos títulos que ele liga e desliga (2026-12-07: o botão solto no
+    topo da tela ficava longe das colunas)."""
+    botao = QPushButton(tabela.horizontalHeader())
+    botao.setObjectName("botaoColunas")
+    botao.setFixedSize(LADO_BOTAO_COLUNAS, LADO_BOTAO_COLUNAS)
+    botao.setIcon(icones.icone("colunas", styles.COR_TEXTO_FRACO, 16))
+    botao.setIconSize(QSize(16, 16))
     botao.setCursor(Qt.PointingHandCursor)
     botao.setToolTip(DICA_COLUNAS)
     botao.setFocusPolicy(Qt.NoFocus)  # sem o contorno de foco depois do clique
@@ -176,11 +194,11 @@ def botao_colunas(tabela):
     def redesenhar():
         botao.setAttribute(Qt.WA_UnderMouse, botao.rect().contains(botao.mapFromGlobal(QCursor.pos())))
         janela = botao.window()
-        janela.update(botao.mapTo(janela, QPoint(0, 0)).x(), botao.mapTo(janela, QPoint(0, 0)).y(),
-                      botao.width(), botao.height())
+        canto = botao.mapTo(janela, QPoint(0, 0))
+        janela.update(canto.x(), canto.y(), botao.width(), botao.height())
 
     def abrir():
-        tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(0, botao.height() + 4)))
+        tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(botao.width() - 200, botao.height() + 4)))
         # O menu prende o mouse e a dica fica por cima: o fundo translúcido do
         # botão ficava com uma mancha mais clara onde foi clicado até a
         # janela repintar. Repinta a área inteira depois que o menu some.
@@ -458,7 +476,7 @@ class TabelaFaixas(_TabelaArrastavel):
         self._disponiveis = [c for c in COLUNAS if c in disponiveis]
         self._padrao = list(padrao)
         self._acoes = acoes
-        self._largura_acoes = largura_acoes if acoes is not None else 0
+        self._largura_acoes = max(largura_acoes if acoes is not None else 0, LARGURA_CANTO)
         self._ao_tocar = ao_tocar
         self._ao_abrir_artista = ao_abrir_artista
         self._modo_youtube = youtube
@@ -505,6 +523,10 @@ class TabelaFaixas(_TabelaArrastavel):
         cabecalho.customContextMenuRequested.connect(lambda pos: self.abrir_menu_colunas(cabecalho.mapToGlobal(pos)))
         cabecalho.setSectionsClickable(ordenavel)
         cabecalho.sectionClicked.connect(self._ao_clicar_cabecalho)
+        self.botao_colunas = _botao_colunas(self)
+        cabecalho.sectionResized.connect(lambda *_a: self._posicionar_botao_colunas())
+        cabecalho.geometriesChanged.connect(self._posicionar_botao_colunas)
+        self.horizontalScrollBar().valueChanged.connect(lambda _v: self._posicionar_botao_colunas())
         self.cellDoubleClicked.connect(lambda linha, _c: self._tocar(linha))
         self.verticalScrollBar().valueChanged.connect(lambda _v: self._criar_visiveis())
         self._configurar_colunas()
@@ -518,7 +540,9 @@ class TabelaFaixas(_TabelaArrastavel):
 
     def colunas(self):
         """Ordem final: #, Título, opcionais à mostra e ações."""
-        return ["numero", "titulo"] + self._colunas + (["acoes"] if self._acoes is not None else [])
+        # "acoes" sempre fecha a tabela: mesmo sem botões de linha, o canto do
+        # cabeçalho guarda o botão de colunas.
+        return ["numero", "titulo"] + self._colunas + ["acoes"]
 
     def abrir_menu_colunas(self, posicao_global):
         menu = _MenuColunas(self)
@@ -568,6 +592,17 @@ class TabelaFaixas(_TabelaArrastavel):
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
         self._ajustar_larguras()
+        self._posicionar_botao_colunas()
+
+    def _posicionar_botao_colunas(self):
+        cabecalho = self.horizontalHeader()
+        ultima = self.columnCount() - 1
+        if ultima < 0:
+            return
+        direita = cabecalho.sectionViewportPosition(ultima) + cabecalho.sectionSize(ultima)
+        x = min(direita, cabecalho.width()) - LADO_BOTAO_COLUNAS - 8
+        self.botao_colunas.move(max(0, x), (cabecalho.height() - LADO_BOTAO_COLUNAS) // 2)
+        self.botao_colunas.raise_()
         QTimer.singleShot(0, self._criar_visiveis)
 
     def showEvent(self, evento):

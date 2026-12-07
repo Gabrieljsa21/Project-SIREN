@@ -42,20 +42,24 @@ def test_origem_do_radio_do_mix_aparece_legivel():
 
 def test_colunas_padrao_e_escolha_salva_valem_para_as_tabelas_da_mesma_tela():
     primeira, segunda = _tabela(), _tabela()
-    assert primeira.colunas() == ["numero", "titulo", "visualizacoes", "duracao"]
+    assert primeira.colunas() == ["numero", "titulo", "visualizacoes", "duracao", "acoes"]
 
     primeira.alternar_coluna("album", True)
     primeira.alternar_coluna("duracao", False)
 
     assert config_mod.obter("teste_colunas") == ["album", "visualizacoes"]
-    assert segunda.colunas() == ["numero", "titulo", "album", "visualizacoes"]
-    assert _tabela().colunas() == ["numero", "titulo", "album", "visualizacoes"]
-    assert _tabela(chave_config="outra_tela").colunas() == ["numero", "titulo", "visualizacoes", "duracao"]
+    assert segunda.colunas() == ["numero", "titulo", "album", "visualizacoes", "acoes"]
+    assert _tabela().colunas() == ["numero", "titulo", "album", "visualizacoes", "acoes"]
+    assert _tabela(chave_config="outra_tela").colunas() == ["numero", "titulo", "visualizacoes", "duracao", "acoes"]
 
 
 def test_acoes_ficam_na_ultima_coluna_so_quando_a_tela_tem():
     assert _tabela(acoes=lambda faixa, linha: [], largura_acoes=80).colunas()[-1] == "acoes"
-    assert "acoes" not in _tabela().colunas()
+    # Sem botões de linha, a última coluna fica só com o botão de colunas no cabeçalho.
+    tabela = _tabela()
+    assert tabela.colunas()[-1] == "acoes"
+    assert tabela.columnWidth(len(tabela.colunas()) - 1) == tabela_mod.LARGURA_CANTO
+    assert tabela.botao_colunas.parent() is tabela.horizontalHeader()
 
 
 def test_cabecalho_ordena_e_o_numero_guarda_a_posicao_original():
@@ -94,7 +98,7 @@ def test_textos_usam_a_faixa_por_cima_do_cache():
     faixa = _faixas()[0]
     assert tabela_mod.texto("visualizacoes", faixa) == "2,4 bi"
     assert tabela_mod.texto("curtidas", faixa) == "17 mi"
-    assert tabela_mod.texto("data", faixa) == "há 16 anos"
+    assert tabela_mod.texto("data", faixa) == "2010"
     assert tabela_mod.texto("duracao", faixa) == "3:07"
     assert tabela_mod.texto("curtidas", _faixas()[2], aguardando=True) == "…"
     assert tabela_mod.texto("tocada_em", {"tocado_em": "2026-01-02T03:04:05"}) == "02/01 03:04"

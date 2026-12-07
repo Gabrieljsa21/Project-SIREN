@@ -219,6 +219,8 @@ QSlider::sub-page:horizontal:disabled {{ background: rgba(255, 255, 255, 0.16); 
 }}
 #tabelaFaixas QTableCornerButton::section {{ background: rgba(0, 0, 0, 0.004); border: none; }}
 QPushButton#botaoAcaoLinha {{ background: rgba(0, 0, 0, 0.004); border: none; border-radius: 15px; }}
+QPushButton#botaoColunas {{ background: rgba(0, 0, 0, 0.004); border: none; border-radius: 6px; }}
+QPushButton#botaoColunas:hover {{ background: rgba(255, 255, 255, 0.10); }}
 QPushButton#botaoAcaoLinha:hover {{ background: rgba(255, 255, 255, 0.10); }}
 QPushButton#botaoAcaoLinha:disabled {{ background: rgba(0, 0, 0, 0.004); }}
 QPushButton#botaoAcaoLinha:checked {{ background: rgba(139, 155, 212, 0.22); }}
