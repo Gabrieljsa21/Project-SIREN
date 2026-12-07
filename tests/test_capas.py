@@ -120,3 +120,17 @@ def test_gemeo_escolhe_a_playlist_com_mais_artistas_em_comum(tmp_path, monkeypat
     assert gemeo["playlist"] == "Lista 2" and gemeo["em_comum"] == ["A", "B", "C"]
     assert gemeo["sugestao"] == {"titulo": "nova", "artista": "C"}
     assert "dono" not in gemeo  # anônimo, como no Spotify
+
+
+def test_fanart_do_artista_certo(tmp_path, monkeypatch):
+    monkeypatch.setattr(capas_mod, "PASTA", str(tmp_path / "capas"))
+
+    def falso_get(url, params=None, timeout=None):
+        if url == capas_mod.AUDIODB:
+            return _Resposta({"artists": [{"strArtist": "Linkin Park Tribute", "strArtistFanart": "http://x/errada.jpg"},
+                                          {"strArtist": "Linkin Park", "strArtistFanart": "http://x/banda.jpg"}]})
+        return _Resposta(conteudo=b"JPG:" + url.encode())
+
+    monkeypatch.setattr(capas_mod.requests, "get", falso_get)
+    assert capas_mod.fanart_artista("Linkin Park") == b"JPG:http://x/banda.jpg"
+    assert capas_mod.fanart_em_cache("linkin park") == b"JPG:http://x/banda.jpg"

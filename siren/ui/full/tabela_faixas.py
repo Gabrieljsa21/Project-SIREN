@@ -18,6 +18,7 @@ aparecem na tela: montar as 998 de Não Curtidas de uma vez travava a janela.
 O arraste de linhas (Fila e Playlists) segue o padrão do editor da Gesture
 Wheel do LOKI: retrato semitransparente da linha e uma linha dourada onde
 ela vai entrar."""
+import queue
 import threading
 import time
 import weakref
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from siren.core import cache_faixas as cache_mod
 from siren.core import config as config_mod
+from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
 from siren.playback import resolver
 from siren.ui.full import faixas as faixas_ui
@@ -171,11 +173,18 @@ def botao_colunas(tabela):
     botao.setToolTip(DICA_COLUNAS)
     botao.setFocusPolicy(Qt.NoFocus)  # sem o contorno de foco depois do clique
 
+    def redesenhar():
+        botao.setAttribute(Qt.WA_UnderMouse, botao.rect().contains(botao.mapFromGlobal(QCursor.pos())))
+        janela = botao.window()
+        janela.update(botao.mapTo(janela, QPoint(0, 0)).x(), botao.mapTo(janela, QPoint(0, 0)).y(),
+                      botao.width(), botao.height())
+
     def abrir():
         tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(0, botao.height() + 4)))
-        # O menu prende o mouse: sem isso o botão fica aceso de hover depois de fechar.
-        botao.setAttribute(Qt.WA_UnderMouse, botao.rect().contains(botao.mapFromGlobal(QCursor.pos())))
-        botao.update()
+        # O menu prende o mouse e a dica fica por cima: o fundo translúcido do
+        # botão ficava com uma mancha mais clara onde foi clicado até a
+        # janela repintar. Repinta a área inteira depois que o menu some.
+        QTimer.singleShot(60, redesenhar)
 
     botao.clicked.connect(abrir)
     return botao
@@ -375,6 +384,54 @@ class _Sinais(QObject):
     youtube = Signal(int, str)
     youtube_fim = Signal(int)
     echo = Signal(int, str)
+    capa = Signal(str, bytes)
+
+
+# Capas do álbum de cada linha (Deezer, cache em `data/capas/`). Ficam na
+# memória para a mesma faixa não ir ao disco de novo em outra lista; duas
+# threads daemon atendem todas as tabelas, só as linhas visíveis pedem.
+CAPAS_PARALELAS = 2
+_capas_memoria = {}
+_capas_pedidas = {}  # chave -> quem espera a capa (a mesma faixa pode estar em várias listas)
+# Pilha (a última pedida sai primeiro): a lista que acabou de aparecer
+# ganha capa antes das que já estavam na fila.
+_fila_capas = queue.LifoQueue()
+_trabalhadores_capas = []
+
+
+def _baixar_capa(faixa):
+    if faixa.get("id_album"):
+        return capas_mod.capa_lancamento(faixa["id_album"], faixa.get("url_capa"))
+    return capas_mod.capa_faixa(faixa["titulo"], faixa["artista"])
+
+
+def _trabalhar_capas():
+    while True:
+        chave, faixa = _fila_capas.get()
+        esperando = [(e, p) for e, p in _capas_pedidas.get(chave, []) if not p.is_set()]
+        if not esperando:
+            _capas_pedidas.pop(chave, None)  # as listas sumiram: pede de novo quando aparecer
+            continue
+        try:
+            dados = _baixar_capa(faixa) or b""
+        except Exception:  # noqa: BLE001 - uma capa nunca derruba a thread
+            dados = b""
+        _capas_memoria[chave] = dados
+        for entregar, parar in _capas_pedidas.pop(chave, []):
+            if not parar.is_set():
+                entregar(chave, dados)
+
+
+def _pedir_capa(chave, faixa, entregar, parar):
+    ja_pedida = chave in _capas_pedidas
+    _capas_pedidas.setdefault(chave, []).append((entregar, parar))
+    if ja_pedida:
+        return
+    while len(_trabalhadores_capas) < CAPAS_PARALELAS:
+        thread = threading.Thread(target=_trabalhar_capas, daemon=True, name="siren-capas")
+        thread.start()
+        _trabalhadores_capas.append(thread)
+    _fila_capas.put((chave, faixa))
 
 
 class TabelaFaixas(_TabelaArrastavel):
@@ -417,6 +474,7 @@ class TabelaFaixas(_TabelaArrastavel):
         self._sinais.youtube.connect(self._ao_chegar_youtube)
         self._sinais.youtube_fim.connect(self._ao_terminar_youtube)
         self._sinais.echo.connect(self._ao_chegar_echo)
+        self._sinais.capa.connect(self._ao_chegar_capa)
         self._geracao = 0
         self._parar = threading.Event()
         self._youtube_pendentes = set()
@@ -653,7 +711,9 @@ class TabelaFaixas(_TabelaArrastavel):
                 pulada = self._marcar_puladas(faixa)
             else:
                 pulada = self._marcar_puladas and faixa.get("voto") == "negativo"
-            self.setCellWidget(linha, 1, faixas_ui.CelulaTitulo(faixa, self._ao_abrir_artista, pulada=pulada))
+            celula = faixas_ui.CelulaTitulo(faixa, self._ao_abrir_artista, pulada=pulada)
+            self.setCellWidget(linha, 1, celula)
+            self._mostrar_capa(celula, faixa)
             if tem_acoes:
                 self.setCellWidget(linha, self.columnCount() - 1, celula_acoes(self._acoes(faixa, linha)))
             self._criadas.add(linha)
@@ -717,6 +777,22 @@ class TabelaFaixas(_TabelaArrastavel):
 
     def parar(self):
         self._parar.set()
+
+    def _mostrar_capa(self, celula, faixa):
+        chave = chave_faixa(faixa)
+        if chave in _capas_memoria:
+            celula.definir_capa(_capas_memoria[chave])
+        else:
+            _pedir_capa(chave, faixa, lambda c, d: self._emitir(self._sinais.capa, c, d), self._parar)
+
+    def _ao_chegar_capa(self, chave, dados):
+        if not dados:
+            return
+        for linha in self._criadas:
+            if linha < len(self._faixas) and chave_faixa(self._faixas[linha]) == chave:
+                celula = self.cellWidget(linha, 1)
+                if celula is not None:
+                    celula.definir_capa(dados)
 
     def _emitir(self, sinal, *args):
         try:

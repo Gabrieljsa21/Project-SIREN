@@ -13,6 +13,7 @@ from siren.core import downloads as downloads_mod
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
+from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
 from siren.playback import resolver as resolver_mod
 
@@ -32,6 +33,9 @@ def isolar_persistencia(tmp_path, monkeypatch):
     # Nem pede álbum e duração ao ECHO de verdade: uma thread das tabelas que
     # terminasse depois do teste gravaria o cache no diretório do seguinte.
     monkeypatch.setattr(echo_client, "obter_info_faixa", lambda artista, titulo: None)
+    # Nem baixa capa de álbum do Deezer para as linhas das tabelas.
+    monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: None)
+    monkeypatch.setattr(capas_mod, "capa_lancamento", lambda album_id, url: None)
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))
     monkeypatch.setattr(cache_faixas_mod, "ARQUIVO_CACHE", str(tmp_path / "cache_faixas.json"))

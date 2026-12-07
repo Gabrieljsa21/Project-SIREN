@@ -229,6 +229,15 @@ QMenu::item:disabled {{ color: {COR_TEXTO_FRACO}; font-size: 11px; }}
 QMenu::indicator {{ width: 14px; height: 14px; right: 8px; left: auto; }}
 
 #tituloArtista {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 40px; font-weight: 800; }}
+#tituloBanner {{
+    font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 72px; font-weight: 800;
+    color: #ffffff; background: transparent;
+}}
+#linhaBanner {{ color: {COR_TEXTO}; font-size: 14px; font-weight: 600; background: transparent; }}
+#barraFixa {{ background: rgba(10, 16, 36, 0.97); border-bottom: 1px solid {COR_BORDA}; }}
+#tituloBarraFixa {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 22px; font-weight: 800; }}
+QPushButton#botaoPlayFixo {{ background: {COR_ACCENT}; border: none; border-radius: 20px; }}
+QPushButton#botaoPlayFixo:hover {{ background: {COR_ACCENT_CLARO}; }}
 #avisoEstadoArtista {{
     color: {COR_OURO}; background: rgba(232, 194, 106, 0.10); border: 1px solid rgba(232, 194, 106, 0.35);
     border-radius: 8px; padding: 6px 10px; font-size: 12px;

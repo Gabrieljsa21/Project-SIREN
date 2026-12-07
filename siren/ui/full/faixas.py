@@ -5,7 +5,7 @@ dados do YouTube."""
 import time
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
@@ -75,7 +75,7 @@ class CelulaTitulo(QWidget):
 
     def __init__(self, faixa, ao_abrir_artista=None, pulada=False):
         super().__init__()
-        capa = QLabel()
+        self._capa = capa = QLabel()
         capa.setFixedSize(LADO_CAPA, LADO_CAPA)
         capa.setPixmap(arte.capa_arredondada("generico", LADO_CAPA, 6, f"{faixa['artista']}::{faixa['titulo']}"))
         capa.setAttribute(Qt.WA_TransparentForMouseEvents, True)
@@ -114,6 +114,12 @@ class CelulaTitulo(QWidget):
         layout.setSpacing(12)
         layout.addWidget(capa)
         layout.addLayout(textos, stretch=1)
+
+    def definir_capa(self, dados):
+        """Troca a capa desenhada pela do álbum (bytes de imagem)."""
+        imagem = QPixmap()
+        if dados and imagem.loadFromData(dados):
+            self._capa.setPixmap(arte.recortar_quadrado_arredondado(imagem, LADO_CAPA, 6))
 
 
 def botao_acao(nome_icone, dica, cor=styles.COR_TEXTO_FRACO, icone_ativo=None):

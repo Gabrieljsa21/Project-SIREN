@@ -36,6 +36,8 @@ DIAS_PARADAS = 7
 
 RE_OUVINTES = re.compile(r"([\d.,]+)\s*([KMB]?)\s+monthly listeners")
 RE_LINHA_KWORB = re.compile(r'<a href="\.\./artist/[^"]+">([^<]+)</a> - <a href="\.\./track/[^"]+">([^<]+)</a>')
+RE_FOTO = re.compile(r'<meta property="og:image" content="([^"]+)"')
+DIAS_ID = 365
 RE_SPOTIFY_ID = re.compile(r"open\.spotify\.com/artist/([A-Za-z0-9]+)")
 RE_PARENTESES = re.compile(r"\s*[\(\[].*?[\)\]]|\s+-\s+.*$")
 MULTIPLICADOR = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
@@ -124,6 +126,49 @@ def ler_ouvintes(html):
     if not achado:
         return None
     return int(float(achado.group(1).replace(",", "")) * MULTIPLICADOR[achado.group(2)])
+
+
+def ler_foto(html):
+    """A foto do artista (640 px) que a página pública põe no `og:image`."""
+    achado = RE_FOTO.search(html or "")
+    return achado.group(1) if achado else None
+
+
+def _id_com_cache(artista):
+    chave = f"id::{normalizar(artista)}"
+    valido, valor = _do_cache(chave, DIAS_ID)
+    if valido:
+        return valor
+    id_spotify = _id_spotify(artista)
+    if id_spotify is False:
+        return False
+    _guardar(chave, id_spotify)
+    return id_spotify
+
+
+def perfil_artista(artista):
+    """`{"ouvintes", "foto"}` da página pública do artista no Spotify (a
+    foto é URL), para o cabeçalho da tela do artista. `None` sem rede e sem
+    cache."""
+    chave = f"perfil::{normalizar(artista)}"
+    valido, valor = _do_cache(chave, DIAS_OUVINTES)
+    if valido:
+        return valor
+    id_spotify = _id_com_cache(artista)
+    if id_spotify is False:
+        return valor
+    perfil = {"ouvintes": None, "foto": None}
+    if id_spotify:
+        try:
+            html = _get(SPOTIFY_ARTISTA.format(id_spotify)).text
+        except requests.RequestException:
+            return valor
+        perfil = {"ouvintes": ler_ouvintes(html), "foto": ler_foto(html)}
+        if not any(perfil.values()):
+            return valor  # página sem os dados (bloqueio, mudança no HTML): tenta de novo depois
+        _guardar(f"ouvintes::{normalizar(artista)}", perfil["ouvintes"])
+    _guardar(chave, perfil)
+    return perfil
 
 
 def ouvintes_mensais(artista):

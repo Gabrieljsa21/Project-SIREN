@@ -4,6 +4,23 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-07
+
+### Adicionado
+
+- **Capa do artista** - o topo da tela do artista virou uma faixa larga com a foto da banda (TheAudioDB), o nome grande por cima e os ouvintes mensais do Spotify ao lado da nota do ECHO.
+- **Aleatório no artista** - ao lado do play, toca as populares e as 50 mais tocadas do artista em ordem embaralhada.
+- **Barra fixa ao rolar** - descendo a tela do artista ou do álbum, o play e o nome ficam presos no topo.
+- **Capa do álbum nas músicas** - todas as listas mostram a capa do álbum de cada música (Deezer), no lugar do desenho genérico.
+
+### Mudado
+
+- **Mostrar mais** - o botão das Populares passou de "Ver mais" para "Mostrar mais", como no Spotify.
+
+### Corrigido
+
+- **Mancha no botão Colunas** - depois de fechar o menu, o botão ficava com uma área mais clara onde foi clicado.
+
 ## [0.16.0] - 2026-12-07
 
 ### Adicionado
