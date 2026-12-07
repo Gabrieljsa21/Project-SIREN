@@ -75,7 +75,6 @@ class ViewBusca(QWidget):
         linha = QHBoxLayout()
         linha.addWidget(self._campo, stretch=1)
         linha.addWidget(self._botao)
-        linha.addWidget(tabela_mod.botao_colunas(self._tabela))
 
         layout.addWidget(titulo)
         layout.addWidget(legenda)

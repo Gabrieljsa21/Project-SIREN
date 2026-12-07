@@ -67,7 +67,6 @@ class ViewDescoberta(QWidget):
         linha_botoes = QHBoxLayout()
         linha_botoes.addWidget(botao_caos)
         linha_botoes.addStretch()
-        linha_botoes.addWidget(tabela_mod.botao_colunas(self._lista_em_alta))
         layout.addLayout(linha_botoes)
         layout.addWidget(rotulo_em_alta)
         layout.addWidget(self._aviso_em_alta)

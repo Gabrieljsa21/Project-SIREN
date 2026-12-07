@@ -136,7 +136,6 @@ class ViewPlaylists(QWidget):
         linha_busca.addWidget(self._busca)
         linha_busca.addWidget(self._rotulo_resultado)
         linha_busca.addStretch()
-        linha_busca.addWidget(tabela_mod.botao_colunas(self._tabela))
         layout_detalhe.addLayout(linha_busca)
         layout_detalhe.addWidget(self._tabela, stretch=1)
         self._painel_acoes = PainelAcoesFaixa(self._tabela, fila=fila, origem_padrao="playlist")

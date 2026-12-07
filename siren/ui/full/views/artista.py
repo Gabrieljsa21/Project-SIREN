@@ -429,7 +429,6 @@ class ViewArtista(QWidget):
         self._botao_seguir.setCheckable(True)
         acoes.addWidget(self._botao_seguir, alignment=Qt.AlignVCenter)
         acoes.addStretch()
-        acoes.addWidget(tabela_mod.botao_colunas(self._tabela_populares), alignment=Qt.AlignVCenter)
 
         self._grade = _GradeCartoes()
         self._aviso_discografia = self._rotulo("", "subtituloSecao")
@@ -519,7 +518,6 @@ class ViewArtista(QWidget):
         acoes.setSpacing(16)
         acoes.addWidget(self._botao_play("Tocar o álbum", lambda: self._tocar_do_album(None)))
         acoes.addStretch()
-        acoes.addWidget(tabela_mod.botao_colunas(self._tabela_album), alignment=Qt.AlignVCenter)
 
         corpo = QWidget()
         layout = QVBoxLayout(corpo)

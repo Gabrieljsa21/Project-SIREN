@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-07
+
+### Mudado
+
+- **Colunas dentro da tabela** - o botão Colunas saiu do topo das telas e virou um ícone no canto direito do cabeçalho de cada tabela, ao lado dos títulos que ele liga e desliga.
+- **Ano na coluna Publicada** - mostra o ano ("2007") no lugar de "há 19 anos".
+
 ## [0.18.0] - 2026-12-07
 
 ### Adicionado

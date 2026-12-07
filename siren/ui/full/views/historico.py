@@ -38,7 +38,6 @@ class ViewHistorico(QWidget):
         textos.addWidget(titulo)
         textos.addWidget(legenda)
         cabecalho.addLayout(textos, stretch=1)
-        cabecalho.addWidget(tabela_mod.botao_colunas(self._tabela), alignment=Qt.AlignBottom)
 
         layout.addLayout(cabecalho)
         layout.addWidget(self._tabela, stretch=1)
