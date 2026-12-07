@@ -83,7 +83,7 @@ Sincronização de votos (0.7.0): na abertura do Completo, com nova tentativa a 
 
 ## Dados locais
 
-Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `ordem_playlists.json` (ordem arrastada de cada playlist), `mixes.json` (Seus mixes e a família de gênero de cada artista), `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
+Tudo em `data/`, fora do git: `config.json`, `playlists.json` (gravação atômica com cópia `.bak`, usada se o principal estiver ilegível), `favoritos.json`, `historico_local.jsonl` (JSON Lines, até 60 mil faixas, com `segundos` ouvidos), `capas/` (fotos e capas do Deezer com `indice.json`), `cache_faixas.json`, `downloads.json` e `downloads/`, `votos_pendentes.json`, `ordem_playlists.json` (ordem arrastada de cada playlist), `mixes.json` (Seus mixes e a família de gênero de cada artista), `seguidos.json` (artistas seguidos, o último primeiro), `sessao.json`, `troca_de_modo.json`, `janela.json` e `janela_mini.json`. A escrita passa por `core/arquivos.gravar_json`.
 
 ## Download offline
 
@@ -147,6 +147,8 @@ Listas de faixas (0.15.0): todas passam por `ui/full/tabela_faixas.TabelaFaixas`
 Tela do artista (0.16.0): a discografia vem do Deezer (`capas.discografia`, `capas.faixas_do_album`, sem chave), com o artista conferido pelo nome exato como nas fotos. É catálogo, não recomendação, então fica no SIREN e funciona sem o ECHO; as Populares continuam vindo do ECHO e só caem para as mais tocadas do Deezer quando ele não responde. As capas dos cartões baixam numa `QThread` uma a uma e ficam em `data/capas/` com o mesmo índice das fotos. O álbum abre numa segunda página da própria `ViewArtista` (um `QStackedWidget`), com a origem `album:<título>` na fila.
 
 Capa do artista e capas das linhas (0.17.0): a foto larga vem do TheAudioDB (`capas.fanart_artista`, chave pública gratuita, fanart 1280x720), porque a foto do Spotify e a do Deezer de muitos artistas é só o logo quadrado. Os ouvintes mensais saem da mesma página pública do Spotify que a Retrospectiva já lê (`spotify_publico.perfil_artista`, com o id guardado por um ano e a página por 30 dias; página sem os dados não vai para o cache). A capa de cada linha das tabelas vem de `capas.capa_faixa` (ou da capa do lançamento, nas faixas de um álbum), pedida só pelas linhas criadas. Duas threads daemon atendem todas as tabelas por uma pilha (a lista que acabou de aparecer passa na frente), e a capa chega a todas as listas que esperam a mesma faixa.
+
+Seguir artista (0.18.0): `core/seguidos.py` guarda os nomes em `data/seguidos.json`, e a sidebar os lista em Sua Biblioteca depois das playlists, com a foto do Deezer em cache. Seguir chama `echo_client.seguir_artista` (`POST /perfil/artista_favorito`, rota que já existia) numa thread daemon e baixa a foto para a biblioteca. O ECHO não tem rota para tirar um favorito, então deixar de seguir só muda a lista local; se o ECHO estiver fora do ar no clique, o aviso se perde.
 
 ## Logs
 

@@ -135,3 +135,33 @@ def test_filtros_da_discografia_e_album_toca_na_ordem_do_disco(monkeypatch):
     view._tocar_do_album(view._faixas_album[1])
     assert [f["titulo"] for f in tocadas[-1][0]] == ["Faixa 2"]
     assert tocadas[-1][1] == "album:Disco 0"
+
+
+def test_seguir_guarda_na_biblioteca_e_avisa_o_echo(monkeypatch):
+    from siren.core import seguidos as seguidos_mod
+
+    avisados = []
+    monkeypatch.setattr(echo_client, "seguir_artista", avisados.append)
+    monkeypatch.setattr(capas_mod, "foto_artista", lambda nome: None)
+
+    class _ThreadNaHora:
+        def __init__(self, target, args, **_k):
+            self._alvo, self._args = target, args
+
+        def start(self):
+            self._alvo(*self._args)
+
+    monkeypatch.setattr(artista_mod.threading, "Thread", _ThreadNaHora)
+    view, _ = _view(monkeypatch, [])
+    mudancas = []
+    view.seguidos_mudaram.connect(lambda: mudancas.append(1))
+    view.abrir("Banda")
+    assert view._botao_seguir.text() == "Seguir"
+    view._alternar_seguir()
+    assert seguidos_mod.listar() == ["Banda"] and avisados == ["Banda"]
+    assert view._botao_seguir.text() == "Seguindo" and view._botao_seguir.isChecked()
+    seguidos_mod.seguir("Outra")
+    assert seguidos_mod.listar() == ["Outra", "Banda"]  # o último seguido primeiro
+    view._alternar_seguir()
+    assert seguidos_mod.listar() == ["Outra"] and avisados == ["Banda"]
+    assert view._botao_seguir.text() == "Seguir" and mudancas == [1, 1]

@@ -15,7 +15,7 @@ import time
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QConicalGradient, QCursor, QFont, QLinearGradient, QPainter, QPen,
-    QPolygonF, QRadialGradient, QRegion,
+    QPixmap, QPolygonF, QRadialGradient, QRegion,
 )
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -27,9 +27,11 @@ from siren.core import config as config_mod
 from siren.core import favoritos as favoritos_mod
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
+from siren.core import seguidos as seguidos_mod
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
 from siren.core.registro import registrar
+from siren.integrations import capas as capas_mod
 from siren.playback.controlador import ControladorReproducao, formatar_tempo
 from siren.ui import chrome
 from siren.ui import mode_switch
@@ -108,9 +110,23 @@ COLECOES_AUTOMATICAS = [
 class _DelegateBiblioteca(QStyledItemDelegate):
     """Linha da biblioteca lateral: capa procedural + nome + "Playlist · N
     músicas" em cor mais fraca (um `QListWidgetItem` comum só tem uma cor de
-    texto por item)."""
+    texto por item). Artista seguido: foto redonda e "Artista"."""
 
     ALTURA = 66
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._fotos = {}
+
+    def _foto_redonda(self, nome):
+        if nome not in self._fotos:
+            foto = QPixmap()
+            dados = capas_mod.foto_em_cache(nome)
+            if dados and foto.loadFromData(dados):
+                self._fotos[nome] = arte.recortar_quadrado_arredondado(foto, LADO_CAPA_BIBLIOTECA, LADO_CAPA_BIBLIOTECA / 2)
+            else:
+                return arte.capa_arredondada("generico", LADO_CAPA_BIBLIOTECA, LADO_CAPA_BIBLIOTECA / 2, f"artista::{nome}")
+        return self._fotos[nome]
 
     def sizeHint(self, opcao, indice):
         return QSize(opcao.rect.width(), self.ALTURA)
@@ -125,7 +141,11 @@ class _DelegateBiblioteca(QStyledItemDelegate):
             pintor.setBrush(QColor(255, 255, 255, 14))
             pintor.drawRoundedRect(retangulo, 10, 10)
 
-        capa = arte.capa_arredondada(dado.get("tema", "generico"), LADO_CAPA_BIBLIOTECA, 8, dado.get("nome", ""))
+        artista = dado.get("tipo") == "artista"
+        if artista:
+            capa = self._foto_redonda(dado.get("nome", ""))
+        else:
+            capa = arte.capa_arredondada(dado.get("tema", "generico"), LADO_CAPA_BIBLIOTECA, 8, dado.get("nome", ""))
         topo_capa = retangulo.top() + (retangulo.height() - LADO_CAPA_BIBLIOTECA) / 2
         pintor.drawPixmap(QPointF(retangulo.left() + 4, topo_capa), capa)
 
@@ -144,7 +164,7 @@ class _DelegateBiblioteca(QStyledItemDelegate):
         pintor.setPen(QColor(styles.COR_TEXTO_FRACO))
         pintor.drawText(
             QRectF(x_texto, centro + 1, largura_texto, 18), Qt.AlignLeft | Qt.AlignVCenter,
-            f"Playlist · {dado.get('quantidade', 0)} músicas",
+            "Artista" if artista else f"Playlist · {dado.get('quantidade', 0)} músicas",
         )
         pintor.restore()
 
@@ -763,7 +783,7 @@ class FullWindow(QWidget):
         self._lista_biblioteca.itemClicked.connect(self._abrir_playlist_item)
         layout.addWidget(self._lista_biblioteca, stretch=1)
 
-        self._biblioteca_vazia = QLabel("Crie (+) ou importe uma playlist para ela aparecer aqui.")
+        self._biblioteca_vazia = QLabel("Suas playlists e os artistas que você segue aparecem aqui.")
         self._biblioteca_vazia.setObjectName("bibliotecaVazia")
         self._biblioteca_vazia.setWordWrap(True)
         self._biblioteca_vazia.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -847,6 +867,12 @@ class FullWindow(QWidget):
             })
             item.setToolTip(playlist["nome"])
             self._lista_biblioteca.addItem(item)
+        for nome in seguidos_mod.listar():
+            item = QListWidgetItem()
+            item.setData(Qt.UserRole, nome)
+            item.setData(Qt.UserRole + 1, {"nome": nome, "tipo": "artista"})
+            item.setToolTip(nome)
+            self._lista_biblioteca.addItem(item)
         vazia = self._lista_biblioteca.count() == 0
         self._lista_biblioteca.setVisible(not vazia)
         self._biblioteca_vazia.setVisible(vazia)
@@ -901,6 +927,9 @@ class FullWindow(QWidget):
                 self._views["home"].atualizar_biblioteca()
 
     def _abrir_playlist_item(self, item):
+        if (item.data(Qt.UserRole + 1) or {}).get("tipo") == "artista":
+            self._abrir_artista(item.data(Qt.UserRole))
+            return
         self._abrir_playlist(item.data(Qt.UserRole))
 
     def _abrir_playlist(self, nome):
@@ -983,6 +1012,7 @@ class FullWindow(QWidget):
                 ao_playlist_criada=self._atualizar_sidebar_playlists,
             ),
         }
+        self._views["artista"].seguidos_mudaram.connect(self._atualizar_sidebar_playlists)
 
     def _mudar_view(self, chave, atualizar=True):
         self._stack.setCurrentWidget(self._views[chave])

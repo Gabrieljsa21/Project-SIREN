@@ -12,6 +12,7 @@ from siren.core import config as config_mod
 from siren.core import downloads as downloads_mod
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import sessao as sessao_mod
+from siren.core import seguidos as seguidos_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
@@ -44,6 +45,7 @@ def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(votos_pendentes_mod, "ARQUIVO_PENDENTES", str(tmp_path / "votos_pendentes.json"))
     monkeypatch.setattr(playlists_mod, "_cache_votos", None)
     monkeypatch.setattr(sessao_mod, "ARQUIVO_SESSAO", str(tmp_path / "sessao.json"))
+    monkeypatch.setattr(seguidos_mod, "ARQUIVO_SEGUIDOS", str(tmp_path / "seguidos.json"))
     monkeypatch.setattr(sessao_mod, "ARQUIVO_JANELA", str(tmp_path / "janela.json"))
     monkeypatch.setattr(sessao_mod, "ARQUIVO_JANELA_MINI", str(tmp_path / "janela_mini.json"))
     monkeypatch.setattr(sessao_mod, "ARQUIVO_TROCA", str(tmp_path / "troca.json"))

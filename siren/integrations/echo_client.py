@@ -140,6 +140,12 @@ def obter_artista(nome):
     return _get(f"/artista?{query}")
 
 
+def seguir_artista(nome):
+    """Botão Seguir (2026-12-07): `/perfil/artista_favorito`, o artista passa
+    a pesar a favor nas recomendações. `None` se o ECHO não respondeu."""
+    return _post("/perfil/artista_favorito", {"discord_user_id": DONO_DISCORD_ID, "nome": nome})
+
+
 def obter_generos(nomes):
     """`/generos` (ECHO 0.6.0) - tags do Last.fm de cada artista, para a
     Retrospectiva: `{nome em minúsculas: [tags]}`. `{}` se o ECHO não

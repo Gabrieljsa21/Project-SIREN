@@ -8,8 +8,9 @@ spotify").
   por cima, ouvintes mensais e a nota no ECHO (regra das 5 chances, ver
   `Project-ECHO/echo/core/artistas.py`). Ao rolar, uma barra fixa no topo
   guarda o play e o nome.
-- Tocar e Aleatório: o aleatório embaralha as populares com as 50 mais
-  tocadas no Deezer.
+- Tocar, Aleatório e Seguir: o aleatório embaralha as populares com as 50
+  mais tocadas no Deezer; Seguir põe o artista em Sua Biblioteca e avisa o
+  ECHO (`core/seguidos.py`).
 - "Populares": as mais ouvidas no Last.fm, via ECHO (`/artista`); sem ECHO,
   as mais tocadas no Deezer. Mostra 5 e "Mostrar mais" abre as 10.
 - "Discografia": cartões dos lançamentos (Deezer), em Álbuns ou Singles e
@@ -27,7 +28,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+import threading
+
 from siren.core import playlists as playlists_mod
+from siren.core import seguidos as seguidos_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
 from siren.integrations import spotify_publico
@@ -331,6 +335,8 @@ class _GradeCartoes(QWidget):
 
 
 class ViewArtista(QWidget):
+    seguidos_mudaram = Signal()
+
     def __init__(self, ao_tocar, ao_tocar_lista, ao_votar, ao_enfileirar):
         """`ao_tocar(titulo, artista, origem)`, `ao_tocar_lista(faixas,
         origem)`, `ao_votar(faixa, positivo)`, `ao_enfileirar(faixa, origem)`
@@ -419,6 +425,9 @@ class ViewArtista(QWidget):
         acoes.setSpacing(16)
         acoes.addWidget(self._botao_play("Tocar as populares", self._tocar_populares))
         acoes.addWidget(aleatorio)
+        self._botao_seguir = self._botao_texto("Seguir", self._alternar_seguir)
+        self._botao_seguir.setCheckable(True)
+        acoes.addWidget(self._botao_seguir, alignment=Qt.AlignVCenter)
         acoes.addStretch()
         acoes.addWidget(tabela_mod.botao_colunas(self._tabela_populares), alignment=Qt.AlignVCenter)
 
@@ -579,6 +588,7 @@ class ViewArtista(QWidget):
                                  f"artista::{nome.lower()}")
         self._definir_nome(nome)
         self._mostrar_linha_banner()
+        self._mostrar_seguir()
         self._pagina_artista.rolagem.verticalScrollBar().setValue(0)
         self._rotulo_estado.hide()
         self._aviso_populares.setText("Buscando as músicas mais ouvidas…")
@@ -808,6 +818,30 @@ class ViewArtista(QWidget):
     def _tocar_populares(self):
         if self._populares:
             self._ao_tocar_lista(self._populares, self._origem())
+
+    def _mostrar_seguir(self):
+        seguindo = seguidos_mod.segue(self._nome)
+        self._botao_seguir.setChecked(seguindo)
+        self._botao_seguir.setText("Seguindo" if seguindo else "Seguir")
+
+    def _alternar_seguir(self):
+        nome = self._nome
+        if seguidos_mod.segue(nome):
+            seguidos_mod.deixar_de_seguir(nome)
+        else:
+            seguidos_mod.seguir(nome)
+            # O ECHO e a foto da biblioteca vêm da rede: fora da interface.
+            threading.Thread(target=self._avisar_seguir, args=(nome,), daemon=True, name="siren-seguir").start()
+        self._mostrar_seguir()
+        self.seguidos_mudaram.emit()
+
+    def _avisar_seguir(self, nome):
+        echo_client.seguir_artista(nome)
+        if capas_mod.foto_artista(nome):
+            try:
+                self.seguidos_mudaram.emit()
+            except RuntimeError:
+                pass  # a janela já fechou
 
     def _tocar_aleatorio(self):
         faixas = lista_aleatoria(self._populares, self._top_deezer)
