@@ -50,7 +50,7 @@ Python, PySide6, MPV (`python-mpv`, exige `libmpv-2.dll`) e yt-dlp. Não há Tau
 Decisão de 2026-09-06: o mesmo motor (MPV, resolver, orquestrador, controlador) atrás de duas janelas, nunca duas implementações de player.
 
 - **Modo Leve** (`siren/ui/main_window.py`, padrão de fábrica): miniplayer sem borda, sempre por cima, com capa no centro. Sem vidro fosco, sem animação contínua e sem telas extras. Existe para rodar ao lado de jogos sem disputar CPU e GPU.
-- **Modo Completo** (`siren/ui/full/`): estrutura do Spotify, com Início, busca no topo, biblioteca lateral e player persistente embaixo. Fila e Letras abrem pelo player. O vidro fosco usa `ui/win32_dwm.py` (ctypes puro, sem a variante Mica, que foi rejeitada).
+- **Modo Completo** (`siren/ui/full/`): estrutura do Spotify, com Início, busca no topo, biblioteca lateral e player persistente embaixo. Fila e Letras abrem pelo player. O vidro fosco usa `ui/vidro.py`, cópia do componente `vidro` da GAIA (ctypes puro, sem a variante Mica, que foi rejeitada); mudanças nele se fazem na fonte, em `Project-GAIA/componentes/`.
 - `config.modo_ui` decide qual abre por padrão. `--lite` e `--full` sobrescrevem na hora, sem alterar a configuração salva.
 
 Nenhum recurso pesado (Acrylic, biblioteca, fila, letras sincronizadas) entra no modo Leve sem justificar o custo para o objetivo dele.

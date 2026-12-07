@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-06
+
+### Alterado
+
+- **Vidro pelo componente do ecossistema** - o `win32_dwm.py` virou `siren/ui/vidro.py`, cópia marcada do componente `vidro` da GAIA (`Project-GAIA/docs/COMPONENTES.md`). O visual do Modo Completo não muda.
+
+### Corrigido
+
+- **Fundo da janela translúcida** - a janela de topo agora pinta o próprio QSS (o fundo translúcido desligava isso). Sem Acrylic, o fundo sólido de reserva passa a aparecer de verdade.
+
 ## [0.15.1] - 2026-12-06
 
 ### Corrigido

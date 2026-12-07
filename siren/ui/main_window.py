@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from siren.core import config as config_mod
 from siren.core import sessao as sessao_mod
 from siren.playback.controlador import ControladorReproducao, formatar_tempo
-from siren.ui import mode_switch, win32_dwm
+from siren.ui import mode_switch, vidro
 from siren.ui.full import arte, icones, styles
 from siren.ui.full.faixas import icone_curtir, icone_nao_curtir
 
@@ -488,7 +488,7 @@ class MainWindow(QWidget):
 
     def showEvent(self, evento):
         super().showEvent(evento)
-        win32_dwm.aplicar_cantos_redondos(self)
+        vidro.cantos_redondos(self)
 
     def keyPressEvent(self, evento):
         if evento.key() == Qt.Key_Space:
