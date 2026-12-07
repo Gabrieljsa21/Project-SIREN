@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-07
+
+### Adicionado
+
+- **Artista no molde do Spotify** - a tela do artista ganhou foto, as Populares em 5 com **Ver mais** para as 10 e a seção **Discografia**: cartões com capa, ano e tipo, filtrados em Álbuns ou Singles e EPs, numa fileira com **Mostrar tudo**. O cartão abre o álbum com capa, ano, número de músicas, duração total e as faixas na ordem do disco; o play toca o álbum a partir dali. Sem o ECHO, as Populares vêm do Deezer.
+
 ## [0.15.2] - 2026-12-06
 
 ### Alterado
