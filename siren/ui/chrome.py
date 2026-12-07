@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Chrome de janela do Modo Completo do SIREN - sem barra de título nativa,
-cantos arredondados + Acrylic (ver win32_dwm.py), com uma barra de título
+cantos arredondados + Acrylic (componente `vidro`, ver vidro.py), com uma barra de título
 própria (arrastar pra mover, minimizar, fechar, maximizar no duplo clique).
 Mesmo padrão visual do Argus, adaptado: SIREN é uma janela de app comum
 (`Qt.Window`), não um widget flutuante sempre no topo (`Qt.Tool` +
@@ -13,7 +13,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
-from siren.ui import win32_dwm
+from siren.ui import vidro
 from siren.ui.full import icones
 
 
@@ -32,10 +32,9 @@ def configurar_janela_vidro_fosco(widget, cor_hex, alpha=130, acrylic_ativado=Tr
     if not translucida:
         widget.setAttribute(Qt.WA_StyledBackground, True)
         widget.winId()
-        cantos_ok = win32_dwm.aplicar_cantos_redondos(widget)
-        win32_dwm.remover_cor_borda(widget)
+        cantos_ok = vidro.cantos_redondos(widget)
+        vidro.sem_borda_clara(widget, cor_hex)
         return {"cantos_ok": cantos_ok, "acrylic_ok": False}
-    widget.setAttribute(Qt.WA_TranslucentBackground)
     # 🔥 Sem isso, a própria janela de topo (QWidget puro) nunca pinta a
     # regra genérica `QWidget { background: ... }` do QSS - qualquer pedaço
     # dela onde nenhum widget-filho pinta nada por cima (espaço vazio de
@@ -47,12 +46,16 @@ def configurar_janela_vidro_fosco(widget, cor_hex, alpha=130, acrylic_ativado=Tr
     # comparando com o Project-ARGUS: `rgba()` no QSS usa alpha como FRAÇÃO
     # 0.0-1.0, não inteiro 0-255, então "1" = opacidade TOTAL, não "1 de
     # 255" (ver `full/styles.py`, valor corrigido pra `0.004`).
-    widget.setAttribute(Qt.WA_StyledBackground, True)
+    # `vidro.preparar` liga o fundo translúcido e o WA_StyledBackground, e
+    # deixa a própria janela de topo pintar o QSS (0.15.2, componente vidro).
+    vidro.preparar(widget)
     widget.winId()
-    cantos_ok = win32_dwm.aplicar_cantos_redondos(widget)
-    win32_dwm.remover_cor_borda(widget)
-    acrylic_ok = acrylic_ativado and win32_dwm.aplicar_acrylic(widget, cor_hex, alpha)
-    return {"cantos_ok": cantos_ok, "acrylic_ok": acrylic_ok}
+    if not acrylic_ativado:
+        cantos_ok = vidro.cantos_redondos(widget)
+        vidro.sem_borda_clara(widget, cor_hex)
+        return {"cantos_ok": cantos_ok, "acrylic_ok": False}
+    estado = vidro.aplicar(widget, cor_hex, alpha)
+    return {"cantos_ok": estado["cantos"], "acrylic_ok": estado["vidro"]}
 
 
 class BarraTitulo(QWidget):
