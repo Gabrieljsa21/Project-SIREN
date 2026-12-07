@@ -120,3 +120,16 @@ def test_painel_de_acoes_le_a_faixa_selecionada_da_tabela():
     assert painel._faixa_selecionada() is None
     tabela.selectRow(1)
     assert painel._faixa_selecionada()["titulo"] == "Faint"
+
+
+def test_menu_de_colunas_marca_e_continua_aberto():
+    mudancas = []
+    menu = tabela_mod._MenuColunas()
+    menu.adicionar("Álbum", False, mudancas.append)
+    menu.adicionar("Duração", True, mudancas.append)
+    album, duracao = menu.actions()
+    assert not album.data() and duracao.data()
+    album.trigger()
+    duracao.trigger()
+    assert mudancas == [True, False]
+    assert album.data() and not duracao.data()

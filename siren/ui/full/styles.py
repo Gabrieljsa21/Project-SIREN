@@ -143,10 +143,7 @@ QPushButton#botaoIcone:hover {{ background: rgba(255, 255, 255, 0.08); }}
 QPushButton#botaoModo {{ background: rgba(0, 0, 0, 0.004); border: none; border-radius: 16px; }}
 QPushButton#botaoModo:hover {{ background: rgba(255, 255, 255, 0.08); }}
 
-QPushButton#botaoPlay {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {COR_ACCENT_CLARO}, stop:1 {COR_ACCENT_ESCURO});
-    border: 2px solid rgba(147, 197, 253, 0.55); border-radius: 26px;
-}}
+QPushButton#botaoPlay {{ background: {COR_ACCENT}; border: none; border-radius: 26px; }}
 QPushButton#botaoPlay:hover {{ background: {COR_ACCENT_CLARO}; }}
 QPushButton#botaoPlay:disabled {{ background: rgba(59, 130, 246, 0.30); border-color: rgba(147, 197, 253, 0.2); }}
 
@@ -215,7 +212,6 @@ QSlider::sub-page:horizontal:disabled {{ background: rgba(255, 255, 255, 0.16); 
 
 #tabelaFaixas {{ background: rgba(0, 0, 0, 0.004); border: none; outline: none; }}
 #tabelaFaixas::item {{ border: none; padding: 0px 12px; }}
-#tabelaFaixas::item:hover {{ background: rgba(255, 255, 255, 0.05); }}
 #tabelaFaixas::item:selected {{ background: rgba(59, 130, 246, 0.18); color: {COR_TEXTO}; }}
 #tabelaFaixas QHeaderView::section {{
     background: rgba(0, 0, 0, 0.004); color: {COR_TEXTO_FRACO}; border: none;

@@ -24,8 +24,8 @@ import weakref
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from PySide6.QtCore import QMimeData, QObject, QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QDrag, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QDrag, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QHBoxLayout, QHeaderView, QMenu, QPushButton,
     QTableWidget, QTableWidgetItem, QWidget,
@@ -167,8 +167,48 @@ def botao_colunas(tabela):
     botao.setIcon(icones.icone("fila", styles.COR_TEXTO_FRACO, 16))
     botao.setCursor(Qt.PointingHandCursor)
     botao.setToolTip(DICA_COLUNAS)
-    botao.clicked.connect(lambda: tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(0, botao.height() + 4))))
+    botao.setFocusPolicy(Qt.NoFocus)  # sem o contorno de foco depois do clique
+
+    def abrir():
+        tabela.abrir_menu_colunas(botao.mapToGlobal(QPoint(0, botao.height() + 4)))
+        # O menu prende o mouse: sem isso o botão fica aceso de hover depois de fechar.
+        botao.setAttribute(Qt.WA_UnderMouse, botao.rect().contains(botao.mapFromGlobal(QCursor.pos())))
+        botao.update()
+
+    botao.clicked.connect(abrir)
     return botao
+
+
+class _MenuColunas(QMenu):
+    """Menu que continua aberto ao marcar uma coluna, para escolher várias
+    de uma vez; a marca é um check azul à esquerda (o indicador nativo do
+    QMenu some no tema escuro)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        vazio = QPixmap(16, 16)
+        vazio.fill(Qt.transparent)
+        self._sem_check = QIcon(vazio)
+        self._check = icones.icone("check", styles.COR_ACCENT_CLARO, 16, espessura=2.4)
+
+    def adicionar(self, texto, marcada, ao_mudar):
+        acao = self.addAction(self._check if marcada else self._sem_check, texto)
+        acao.setData(marcada)
+
+        def alternar():
+            nova = not acao.data()
+            acao.setData(nova)
+            acao.setIcon(self._check if nova else self._sem_check)
+            ao_mudar(nova)
+
+        acao.triggered.connect(alternar)
+
+    def mouseReleaseEvent(self, evento):
+        acao = self.activeAction()
+        if acao is not None and acao.isEnabled():
+            acao.trigger()
+            return
+        super().mouseReleaseEvent(evento)
 
 
 class _TabelaArrastavel(QTableWidget):
@@ -185,6 +225,35 @@ class _TabelaArrastavel(QTableWidget):
         self._linha_pressionada = None
         self._pos_pressionada = None
         self._y_indicador = None
+        self._linha_hover = None
+        self.viewport().installEventFilter(self)
+        self.verticalScrollBar().valueChanged.connect(lambda _v: self._atualizar_hover())
+
+    # O hover pinta a linha inteira, como a seleção: o `::item:hover` do QSS
+    # acende só a célula, e as células com widget (título, ações) nem recebem
+    # o movimento do mouse, por isso a linha sai do cursor.
+    def setCellWidget(self, linha, coluna, widget):
+        widget.installEventFilter(self)
+        super().setCellWidget(linha, coluna, widget)
+
+    def eventFilter(self, alvo, evento):
+        if evento.type() in (QEvent.Enter, QEvent.Leave):
+            self._atualizar_hover()
+        return super().eventFilter(alvo, evento)
+
+    def _atualizar_hover(self):
+        viewport = self.viewport()
+        pos = viewport.mapFromGlobal(QCursor.pos())
+        linha = self.rowAt(pos.y()) if viewport.rect().contains(pos) else -1
+        linha = linha if linha >= 0 else None
+        if linha != self._linha_hover:
+            self._linha_hover = linha
+            viewport.update()
+
+    def leaveEvent(self, evento):
+        self._linha_hover = None
+        self.viewport().update()
+        super().leaveEvent(evento)
 
     def definir_arraste(self, ativo):
         self.arrastar_ativo = ativo
@@ -207,6 +276,7 @@ class _TabelaArrastavel(QTableWidget):
             self._linha_pressionada = None
             self._iniciar_arraste(linha, evento.position())
             return
+        self._atualizar_hover()
         super().mouseMoveEvent(evento)
 
     def mouseReleaseEvent(self, evento):
@@ -281,6 +351,11 @@ class _TabelaArrastavel(QTableWidget):
 
     def paintEvent(self, evento):
         super().paintEvent(evento)
+        linha = self._linha_hover
+        if linha is not None and linha < self.rowCount() and not self.selectionModel().isRowSelected(linha):
+            pintor = QPainter(self.viewport())
+            pintor.fillRect(self._retangulo_linha(linha), QColor(255, 255, 255, 13))
+            pintor.end()
         if self._y_indicador is None:
             return
         pintor = QPainter(self.viewport())
@@ -386,14 +461,10 @@ class TabelaFaixas(_TabelaArrastavel):
         return ["numero", "titulo"] + self._colunas + (["acoes"] if self._acoes is not None else [])
 
     def abrir_menu_colunas(self, posicao_global):
-        menu = QMenu(self)
-        titulo = menu.addAction("Colunas")
-        titulo.setEnabled(False)
+        menu = _MenuColunas(self)
         for chave in self._disponiveis:
-            acao = menu.addAction(COLUNAS[chave][0])
-            acao.setCheckable(True)
-            acao.setChecked(chave in self._colunas)
-            acao.toggled.connect(lambda marcada, c=chave: self.alternar_coluna(c, marcada))
+            menu.adicionar(COLUNAS[chave][0], chave in self._colunas,
+                           lambda marcada, c=chave: self.alternar_coluna(c, marcada))
         menu.exec(posicao_global)
 
     def alternar_coluna(self, chave, visivel):
