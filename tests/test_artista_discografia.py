@@ -41,7 +41,8 @@ def test_discografia_do_artista_exato_do_mais_novo_ao_mais_antigo(tmp_path, monk
     assert [a["titulo"] for a in lancamentos] == ["Lost", "Hybrid Theory", "Demo"]
     assert lancamentos[1]["ano"] == 2000 and lancamentos[2]["ano"] is None
     faixas = capas_mod.faixas_do_album(10, "Linkin Park", "Hybrid Theory")
-    assert faixas[0] == {"titulo": "Papercut", "artista": "Linkin Park", "album": "Hybrid Theory", "duracao": 184}
+    assert faixas[0] == {"titulo": "Papercut", "artista": "Linkin Park", "album": "Hybrid Theory", "duracao": 184,
+                         "id_album": 10, "url_capa": None}
 
 
 def test_textos_do_cartao_e_do_album():
@@ -60,10 +61,10 @@ def _view(monkeypatch, populares_echo):
     monkeypatch.setattr(echo_client, "obter_artista", lambda nome: {"nome": nome, "populares": populares_echo})
     monkeypatch.setattr(capas_mod, "foto_em_cache", lambda nome: None)
     monkeypatch.setattr(artista_mod.ViewArtista, "_carregar_deezer", staticmethod(lambda nome: {
-        "foto": None, "discografia": lancamentos,
-        "top": [{"titulo": f"Top {i}", "artista": nome} for i in range(10)],
+        "foto": None, "ouvintes": 55_712_345, "discografia": lancamentos,
+        "top": [{"titulo": f"Top {i}", "artista": nome} for i in range(50)],
     }))
-    monkeypatch.setattr(capas_mod, "faixas_do_album", lambda album_id, artista, titulo: [
+    monkeypatch.setattr(capas_mod, "faixas_do_album", lambda album_id, artista, titulo, capa=None: [
         {"titulo": "Faixa 1", "artista": artista, "album": titulo, "duracao": 200},
         {"titulo": "Faixa 2", "artista": artista, "album": titulo, "duracao": 100},
     ])
@@ -83,13 +84,43 @@ def test_populares_mostra_cinco_e_ver_mais_abre_o_resto(monkeypatch):
     assert view._tabela_populares.rowCount() == 5
     view._alternar_populares()
     assert view._tabela_populares.rowCount() == 10
-    assert view._botao_ver_mais.text() == "Ver menos"
+    assert view._botao_ver_mais.text() == "Mostrar menos"
 
 
 def test_sem_populares_do_echo_usa_as_do_deezer(monkeypatch):
     view, _ = _view(monkeypatch, [])
     view.abrir("Banda")
     assert view._populares[0]["titulo"] == "Top 0"
+    assert len(view._populares) == 10
+    assert "55,7 mi ouvintes mensais" in view._banner.linha.text()
+
+
+def test_aleatorio_junta_populares_e_top_sem_repetir(monkeypatch):
+    populares = [{"titulo": "Numb", "artista": "Banda"}, {"titulo": "Faint", "artista": "Banda"}]
+    top = [{"titulo": "numb", "artista": "Banda"}, {"titulo": "Crawling", "artista": "Banda"}]
+    lista = artista_mod.lista_aleatoria(populares, top, embaralhar=lambda faixas: faixas.reverse())
+    assert [f["titulo"] for f in lista] == ["Crawling", "Faint", "Numb"]
+    view, tocadas = _view(monkeypatch, populares)
+    view.abrir("Banda")
+    view._tocar_aleatorio()
+    assert len(tocadas[-1][0]) == 52 and tocadas[-1][1] == "artista:Banda"
+
+
+def test_ouvintes_e_barra_fixa_ao_rolar(monkeypatch):
+    assert artista_mod.texto_ouvintes(55_712_345) == "55,7 mi ouvintes mensais"
+    assert artista_mod.texto_ouvintes(2_000_000_000) == "2 bi ouvintes mensais"
+    assert artista_mod.texto_ouvintes(278_588) == "278,6 mil ouvintes mensais"
+    assert artista_mod.texto_ouvintes(None) == ""
+    view, _ = _view(monkeypatch, [{"titulo": f"Pop {i}", "artista": "Banda"} for i in range(10)])
+    view.show()
+    view.abrir("Banda")
+    pagina = view._pagina_artista
+    _APP.processEvents()
+    assert not pagina.barra_visivel()
+    pagina.rolagem.verticalScrollBar().setValue(pagina.rolagem.verticalScrollBar().maximum())
+    assert pagina.barra_visivel()
+    assert pagina.titulo.text() == "Banda"
+    view.hide()
 
 
 def test_filtros_da_discografia_e_album_toca_na_ordem_do_disco(monkeypatch):

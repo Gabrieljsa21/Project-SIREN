@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tabela comum das listas (0.15.0): colunas escolhidas por tela, ordem por
 cabeçalho, filtro e textos das colunas."""
+import threading
 import time
 
 from PySide6.QtWidgets import QApplication
@@ -133,3 +134,42 @@ def test_menu_de_colunas_marca_e_continua_aberto():
     duracao.trigger()
     assert mudancas == [True, False]
     assert album.data() and not duracao.data()
+
+
+def test_linha_ganha_a_capa_do_album(monkeypatch):
+    from PySide6.QtCore import QBuffer, QIODevice
+    from PySide6.QtGui import QColor, QPixmap
+
+    from siren.integrations import capas as capas_mod
+
+    imagem = QPixmap(8, 8)
+    imagem.fill(QColor("red"))
+    buffer = QBuffer()
+    buffer.open(QIODevice.WriteOnly)
+    imagem.save(buffer, "PNG")
+    png = bytes(buffer.data())
+    liberar = threading.Event()  # segura o download até as duas listas pedirem
+    monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: liberar.wait(5) and png)
+    monkeypatch.setattr(tabela_mod, "_capas_memoria", {})
+    monkeypatch.setattr(tabela_mod, "_capas_pedidas", {})
+    # A mesma faixa em duas listas abertas ao mesmo tempo: as duas ganham a capa.
+    tabelas = [_tabela(), _tabela()]
+    celulas = []
+    for tabela in tabelas:
+        tabela.resize(800, 400)
+        tabela.show()
+        tabela.mostrar(_faixas()[:1])
+        fim = time.time() + 2
+        while tabela.cellWidget(0, 1) is None and time.time() < fim:
+            _APP.processEvents()
+            time.sleep(0.02)
+        celulas.append(tabela.cellWidget(0, 1))
+    antes = [c._capa.pixmap().cacheKey() for c in celulas]
+    liberar.set()
+    fim = time.time() + 5
+    while any(c._capa.pixmap().cacheKey() == a for c, a in zip(celulas, antes)) and time.time() < fim:
+        _APP.processEvents()
+        time.sleep(0.02)
+    assert all(c._capa.pixmap().cacheKey() != a for c, a in zip(celulas, antes))
+    for tabela in tabelas:
+        tabela.hide()

@@ -168,20 +168,47 @@ def discografia(nome):
     return lancamentos
 
 
-def faixas_do_album(album_id, artista, titulo_album=""):
+def faixas_do_album(album_id, artista, titulo_album="", capa=None):
     """Faixas do álbum na ordem do disco, no formato das listas do SIREN
     (`titulo`, `artista`, `album`, `duracao`). `None` sem rede."""
     faixas = _buscar(f"/album/{album_id}/tracks", {"limit": 200})
     if faixas is None:
         return None
     return [{"titulo": f.get("title_short") or f["title"], "artista": artista, "album": titulo_album,
-             "duracao": f.get("duration") or None}
+             "duracao": f.get("duration") or None, "id_album": album_id, "url_capa": capa}
             for f in faixas if f.get("title")]
 
 
 def capa_lancamento(album_id, url):
     """Bytes da capa do lançamento, com cache em disco."""
-    return _com_cache(f"album::{album_id}", lambda: url or None)
+    return imagem(f"album::{album_id}", url)
+
+
+def imagem(chave, url):
+    """Bytes da imagem em `url`, guardada em `data/capas/` sob `chave`."""
+    return _com_cache(chave, lambda: url or None)
+
+
+AUDIODB = "https://www.theaudiodb.com/api/v1/json/123/search.php"  # chave pública gratuita
+
+
+def fanart_artista(nome):
+    """Bytes da foto larga da banda (fanart 1280x720 do TheAudioDB, sem
+    conta), para o cabeçalho da tela do artista, ou `None`."""
+    def achar():
+        try:
+            artistas = requests.get(AUDIODB, params={"s": nome}, timeout=TIMEOUT).json().get("artists") or []
+        except (requests.RequestException, ValueError):
+            return False
+        alvo = _normalizar(nome)
+        artista = next((a for a in artistas if _normalizar(a.get("strArtist")) == alvo), None)
+        return (artista or {}).get("strArtistFanart") or (artista or {}).get("strArtistWideThumb")
+    return _com_cache(f"fanart::{_normalizar(nome)}", achar)
+
+
+def fanart_em_cache(nome):
+    """A foto larga só se já estiver baixada (sem rede)."""
+    return _do_cache(f"fanart::{_normalizar(nome)}")[1]
 
 
 def foto_em_cache(nome):

@@ -56,3 +56,14 @@ def test_sem_rede_nao_grava(tmp_path, monkeypatch):
     assert sp.ouvintes_mensais("Ira!") is None
     assert sp.hits("br") == set()
     assert not (tmp_path / "spotify.json").exists()
+
+
+def test_perfil_do_artista_le_foto_e_ouvintes_e_nao_guarda_pagina_vazia(tmp_path, monkeypatch):
+    monkeypatch.setattr(sp, "PASTA", str(tmp_path))
+    monkeypatch.setattr(sp, "_id_spotify", lambda artista: "abc")
+    paginas = ["<html>bloqueado</html>",
+               '<meta property="og:image" content="https://i.scdn.co/image/foto"/> Artist · 55.7M monthly listeners.']
+    monkeypatch.setattr(sp, "_get", lambda url, **k: _Resposta(texto=paginas.pop(0)))
+    assert sp.perfil_artista("Linkin Park") is None
+    assert sp.perfil_artista("Linkin Park") == {"ouvintes": 55_700_000, "foto": "https://i.scdn.co/image/foto"}
+    assert sp.perfil_artista("Linkin Park")["ouvintes"] == 55_700_000  # do cache, sem pedir de novo

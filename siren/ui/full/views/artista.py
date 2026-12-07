@@ -4,18 +4,24 @@
 Spotify"; 2026-12-06: "podia ter como listar tudo dele", "se inspire no
 spotify").
 
-- Cabeçalho: foto do artista (Deezer), nome, nota no ECHO (regra das 5
-  chances, ver `Project-ECHO/echo/core/artistas.py`) e o estado dele.
+- Cabeçalho: faixa larga com a foto da banda (TheAudioDB), o nome
+  por cima, ouvintes mensais e a nota no ECHO (regra das 5 chances, ver
+  `Project-ECHO/echo/core/artistas.py`). Ao rolar, uma barra fixa no topo
+  guarda o play e o nome.
+- Tocar e Aleatório: o aleatório embaralha as populares com as 50 mais
+  tocadas no Deezer.
 - "Populares": as mais ouvidas no Last.fm, via ECHO (`/artista`); sem ECHO,
-  as mais tocadas no Deezer. Mostra 5 e "Ver mais" abre as 10.
+  as mais tocadas no Deezer. Mostra 5 e "Mostrar mais" abre as 10.
 - "Discografia": cartões dos lançamentos (Deezer), em Álbuns ou Singles e
   EPs, uma fileira e "Mostrar tudo" para o resto. O cartão abre o álbum
   com as faixas na ordem do disco.
 - "Suas curtidas": faixas desse artista em Músicas Curtidas (local).
 
 Cada linha tem curtir, não curtir e adicionar à fila; duplo clique toca."""
-from PySide6.QtCore import QSize, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QPainter, QPixmap
+import random
+
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget,
     QVBoxLayout, QWidget,
@@ -24,11 +30,15 @@ from PySide6.QtWidgets import (
 from siren.core import playlists as playlists_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
+from siren.integrations import spotify_publico
 from siren.ui.full import arte, icones, styles
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import tabela_faixas as tabela_mod
 
 LADO_CAPA_ARTISTA = 168
+ALTURA_BANNER = 300
+ALTURA_BARRA_FIXA = 64
+TOP_PARA_ALEATORIO = 50
 LADO_CARTAO = 152
 LARGURA_CARTAO = LADO_CARTAO + 16
 ESPACO_CARTOES = 16
@@ -83,6 +93,121 @@ def _pixmap(dados, lado, raio):
     if not dados or not imagem.loadFromData(dados):
         return None
     return arte.recortar_quadrado_arredondado(imagem, lado, raio)
+
+
+def texto_ouvintes(ouvintes):
+    """55712345 -> "55,7 mi ouvintes mensais", como o Spotify."""
+    if not ouvintes:
+        return ""
+    for limite, sufixo in ((1_000_000_000, "bi"), (1_000_000, "mi"), (1_000, "mil")):
+        if ouvintes >= limite:
+            numero = f"{ouvintes / limite:.1f}".replace(".", ",").removesuffix(",0")
+            return f"{numero} {sufixo} ouvintes mensais"
+    return f"{ouvintes} ouvintes mensais"
+
+
+def lista_aleatoria(populares, top, embaralhar=random.shuffle):
+    """Populares e as mais tocadas, sem repetir, embaralhadas."""
+    vistas, faixas = set(), []
+    for faixa in list(populares) + list(top):
+        if _id(faixa) not in vistas:
+            vistas.add(_id(faixa))
+            faixas.append(faixa)
+    embaralhar(faixas)
+    return faixas
+
+
+class _Banner(QWidget):
+    """Faixa larga do topo: a foto cortada para preencher, escurecendo para
+    baixo, com o nome do artista por cima (o cabeçalho do Spotify)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(ALTURA_BANNER)
+        self._foto = QPixmap()
+        self._semente = ""
+        self.nome = QLabel("")
+        self.nome.setObjectName("tituloBanner")
+        self.linha = QLabel("")
+        self.linha.setObjectName("linhaBanner")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(32, 24, 32, 22)
+        layout.setSpacing(2)
+        layout.addStretch()
+        layout.addWidget(self.nome)
+        layout.addWidget(self.linha)
+
+    def definir_foto(self, dados, semente):
+        self._semente = semente
+        self._foto = QPixmap()
+        if dados:
+            self._foto.loadFromData(dados)
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.SmoothPixmapTransform)
+        alvo = QRectF(self.rect())
+        if self._foto.isNull():
+            pintor.drawPixmap(self.rect(), arte.capa("generico", self.width(), self.height(), self._semente))
+        else:
+            escala = max(alvo.width() / self._foto.width(), alvo.height() / self._foto.height())
+            largura, altura = self._foto.width() * escala, self._foto.height() * escala
+            # Rostos ficam no terço de cima da foto: o corte sobe para não decapitar.
+            origem = QRectF((alvo.width() - largura) / 2, (alvo.height() - altura) * 0.3, largura, altura)
+            pintor.drawPixmap(origem, self._foto, QRectF(self._foto.rect()))
+        sombra = QLinearGradient(0, 0, 0, alvo.height())
+        sombra.setColorAt(0, QColor(6, 11, 24, 40))
+        sombra.setColorAt(0.55, QColor(6, 11, 24, 90))
+        sombra.setColorAt(1, QColor(6, 11, 24, 235))
+        pintor.fillRect(alvo, sombra)
+        pintor.end()
+
+
+class _PaginaComBarra(QWidget):
+    """Rolagem com uma barra fixa no topo (play e nome) que aparece quando o
+    cabeçalho sai da tela, como no Spotify."""
+
+    def __init__(self, rolagem, ao_tocar, limiar, parent=None):
+        super().__init__(parent)
+        self.rolagem = rolagem
+        self._limiar = limiar
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(rolagem)
+        self._barra = QFrame(self)
+        self._barra.setObjectName("barraFixa")
+        self._barra.setFixedHeight(ALTURA_BARRA_FIXA)
+        play = QPushButton()
+        play.setObjectName("botaoPlayFixo")
+        play.setFixedSize(40, 40)
+        play.setIcon(icones.icone("play", "#ffffff", 16))
+        play.setIconSize(QSize(16, 16))
+        play.setCursor(Qt.PointingHandCursor)
+        play.setFocusPolicy(Qt.NoFocus)
+        play.clicked.connect(lambda _=False: ao_tocar())
+        self.titulo = QLabel("")
+        self.titulo.setObjectName("tituloBarraFixa")
+        linha = QHBoxLayout(self._barra)
+        linha.setContentsMargins(24, 0, 24, 0)
+        linha.setSpacing(14)
+        linha.addWidget(play)
+        linha.addWidget(self.titulo, stretch=1)
+        self._barra.hide()
+        rolagem.verticalScrollBar().valueChanged.connect(lambda _v: self.atualizar_barra())
+
+    def barra_visivel(self):
+        return not self._barra.isHidden()
+
+    def atualizar_barra(self):
+        self._barra.setVisible(self.rolagem.verticalScrollBar().value() > self._limiar())
+        self._barra.raise_()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        barra_vertical = self.rolagem.verticalScrollBar()
+        largura = self.width() - (barra_vertical.width() if barra_vertical.isVisible() else 0)
+        self._barra.setGeometry(0, 0, largura, ALTURA_BARRA_FIXA)
 
 
 def legenda_lancamento(lancamento):
@@ -272,32 +397,28 @@ class ViewArtista(QWidget):
         return botao
 
     def _montar_artista(self):
-        self._capa = QLabel()
-        self._capa.setFixedSize(LADO_CAPA_ARTISTA, LADO_CAPA_ARTISTA)
-        self._rotulo_nome = self._rotulo("", "tituloArtista")
-        self._rotulo_nota = self._rotulo("", "subtituloSecao")
+        self._banner = _Banner()
         self._rotulo_estado = self._rotulo("", "avisoEstadoArtista")
         self._rotulo_estado.setWordWrap(True)
-        textos = QVBoxLayout()
-        textos.setSpacing(4)
-        textos.addStretch()
-        textos.addWidget(self._rotulo("ARTISTA", "rotuloSobrelinha"))
-        textos.addWidget(self._rotulo_nome)
-        textos.addWidget(self._rotulo_nota)
-        textos.addWidget(self._rotulo_estado)
-        textos.addStretch()
-        cabecalho = QHBoxLayout()
-        cabecalho.setSpacing(24)
-        cabecalho.addWidget(self._capa)
-        cabecalho.addLayout(textos, stretch=1)
+        self._rotulo_estado.hide()
 
         self._aviso_populares = self._rotulo("", "subtituloSecao")
         self._tabela_populares = self._nova_tabela("artista_colunas", COLUNAS_ARTISTA, PADRAO_ARTISTA,
                                                    self._tocar_popular, ordenavel=True)
-        self._botao_ver_mais = self._botao_texto("Ver mais", self._alternar_populares)
+        self._botao_ver_mais = self._botao_texto("Mostrar mais", self._alternar_populares)
+        aleatorio = QPushButton()
+        aleatorio.setObjectName("botaoIcone")
+        aleatorio.setFixedSize(44, 44)
+        aleatorio.setIcon(icones.icone("aleatorio", styles.COR_TEXTO_FRACO, 24))
+        aleatorio.setIconSize(QSize(24, 24))
+        aleatorio.setCursor(Qt.PointingHandCursor)
+        aleatorio.setFocusPolicy(Qt.NoFocus)
+        aleatorio.setToolTip("Aleatório")
+        aleatorio.clicked.connect(lambda _=False: self._tocar_aleatorio())
         acoes = QHBoxLayout()
         acoes.setSpacing(16)
         acoes.addWidget(self._botao_play("Tocar as populares", self._tocar_populares))
+        acoes.addWidget(aleatorio)
         acoes.addStretch()
         acoes.addWidget(tabela_mod.botao_colunas(self._tabela_populares), alignment=Qt.AlignVCenter)
 
@@ -324,12 +445,11 @@ class ViewArtista(QWidget):
         self._tabela_curtidas = self._nova_tabela("artista_colunas", COLUNAS_ARTISTA, PADRAO_ARTISTA,
                                                   self._tocar_curtida, ordenavel=True)
 
-        corpo = QWidget()
-        layout = QVBoxLayout(corpo)
-        layout.setContentsMargins(32, 24, 32, 28)
+        conteudo = QWidget()
+        layout = QVBoxLayout(conteudo)
+        layout.setContentsMargins(32, 20, 32, 28)
         layout.setSpacing(10)
-        layout.addLayout(cabecalho)
-        layout.addSpacing(10)
+        layout.addWidget(self._rotulo_estado)
         layout.addLayout(acoes)
         layout.addSpacing(6)
         layout.addWidget(self._rotulo("Populares", "tituloSecao"))
@@ -346,7 +466,15 @@ class ViewArtista(QWidget):
         layout.addWidget(self._aviso_curtidas)
         layout.addWidget(self._tabela_curtidas)
         layout.addStretch()
-        return self._rolagem(corpo)
+        corpo = QWidget()
+        coluna = QVBoxLayout(corpo)
+        coluna.setContentsMargins(0, 0, 0, 0)
+        coluna.setSpacing(0)
+        coluna.addWidget(self._banner)
+        coluna.addWidget(conteudo)
+        self._pagina_artista = _PaginaComBarra(
+            self._rolagem(corpo), self._tocar_populares, lambda: ALTURA_BANNER - ALTURA_BARRA_FIXA)
+        return self._pagina_artista
 
     def _montar_album(self):
         voltar = QPushButton()
@@ -395,7 +523,10 @@ class ViewArtista(QWidget):
         layout.addWidget(self._aviso_album)
         layout.addWidget(self._tabela_album)
         layout.addStretch()
-        return self._rolagem(corpo)
+        self._pagina_album = _PaginaComBarra(
+            self._rolagem(corpo), lambda: self._tocar_do_album(None),
+            lambda: self._capa_album.mapTo(corpo, self._capa_album.rect().bottomLeft()).y() - ALTURA_BARRA_FIXA)
+        return self._pagina_album
 
     def _nova_tabela(self, chave, disponiveis, padrao, ao_tocar, ordenavel=False):
         # Populares e Suas curtidas usam a mesma chave: mudar as colunas de uma muda a outra.
@@ -442,9 +573,13 @@ class ViewArtista(QWidget):
         self._populares_abertas = False
         self._discografia = []
         self._pilha.setCurrentIndex(0)
-        self._capa.setPixmap(self._foto_artista(capas_mod.foto_em_cache(nome)))
-        self._rotulo_nome.setText(nome)
-        self._rotulo_nota.setText("Consultando o ECHO…")
+        self._ouvintes = ""
+        self._nota = "Consultando o ECHO…"
+        self._banner.definir_foto(capas_mod.fanart_em_cache(nome) or capas_mod.foto_em_cache(nome),
+                                 f"artista::{nome.lower()}")
+        self._definir_nome(nome)
+        self._mostrar_linha_banner()
+        self._pagina_artista.rolagem.verticalScrollBar().setValue(0)
         self._rotulo_estado.hide()
         self._aviso_populares.setText("Buscando as músicas mais ouvidas…")
         self._aviso_populares.show()
@@ -464,15 +599,22 @@ class ViewArtista(QWidget):
 
     @staticmethod
     def _carregar_deezer(nome):
-        return {"foto": capas_mod.foto_artista(nome), "discografia": capas_mod.discografia(nome),
-                "top": capas_mod.top_do_artista(nome, 10)}
+        """Foto larga da banda (TheAudioDB; na falta, a do Spotify e depois
+        a do Deezer, que de muitos artistas é só o logo), ouvintes mensais,
+        discografia e as mais tocadas."""
+        perfil = spotify_publico.perfil_artista(nome) or {}
+        foto = capas_mod.fanart_artista(nome)
+        if not foto and perfil.get("foto"):
+            foto = capas_mod.imagem(f"spotify::{spotify_publico.normalizar(nome)}", perfil["foto"])
+        return {"foto": foto or capas_mod.foto_artista(nome), "ouvintes": perfil.get("ouvintes"),
+                "discografia": capas_mod.discografia(nome), "top": capas_mod.top_do_artista(nome, TOP_PARA_ALEATORIO)}
 
-    def _foto_artista(self, dados):
-        foto = _pixmap(dados, LADO_CAPA_ARTISTA, LADO_CAPA_ARTISTA / 2)
-        if foto is not None:
-            return foto
-        return arte.capa_arredondada("generico", LADO_CAPA_ARTISTA, LADO_CAPA_ARTISTA / 2,
-                                     f"artista::{self._nome.lower()}")
+    def _definir_nome(self, nome):
+        self._banner.nome.setText(nome)
+        self._pagina_artista.titulo.setText(nome)
+
+    def _mostrar_linha_banner(self):
+        self._banner.linha.setText("  ·  ".join(t for t in (self._ouvintes, self._nota) if t))
 
     def atualizar(self):
         """Chamado ao voltar pra tela (`_mudar_view`) - só refaz o que é
@@ -506,19 +648,21 @@ class ViewArtista(QWidget):
 
     def _ao_carregar(self, nome, dados):
         if not dados:
-            self._rotulo_nota.setText("ECHO offline: sem nota agora.")
+            self._nota = "ECHO offline"
+            self._mostrar_linha_banner()
             self._echo_falhou = True
             self._usar_top_deezer()
             return
-        self._rotulo_nome.setText(dados.get("nome") or nome)
+        self._definir_nome(dados.get("nome") or nome)
         nota = dados.get("nota") or 0.0
         curtidas = dados.get("curtidas", 0)
         descurtidas = dados.get("descurtidas", 0)
-        self._rotulo_nota.setText(
+        self._nota = (
             f"Sua nota no ECHO: {nota:+.2f}".replace(".", ",")
             + f"  ·  {curtidas} curtida{'s' if curtidas != 1 else ''}"
             + f"  ·  {descurtidas} não curtida{'s' if descurtidas != 1 else ''}"
         )
+        self._mostrar_linha_banner()
         estado = DESCRICAO_ESTADO.get(dados.get("estado"))
         self._rotulo_estado.setText(estado or "")
         self._rotulo_estado.setVisible(bool(estado))
@@ -532,7 +676,7 @@ class ViewArtista(QWidget):
     def _usar_top_deezer(self):
         """Sem as populares do ECHO, as mais tocadas no Deezer."""
         if self._top_deezer:
-            self._mostrar_populares(self._top_deezer)
+            self._mostrar_populares(self._top_deezer[:10])
         elif self._echo_falhou:
             self._aviso_populares.setText("Sem músicas populares deste artista agora.")
 
@@ -546,7 +690,7 @@ class ViewArtista(QWidget):
     def _exibir_populares(self):
         limite = None if self._populares_abertas else POPULARES_RECOLHIDAS
         self._tabela_populares.mostrar(self._populares[:limite])
-        self._botao_ver_mais.setText("Ver menos" if self._populares_abertas else "Ver mais")
+        self._botao_ver_mais.setText("Mostrar menos" if self._populares_abertas else "Mostrar mais")
         self._botao_ver_mais.setVisible(len(self._populares) > POPULARES_RECOLHIDAS)
 
     def _alternar_populares(self):
@@ -557,7 +701,9 @@ class ViewArtista(QWidget):
 
     def _ao_carregar_deezer(self, dados):
         if dados["foto"]:
-            self._capa.setPixmap(self._foto_artista(dados["foto"]))
+            self._banner.definir_foto(dados["foto"], f"artista::{self._nome.lower()}")
+        self._ouvintes = texto_ouvintes(dados.get("ouvintes"))
+        self._mostrar_linha_banner()
         self._top_deezer = dados["top"] or []
         if self._echo_falhou and not self._populares:
             self._usar_top_deezer()
@@ -612,7 +758,8 @@ class ViewArtista(QWidget):
         self._album = lancamento
         self._faixas_album = []
         self._pilha.setCurrentIndex(1)
-        self._pilha.currentWidget().verticalScrollBar().setValue(0)
+        self._pagina_album.rolagem.verticalScrollBar().setValue(0)
+        self._pagina_album.titulo.setText(lancamento["titulo"])
         self._capa_album.setPixmap(arte.capa_arredondada("generico", LADO_CAPA_ARTISTA, 12, f"album::{lancamento['id']}"))
         self._tipo_album.setText(capas_mod.TIPOS_LANCAMENTO.get(lancamento["tipo"], "Álbum").upper())
         self._titulo_album.setText(lancamento["titulo"])
@@ -623,7 +770,8 @@ class ViewArtista(QWidget):
         self._tabela_album.hide()
         album_id, nome = lancamento["id"], self._nome
         self._rodar(lambda: {"capa": capas_mod.capa_lancamento(album_id, lancamento["capa"]),
-                             "faixas": capas_mod.faixas_do_album(album_id, nome, lancamento["titulo"])},
+                             "faixas": capas_mod.faixas_do_album(album_id, nome, lancamento["titulo"],
+                                                                 lancamento["capa"])},
                     lambda dados: self._ao_carregar_album(album_id, dados))
 
     def _ao_carregar_album(self, album_id, dados):
@@ -660,6 +808,11 @@ class ViewArtista(QWidget):
     def _tocar_populares(self):
         if self._populares:
             self._ao_tocar_lista(self._populares, self._origem())
+
+    def _tocar_aleatorio(self):
+        faixas = lista_aleatoria(self._populares, self._top_deezer)
+        if faixas:
+            self._ao_tocar_lista(faixas, self._origem())
 
     def _tocar_do_album(self, faixa):
         """Toca o álbum na ordem do disco, a partir da faixa clicada."""
