@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-07
+
+### Corrigido
+
+- **Botão Colunas** - volta o botão com ícone e texto, agora menor e no canto direito do cabeçalho da tabela, no lugar do ícone sozinho. O menu abre embaixo dele, com a borda direita alinhada à do botão.
+
 ## [0.18.1] - 2026-12-07
 
 ### Mudado
