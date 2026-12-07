@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Foto de artista, capa, álbum e ano de faixa e o gêmeo de áudio pela API
-pública do Deezer (sem chave), para a Retrospectiva.
+"""Foto de artista, capa, álbum e ano de faixa, discografia e o gêmeo de
+áudio pela API pública do Deezer (sem chave): Retrospectiva, mixes e a tela
+do artista.
 
 O histórico antigo não guarda a miniatura de cada faixa, e procurar no
 YouTube pelo yt-dlp levaria segundos por faixa e travaria a interface. A
@@ -123,14 +124,64 @@ def top_do_artista(nome, limite=50):
     """As faixas mais tocadas do artista no Deezer (`{"titulo", "artista"}`),
     para o rádio de um mix de artista quando as populares do ECHO (10) já
     estão todas votadas. Lista vazia sem rede ou sem o artista exato."""
-    resultados = _buscar("/search/artist", {"q": nome, "limit": 5})
-    alvo = _normalizar(nome)
-    artista = next((r for r in resultados or [] if _normalizar(r.get("name")) == alvo), None)
-    if artista is None:
+    artista = _artista_deezer(nome)
+    if not artista:
         return []
+    alvo = _normalizar(nome)
     faixas = _buscar(f"/artist/{artista['id']}/top", {"limit": limite}) or []
     return [{"titulo": f.get("title_short") or f["title"], "artista": nome}
             for f in faixas if f.get("title") and _normalizar((f.get("artist") or {}).get("name")) == alvo]
+
+
+def _artista_deezer(nome):
+    """O artista do Deezer com o nome exato, `None` se não achou e `False`
+    sem rede."""
+    resultados = _buscar("/search/artist", {"q": nome, "limit": 5})
+    if resultados is None:
+        return False
+    alvo = _normalizar(nome)
+    return next((r for r in resultados if _normalizar(r.get("name")) == alvo), None)
+
+
+TIPOS_LANCAMENTO = {"album": "Álbum", "ep": "EP", "single": "Single", "compile": "Coletânea"}
+
+
+def discografia(nome):
+    """Lançamentos do artista no Deezer, do mais novo ao mais antigo:
+    `{"id", "titulo", "tipo", "ano", "capa"}` (`tipo` é a chave de
+    `TIPOS_LANCAMENTO`; `capa` é a URL). `None` sem rede, `[]` sem o artista."""
+    artista = _artista_deezer(nome)
+    if not artista:
+        return None if artista is False else []
+    albuns = _buscar(f"/artist/{artista['id']}/albums", {"limit": 300})
+    if albuns is None:
+        return None
+    lancamentos = []
+    for album in albuns:
+        data = album.get("release_date") or ""
+        lancamentos.append({
+            "id": album["id"], "titulo": album.get("title") or "", "tipo": album.get("record_type") or "album",
+            "data": data, "ano": int(data[:4]) if data[:4].isdigit() and data[:4] != "0000" else None,
+            "capa": album.get("cover_big") or album.get("cover_medium"),
+        })
+    lancamentos.sort(key=lambda a: a["data"], reverse=True)
+    return lancamentos
+
+
+def faixas_do_album(album_id, artista, titulo_album=""):
+    """Faixas do álbum na ordem do disco, no formato das listas do SIREN
+    (`titulo`, `artista`, `album`, `duracao`). `None` sem rede."""
+    faixas = _buscar(f"/album/{album_id}/tracks", {"limit": 200})
+    if faixas is None:
+        return None
+    return [{"titulo": f.get("title_short") or f["title"], "artista": artista, "album": titulo_album,
+             "duracao": f.get("duration") or None}
+            for f in faixas if f.get("title")]
+
+
+def capa_lancamento(album_id, url):
+    """Bytes da capa do lançamento, com cache em disco."""
+    return _com_cache(f"album::{album_id}", lambda: url or None)
 
 
 def foto_em_cache(nome):

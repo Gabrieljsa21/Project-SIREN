@@ -66,6 +66,8 @@ def descrever_origem(origem):
         return f"Rádio · {origem.split(':', 1)[1]}"
     if origem.startswith("playlist:"):
         return f"Playlist · {origem.split(':', 1)[1]}"
+    if origem.startswith("album:"):
+        return f"Álbum · {origem.split(':', 1)[1]}"
     if origem.startswith("artista:"):
         return f"Artista · {origem.split(':', 1)[1]}"
     return {

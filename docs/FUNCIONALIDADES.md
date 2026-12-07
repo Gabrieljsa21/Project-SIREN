@@ -29,7 +29,7 @@ Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a bibl
 - **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
 - **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
 - **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
-- **Artistas:** lista com busca. Abre a tela do artista, com Populares e Suas curtidas.
+- **Artistas:** lista com busca. Abre a tela do artista, no molde do Spotify: foto, Populares (5, e **Ver mais** para as 10), Discografia (cartões de Álbuns ou Singles e EPs, com **Mostrar tudo**) e Suas curtidas. O cartão abre o álbum com as faixas na ordem do disco.
 - **Playlists:** criar, renomear, excluir, adicionar e remover faixas, buscar dentro da playlist, tocar a lista e baixar a faixa selecionada. Por padrão mostram visualizações, data e curtidas no YouTube e a duração. A ordem padrão é a das mais vistas; arrastar uma faixa muda a ordem, que fica salva, e **Mais vistas** volta à ordem padrão. Músicas Curtidas e Não Curtidas são automáticas, mantidas pelos votos.
 - **Importar do YouTube:** playlist pública, ou link de um vídeo dentro dela.
 - **Colar playlist (texto):** linhas "Artista - Título" de qualquer origem.
