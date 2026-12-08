@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-08
+
+### Mudado
+
+- **TODO zerado** - o duplo clique na faixa de cima maximiza e o clique em espaço vazio não atravessa a janela, os dois confirmados no uso. O resolver avançado (segunda fonte de áudio e cache de URL) saiu da lista: o plano B já cobre as falhas vistas no log.
+
 ## [0.19.0] - 2026-12-08
 
 ### Adicionado
