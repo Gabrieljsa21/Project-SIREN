@@ -186,6 +186,13 @@ def obter_redescobertas(quantidade=3):
     return (dados or {}).get("redescobertas", [])
 
 
+def obter_descobertas():
+    """`/descobertas` (ECHO 0.9.0): a lista da semana de artistas novos,
+    `{"semana", "faixas", "gerando"?, "vencida"?}`. `None` com o ECHO fora."""
+    dados = _get(f"/descobertas?discord_user_id={DONO_DISCORD_ID}")
+    return dados if isinstance(dados, dict) and "faixas" in dados else None
+
+
 def obter_aprovados():
     """`/perfil/aprovados` - faixas com 👍 desse `discord_user_id`, MESMO
     ID que o Modo Música do ERIS usa quando é o dono na call (2026-09-06,

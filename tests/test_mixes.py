@@ -122,3 +122,55 @@ def test_atualizar_sem_echo_monta_so_por_artista(monkeypatch):
     monkeypatch.setattr(mixes_mod.capas, "anos_conhecidos", lambda faixas: ({}, []))
     monkeypatch.setattr(mixes_mod.capas, "foto_em_cache", lambda nome: b"jpg")
     assert [m["nome"] for m in mixes_mod.atualizar()] == ["Mix Avicii"]
+
+
+def test_montar_poe_descobertas_primeiro():
+    curtidas = _faixas("Avicii", 8)
+    descobertas = [{"titulo": "Nova", "artista": "Banda Nova"}]
+    mixes = mixes_mod.montar(curtidas, {}, {}, descobertas)
+    assert [m["nome"] for m in mixes] == [mixes_mod.NOME_DESCOBERTAS, "Mix Avicii"]
+    assert mixes[0]["tipo"] == "descobertas" and mixes[0]["capa"] == "Banda Nova"
+    assert mixes_mod.combina(mixes[0], {"titulo": "X", "artista": "Qualquer"}, {})
+
+
+def _sem_rede(monkeypatch):
+    monkeypatch.setattr(mixes_mod.echo_client, "esta_disponivel", lambda: False)
+    monkeypatch.setattr(mixes_mod.capas, "anos_conhecidos", lambda faixas: ({}, []))
+    monkeypatch.setattr(mixes_mod.capas, "foto_em_cache", lambda nome: b"jpg")
+    monkeypatch.setattr(mixes_mod.time, "sleep", lambda s: None)
+
+
+def test_atualizar_guarda_descobertas_e_usa_a_guardada_sem_echo(monkeypatch):
+    _sem_rede(monkeypatch)
+    resposta = {"semana": "2026-W50", "faixas": [{"titulo": "Nova", "artista": "Banda Nova", "generos": ["rock"]}]}
+    monkeypatch.setattr(mixes_mod.echo_client, "obter_descobertas", lambda: resposta)
+    assert mixes_mod.obter_faixas(mixes_mod.NOME_DESCOBERTAS) == []
+    mixes_mod.atualizar()
+    assert mixes_mod.obter_faixas(mixes_mod.NOME_DESCOBERTAS) == [{"titulo": "Nova", "artista": "Banda Nova"}]
+    monkeypatch.setattr(mixes_mod.echo_client, "obter_descobertas", lambda: None)
+    mixes_mod.atualizar()
+    assert mixes_mod.carregar()["descobertas"]["semana"] == "2026-W50"
+    assert len(mixes_mod.obter_faixas(mixes_mod.NOME_DESCOBERTAS)) == 1
+
+
+def test_atualizar_espera_o_echo_montar_a_lista(monkeypatch):
+    _sem_rede(monkeypatch)
+    respostas = [
+        {"semana": "2026-W50", "faixas": [], "gerando": True},
+        {"semana": "2026-W50", "faixas": [], "gerando": True},
+        {"semana": "2026-W50", "faixas": [{"titulo": "Nova", "artista": "Banda Nova"}], "nova": False},
+    ]
+    monkeypatch.setattr(mixes_mod.echo_client, "obter_descobertas", lambda: respostas.pop(0))
+    parciais = []
+    mixes = mixes_mod.atualizar(ao_parcial=lambda: parciais.append(1))
+    assert [m["nome"] for m in mixes] == [mixes_mod.NOME_DESCOBERTAS]
+    assert respostas == [] and len(parciais) == 3
+
+
+def test_espera_das_descobertas_para_quando_interrompido(monkeypatch):
+    _sem_rede(monkeypatch)
+    chamadas = []
+    monkeypatch.setattr(mixes_mod.echo_client, "obter_descobertas",
+                        lambda: chamadas.append(1) or {"semana": "W", "faixas": [], "gerando": True})
+    mixes_mod.atualizar(interrompido=lambda: len(chamadas) >= 1 and True)
+    assert len(chamadas) == 1

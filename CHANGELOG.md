@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-08
+
+### Adicionado
+
+- **Descobertas da semana** - primeiro mix da fileira do Início e do grupo de mixes em Playlists: até 30 faixas de artistas que você ainda não ouviu, parecidos com os que você curte, renovadas toda segunda. A lista vem pronta do ECHO (`GET /descobertas`, ECHO 0.9.0) e fica guardada em `data/mixes.json`, então continua lá com o ECHO fora do ar. Na primeira abertura da semana o ECHO leva uns 3 minutos para montar a lista, e o SIREN pergunta de novo a cada 20 s até ela chegar. Faixa votada sai do mix na atualização seguinte, e quando o mix acaba ele segue com sugestões do ECHO a partir das próprias descobertas.
+
+### Mudado
+
+- A fileira de mixes do Início passou a se chamar "Feitos para você", porque as Descobertas não saem das curtidas.
+
 ## [0.19.1] - 2026-12-08
 
 ### Mudado
