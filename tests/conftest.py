@@ -2,7 +2,20 @@
 """Redireciona os arquivos de persistência do SIREN pra um diretório
 temporário em TODO teste - mesmo padrão do Project-ECHO (tests/conftest.py) -
 sem isso, os testes leriam/escreveriam em cima de `data/` de verdade."""
+import sys
+import threading
+import types
+
 import pytest
+
+try:
+    import mpv  # noqa: F401
+except OSError:
+    # Sem a `libmpv-2.dll` (CI do GitHub, worktree nova): nenhum teste toca
+    # áudio de verdade, só precisam que `siren.playback.player` importe.
+    _mpv_falso = types.ModuleType("mpv")
+    _mpv_falso.ShutdownError = type("ShutdownError", (Exception,), {})
+    sys.modules["mpv"] = _mpv_falso
 
 from siren.core import favoritos as favoritos_mod
 from siren.core import mixes as mixes_mod
@@ -21,6 +34,10 @@ from siren.playback import resolver as resolver_mod
 
 @pytest.fixture(autouse=True)
 def isolar_persistencia(tmp_path, monkeypatch):
+    # Resolver na própria thread: os testes trocam `orquestrador.resolver_faixa`
+    # por funções locais, que o processo auxiliar não enxerga.
+    from siren.playback import controlador as controlador_mod
+    monkeypatch.setattr(controlador_mod, "USAR_PROCESSO", False)
     monkeypatch.setattr(favoritos_mod, "ARQUIVO_FAVORITOS", str(tmp_path / "favoritos.json"))
     monkeypatch.setattr(historico_mod, "ARQUIVO_HISTORICO", str(tmp_path / "historico_local.jsonl"))
     monkeypatch.setattr(historico_mod, "ARQUIVO_LEGADO", str(tmp_path / "historico_local.json"))
@@ -53,3 +70,8 @@ def isolar_persistencia(tmp_path, monkeypatch):
     from siren.ui.full import tabela_faixas
     for tabela in list(tabela_faixas._tabelas):
         tabela.parar()
+    # Uma thread que já passou do `parar` ainda grava no cache: sem esperar,
+    # ela grava no diretório do teste seguinte (ex.: "Numb" já consultada).
+    for thread in threading.enumerate():
+        if thread.name in ("youtube-tabela", "echo-tabela"):
+            thread.join(timeout=5)

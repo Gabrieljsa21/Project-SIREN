@@ -22,7 +22,8 @@ Reúne:
 
 Nada aqui espera a rede na thread da interface: achar o áudio de uma faixa
 (yt-dlp, alguns segundos) e mandar votos ao ECHO rodam em `QThread`, e a
-próxima faixa da fila já fica resolvida enquanto a atual toca."""
+próxima faixa da fila já fica resolvida enquanto a atual toca. O yt-dlp em
+si roda num processo à parte (`processo_resolver.py`): a thread só espera."""
 import os
 import re
 import threading
@@ -35,19 +36,18 @@ from PySide6.QtGui import QPixmap
 
 from siren.core import cache_faixas as cache_faixas_mod
 from siren.core import config as config_mod
-from siren.core import downloads as downloads_mod
 from siren.core import historico_local as historico_local_mod
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 from siren.core import sessao as sessao_mod
 from siren.core import votos_pendentes as votos_pendentes_mod
 from siren.core.fila import Fila
 from siren.integrations import echo_client
 from siren.integrations.loki_events import PublicadorPlayback
 from siren.playback import orquestrador
+from siren.playback import processo_resolver
 from siren.playback import resolver as resolver_mod
-from siren.playback.resolver import ResolvedStream
 
 TAMANHO_FILA_CAOS = 10
 MINIMO_FILA_CAOS = 4
@@ -64,6 +64,15 @@ LIMITE_SEM_TOCAR = 20  # s com o MPV sem tocar depois de recriar a saída de áu
 MAXIMO_FALHAS_SEGUIDAS = 5  # faixas seguidas sem resolver (sem internet?): para de tentar a próxima
 MAXIMO_PRE_RESOLVIDAS = 3
 ESPERA_REENVIO_VOTOS_MS = 3000  # depois de abrir, manda ao ECHO os votos que ficaram pendentes
+# Resolver no processo auxiliar. Os testes desligam (conftest): trocam o
+# `orquestrador.resolver_faixa` por funções locais, que outro processo não vê.
+USAR_PROCESSO = True
+
+
+def _resolver(titulo, artista, url=None):
+    if USAR_PROCESSO:
+        return processo_resolver.executar(orquestrador.resolver_faixa, titulo, artista, url)
+    return orquestrador.resolver_faixa(titulo, artista, url)
 
 
 def id_faixa(titulo, artista):
@@ -194,7 +203,7 @@ class _ResolverWorker(QThread):
 
     def run(self):
         try:
-            resolvido = orquestrador.resolver_faixa(self._titulo, self._artista, self._url)
+            resolvido = _resolver(self._titulo, self._artista, self._url)
         except Exception as e:
             registrar(f"ERRO inesperado ao resolver {self._artista} - {self._titulo}: {e}")
             resolvido = None
@@ -223,14 +232,12 @@ class _ResolverRetomadaWorker(QThread):
         self._artista = artista
 
     def run(self):
-        caminho_local = downloads_mod.obter_caminho_local(self._titulo, self._artista)
-        if caminho_local:
-            self.concluido.emit(ResolvedStream(
-                url=caminho_local, title=self._titulo, artist=self._artista,
-                duration=None, thumbnail=None, source="local", expires_at=float("inf"),
-            ))
-            return
-        self.concluido.emit(resolver_mod.resolver_stream(self._titulo, self._artista))
+        try:
+            resolvido = _resolver(self._titulo, self._artista)  # arquivo baixado primeiro, senão yt-dlp
+        except Exception as e:
+            registrar(f"ERRO inesperado ao retomar {self._artista} - {self._titulo}: {e}")
+            resolvido = None
+        self.concluido.emit(resolvido)
 
 
 class ControladorReproducao(QObject):
@@ -259,6 +266,8 @@ class ControladorReproducao(QObject):
         if player is None:
             from siren.playback.player import Player
             player = Player()
+        if USAR_PROCESSO:
+            processo_resolver.aquecer()
         self.player = player
         self.fila = Fila()
         self._eventos_loki = PublicadorPlayback()

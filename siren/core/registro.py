@@ -1,4 +1,5 @@
-"""Log no padrão do ecossistema (`Project-GAIA/docs/PADRAO_PROJETOS.md`, seção "Logs").
+# componente: log v2 (fonte: Project-GAIA/componentes/registro.py; atualizar com scripts/componentes.py)
+"""Log no padrão do ecossistema (CLAUDE.md global, seção "Logs"; 2026-11-14).
 
 `%LOCALAPPDATA%\\Ecossistema\\<PROJETO>\\Logs\\AAAA-MM-DD.log`, fora do
 repositório, um arquivo por dia e 30 dias guardados. Os módulos usam
@@ -6,14 +7,16 @@ repositório, um arquivo por dia e 30 dias guardados. Os módulos usam
 Com `pythonw` não há console: `print`, stderr e exceções não tratadas
 também vão para o log.
 
-Cópia do modelo da CLIO. Acrescenta só `registrar(texto)`: o SIREN grava
-uma linha por evento do player (TOCANDO, ESCUTA, voto, Caos) com esse nome
-curto, que agora vira uma linha INFO do logger `siren.player`.
+Componente do ecossistema (`Project-GAIA/docs/COMPONENTES.md`): cada projeto
+leva uma cópia idêntica, sem pacote compartilhado; só o nome passado a
+`configurar` muda, no ponto de entrada. Mudança se faz na fonte e se espalha
+com `scripts/componentes.py`.
 """
 
 import datetime
 import logging
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -50,6 +53,23 @@ class ArquivoDoDia(logging.Handler):
             self.handleError(registro)
 
 
+_MARCAS_ERRO = re.compile(r"❌|^\s*Traceback \(most recent call last\)")
+_MARCAS_AVISO = re.compile(r"⚠|\b(erro|falh\w*|indispon[ií]vel|n[aã]o consegui)\b", re.IGNORECASE)
+
+
+def nivel_da_linha(linha: str, padrao: int) -> int:
+    """Nível de uma linha vinda do `print` ou do stderr (v2, 2026-12-07).
+
+    Sem isso, todo `print` virava INFO, e o filtro de ERROR e WARNING do log
+    não achava nada: na GAIA, um dia com erros de agenda e cota de voz
+    esgotada teve 1.250 linhas INFO e um WARNING. Só sobe o nível, nunca desce."""
+    if _MARCAS_ERRO.search(linha):
+        return max(padrao, logging.ERROR)
+    if _MARCAS_AVISO.search(linha):
+        return max(padrao, logging.WARNING)
+    return padrao
+
+
 class _SaidaParaLog:
     """`sys.stdout`/`sys.stderr` que viram linhas de log (o `print` não se perde).
 
@@ -74,7 +94,7 @@ class _SaidaParaLog:
         try:
             for linha in linhas:
                 if linha.strip():
-                    self.log.log(self.nivel, linha.rstrip())
+                    self.log.log(nivel_da_linha(linha, self.nivel), linha.rstrip())
         finally:
             self._dentro.ativo = False
 
@@ -126,7 +146,9 @@ def configurar(projeto: str, nivel: int = logging.INFO) -> Path:
     # parece ter um terminal (isatty verdadeiro), mas escrever nele dá
     # "Função incorreta". Falha de escrita do log também não vira traceback.
     logging.raiseExceptions = False
-    logging.getLogger("httpx").setLevel(logging.WARNING)   # uma linha por requisição enche o log
+    # Uma linha por requisição enche o log; o httpx2 é o cliente do pacote `mcp` (HERMES).
+    for ruidoso in ("httpx", "httpx2"):
+        logging.getLogger(ruidoso).setLevel(logging.WARNING)
     sys.stdout = _SaidaParaLog("print", logging.INFO)
     sys.stderr = _SaidaParaLog("stderr", logging.WARNING)
     sys.excepthook = lambda tipo, valor, rastro: logging.getLogger("erro").critical(
@@ -134,11 +156,3 @@ def configurar(projeto: str, nivel: int = logging.INFO) -> Path:
     threading.excepthook = lambda a: logging.getLogger("erro").error(
         "Exceção na thread %s", a.thread.name if a.thread else "?", exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
     return pasta
-
-
-_log_player = logging.getLogger("siren.player")
-
-
-def registrar(texto: str) -> None:
-    """Uma linha INFO por evento do player. Sem `configurar` (testes), não grava."""
-    _log_player.info(texto)

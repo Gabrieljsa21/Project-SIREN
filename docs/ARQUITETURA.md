@@ -2,13 +2,13 @@
 
 ## Visão geral
 
-O SIREN é o player de música pessoal do ecossistema. Roda como aplicativo Qt (PySide6) em processo único, sem servidor próprio. Toca com MPV, acha o áudio com yt-dlp e guarda tudo em arquivos JSON na pasta `data/`.
+O SIREN é o player de música pessoal do ecossistema. Roda como aplicativo Qt (PySide6), sem servidor próprio, com um processo auxiliar só para o yt-dlp (ver "Resolver de reprodução"). Toca com MPV, acha o áudio com yt-dlp e guarda tudo em arquivos JSON na pasta `data/`.
 
 - **Entrada:** `siren/main.py` (`uv run siren`, `--lite` ou `--full`).
 - **`siren/core/`:** dados locais (config, playlists, favoritos, histórico, fila, sessão, cache de faixas, downloads, votos pendentes, retrospectiva).
 - **`siren/playback/`:** motor de reprodução (`player.py` com MPV, `resolver.py` com yt-dlp, `orquestrador.py`, `controlador.py`).
 - **`siren/integrations/`:** ECHO, GAIA (tradução), LOKI (eventos), LRCLIB (letras), YouTube (importação) e painel de mídia do Windows.
-- **`siren/ui/`:** janela do modo Leve (`main_window.py`) e do modo Completo (`full/`, com uma view por tela).
+- **`siren/ui/`:** janela do modo Leve (`main_window.py`) e do modo Completo (`full/`, com uma view por tela). A janela do Completo (`full/main_window.py`) cuida da moldura, da navegação, dos efeitos e do redimensionamento; a sidebar (`full/sidebar.py`) e a barra do player (`full/barra_player.py`) são componentes próprios, sobre o painel de vidro de `full/paineis.py` (divididos na 0.19.0, quando o arquivo passava de 1.300 linhas).
 - **Portas:** o SIREN não abre porta. Consome o ECHO em `127.0.0.1:8774` (`ECHO_URL`), a GAIA em `127.0.0.1:8766` (`GAIA_URL`) e envia eventos UDP ao LOKI na `8771`.
 
 Fluxo de uma faixa: a interface chama o controlador, que pede a resolução ao resolver (ou usa o arquivo baixado), entrega a URL ao MPV, grava histórico e sessão, publica eventos ao LOKI e avisa o ECHO do que foi ouvido.
@@ -43,7 +43,11 @@ Python, PySide6, MPV (`python-mpv`, exige `libmpv-2.dll`) e yt-dlp. Não há Tau
 
 ## Resolver de reprodução
 
-`siren/playback/resolver.py` recebe artista e título, busca no yt-dlp, escolhe o primeiro resultado e extrai o stream. Desde a 0.14.0 usa os clientes padrão do YouTube no yt-dlp: o `android`, fixo desde a v1, passou a entregar só o vídeo de 360p ou nada ("Requested format is not available"). Devolve URL, título, artista, duração, capa, fonte e validade. É local ao SIREN, sem múltiplas fontes nem fallback elaborado. O `orquestrador.tocar_faixa` confere antes se a faixa foi baixada e só então resolve pela rede, o que faz o modo offline funcionar. O controlador pré-resolve a próxima faixa da fila e roda a resolução em thread, para a interface não parar.
+`siren/playback/resolver.py` recebe artista e título, busca no yt-dlp, escolhe o primeiro resultado e extrai o stream. Desde a 0.14.0 usa os clientes padrão do YouTube no yt-dlp: o `android`, fixo desde a v1, passou a entregar só o vídeo de 360p ou nada ("Requested format is not available"). Devolve URL, título, artista, duração, capa, fonte e validade. É local ao SIREN, com uma fonte só (YouTube). Quando o primeiro resultado não toca, o plano B lista os próximos resultados da busca e do YouTube Music e tenta um por um, pulando o vídeo que já falhou (o id sai da mensagem de erro do yt-dlp; antes, um vídeo com restrição de idade era aberto duas vezes). O `orquestrador.tocar_faixa` confere antes se a faixa foi baixada e só então resolve pela rede, o que faz o modo offline funcionar. O controlador pré-resolve a próxima faixa da fila.
+
+Processo auxiliar (0.19.0): a resolução roda numa `QThread`, mas o yt-dlp em si roda em `playback/processo_resolver.py`, um `ProcessPoolExecutor` de 2 processos que nasce na abertura (`aquecer`, que já importa o yt-dlp) e serve as duas janelas. Na thread, o yt-dlp disputava o GIL com a interface: medido, a maior pausa da janela ao resolver três faixas caiu de 242 ms para 57 ms. Processo que cai ou não nasce faz a resolução voltar para a thread, como antes. O processo grava no mesmo log. Os testes desligam o processo (`controlador.USAR_PROCESSO`), porque trocam o `orquestrador.resolver_faixa` por funções locais. O `logger` do yt-dlp é silencioso: a mensagem de erro já chega pela exceção, e antes cada erro saía duas vezes no log, pelo stderr.
+
+Uma segunda fonte de áudio, cache de URL resolvida entre reinícios e fallback por outros serviços continuam fora: o plano B, a pré-resolução e os downloads cobrem os casos vistos no log.
 
 ## Dois modos, um motor
 
@@ -150,6 +154,12 @@ Capa do artista e capas das linhas (0.17.0): a foto larga vem do TheAudioDB (`ca
 
 Seguir artista (0.18.0): `core/seguidos.py` guarda os nomes em `data/seguidos.json`, e a sidebar os lista em Sua Biblioteca depois das playlists, com a foto do Deezer em cache. Seguir chama `echo_client.seguir_artista` (`POST /perfil/artista_favorito`, rota que já existia) numa thread daemon e baixa a foto para a biblioteca. O ECHO não tem rota para tirar um favorito, então deixar de seguir só muda a lista local; se o ECHO estiver fora do ar no clique, o aviso se perde.
 
+Álbuns (0.19.0): `core/albuns.py` agrupa as faixas do histórico, de Músicas Curtidas e das outras playlists pelo álbum, com a mesma regra de "faixa escolhida" do ranking da Retrospectiva (`retrospectiva.escolhida`). O álbum de cada faixa sai do que o Deezer já respondeu (`capas.infos_em_cache`, o `data/capas/info.json` de `info_faixa`) e, na falta, do álbum do ECHO em `cache_faixas`; edições do mesmo disco ("(Deluxe Edition)", "[Remastered]") viram um álbum só pelo `titulo_base`. Precisa de duas músicas diferentes para contar. A tela (`ui/full/views/albuns.py`) monta numa `QThread`, pergunta ao Deezer o álbum de até 40 faixas ainda sem, das mais tocadas para as menos, e refaz a grade no fim. O cartão abre a `ViewArtista` com `abrir(nome, album=título)`, que procura o lançamento na discografia (`lancamento_por_titulo`, o álbum ganha do single) e, sem correspondência, fica na página do artista.
+
 ## Logs
 
-`siren/core/registro.py` (cópia do modelo da CLIO, 0.7.1) grava em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção e limpeza ao iniciar. Linha no formato `AAAA-MM-DD hh:mm:ss,mmm NÍVEL módulo: mensagem`, com traceback completo nos erros. `print`, stderr e exceções não tratadas também vão para o log, porque o SIREN roda com `pythonw`. Só `siren/main.py` chama `registro.configurar("SIREN")`. Os eventos do player (faixa iniciada e de onde veio, Caos pedido e recebido, voto) usam `registrar(texto)`, que grava uma linha INFO do logger `siren.player`. Antes da 0.7.1, o log ficava em `logs/` dentro do repositório, com 60 dias de retenção.
+`siren/core/registro.py` (cópia marcada do componente `log` da GAIA desde a 0.19.0; antes, cópia do modelo da CLIO com um `registrar` a mais) grava em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção e limpeza ao iniciar. Linha no formato `AAAA-MM-DD hh:mm:ss,mmm NÍVEL módulo: mensagem`, com traceback completo nos erros. `print`, stderr e exceções não tratadas também vão para o log, porque o SIREN roda com `pythonw`. Só `siren/main.py` chama `registro.configurar("SIREN")`. Os eventos do player (faixa iniciada e de onde veio, Caos pedido e recebido, voto) usam `registrar(texto)` de `core/log_player.py`, que grava uma linha do logger `siren.player` com o nível tirado do texto pela regra do componente (`nivel_da_linha`): "ERRO do yt-dlp ..." vira WARNING e aparece no filtro de avisos.
+
+## Testes e CI
+
+`tests/` roda com `pytest` (extra `dev`) e o lint com `ruff` (`select = ["E9", "F"]`). O GitHub Actions (`.github/workflows/testes.yml`) roda os dois em `windows-latest` em toda PR e push na `main`: as dependências `winrt-*` só existem no Windows. Sem a `libmpv-2.dll` (CI, worktree nova), o `conftest.py` põe um módulo `mpv` falso; nenhum teste toca áudio de verdade. O `conftest` também espera as threads `youtube-tabela` e `echo-tabela` terminarem no fim de cada teste: uma delas, já passada do `parar`, gravava no cache do teste seguinte. Antes da 0.7.1, o log ficava em `logs/` dentro do repositório, com 60 dias de retenção.

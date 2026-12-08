@@ -19,7 +19,7 @@ import json
 import yt_dlp
 
 from siren.core.arquivos import gravar_json
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 
 from siren.core import config as config_mod
 from siren.playback.resolver import montar_query, OPCOES_BASE

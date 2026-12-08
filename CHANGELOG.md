@@ -4,6 +4,26 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-08
+
+### Adicionado
+
+- **Álbuns** - item novo na barra lateral, depois de Artistas: os álbuns das músicas que você ouviu, curtiu ou pôs em playlists, em cartões com capa, artista e ano, do mais tocado ao menos, com busca. Conta o álbum com pelo menos duas músicas diferentes suas; do Caos, só as curtidas. O cartão abre o álbum na tela do artista.
+- **Testes no GitHub** - toda PR roda os testes e o lint num Windows do GitHub Actions.
+
+### Mudado
+
+- **Resolver em processo à parte** - o yt-dlp roda num processo auxiliar, e a janela engasga menos ao carregar uma faixa (medido: a maior pausa caiu de 242 ms para 57 ms). Se o processo cair, a resolução volta para a thread, como antes.
+- **Log no componente do ecossistema** - `registro.py` virou cópia do componente `log` da GAIA, e os eventos do player passaram para `log_player.py`. Erros do yt-dlp entram como WARNING (antes, INFO) e não saem mais duplicados pelo stderr.
+- **Janela do Completo dividida** - a sidebar e a barra do player saíram do `main_window.py` para arquivos próprios. O visual não muda.
+
+### Corrigido
+
+- **Vídeo com restrição de idade** - quando o primeiro resultado não tocava, o plano B tentava o mesmo vídeo de novo ("10 Years - Wasteland" falhava três vezes por dia no log). Agora pula para o próximo resultado.
+- **Seguir artista** - Sua Biblioteca não atualizava na hora ao seguir ou deixar de seguir: a ligação ficava depois de um `return` e nunca rodava.
+- **Testes instáveis** - dois testes falhavam só na suíte completa: uma thread de um teste gravava no cache do seguinte, e a espera pela capa estourava com a máquina carregada.
+- **Código morto** - saiu a tela "em construção", que ninguém abria, e a descrição de `obter_generos` diz que as tags vêm do MusicBrainz (aviso do ECHO 0.8.0).
+
 ## [0.18.2] - 2026-12-07
 
 ### Corrigido

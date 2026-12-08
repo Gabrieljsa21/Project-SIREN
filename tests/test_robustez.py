@@ -94,6 +94,37 @@ def test_resolver_cai_na_pesquisa_se_o_video_exato_falhar(monkeypatch):
     assert resolvido is not None
 
 
+def test_plano_b_nao_repete_o_video_que_falhou(monkeypatch):
+    """Log de 2026-12-07: "10 Years - Wasteland" caía num vídeo com restrição
+    de idade, e o plano B abria o mesmo vídeo de novo."""
+    abertos = []
+
+    class _YdlFalso:
+        def __init__(self, opcoes):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def extract_info(self, alvo, download=False):
+            abertos.append(alvo)
+            if alvo == "Banda Musica" or alvo.endswith("OPXUeeFXc90"):
+                raise RuntimeError("ERROR: [youtube] OPXUeeFXc90: Sign in to confirm your age.")
+            if alvo.startswith(("ytsearch", "https://music.youtube.com")):
+                return {"entries": [{"id": "OPXUeeFXc90", "url": "https://www.youtube.com/watch?v=OPXUeeFXc90"},
+                                    {"id": "outro123456", "url": "https://www.youtube.com/watch?v=outro123456"}]}
+            return {"url": "https://stream", "duration": 100}
+
+    monkeypatch.setattr(resolver_mod.yt_dlp, "YoutubeDL", _YdlFalso)
+    resolvido = resolver_mod.resolver_stream("Musica", "Banda")
+    assert resolvido is not None
+    assert "https://www.youtube.com/watch?v=OPXUeeFXc90" not in abertos
+    assert abertos[-1] == "https://www.youtube.com/watch?v=outro123456"
+
+
 class _PlayerFalso:
     pausado = False
     posicao_segundos = 0.0

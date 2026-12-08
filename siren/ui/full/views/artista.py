@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 
 import threading
 
+from siren.core import albuns as albuns_mod
 from siren.core import playlists as playlists_mod
 from siren.core import seguidos as seguidos_mod
 from siren.integrations import capas as capas_mod
@@ -219,16 +220,26 @@ def legenda_lancamento(lancamento):
     return f"{lancamento['ano']} · {tipo}" if lancamento.get("ano") else tipo
 
 
+def lancamento_por_titulo(discografia, titulo):
+    """O lançamento da discografia com esse título, sem diferença de
+    maiúsculas, acentos ou complementos ("(Deluxe Edition)", "[Remastered]").
+    Entre iguais, o álbum ganha do single."""
+    alvo = albuns_mod.titulo_base(titulo)
+    iguais = [a for a in discografia if albuns_mod.titulo_base(a["titulo"]) == alvo]
+    return min(iguais, key=lambda a: a["tipo"] not in ("album", "compile"), default=None)
+
+
 def duracao_total(faixas):
     segundos = sum(f.get("duracao") or 0 for f in faixas)
     horas, minutos = divmod(round(segundos / 60), 60)
     return f"{horas} h {minutos} min" if horas else f"{minutos} min"
 
 
-class _CartaoLancamento(QFrame):
-    """Capa, título e "ano · tipo"; clicar abre o álbum."""
+class CartaoLancamento(QFrame):
+    """Capa, título e "ano · tipo" (ou `legenda`); clicar abre o álbum.
+    Também é o cartão da tela Álbuns."""
 
-    def __init__(self, lancamento, ao_abrir, parent=None):
+    def __init__(self, lancamento, ao_abrir, legenda=None, parent=None):
         super().__init__(parent)
         self._ao_abrir = lambda: ao_abrir(lancamento)
         self._hover = False
@@ -240,7 +251,7 @@ class _CartaoLancamento(QFrame):
         self._capa.setPixmap(arte.capa_arredondada("generico", LADO_CARTAO, 8, f"album::{lancamento['id']}"))
         titulo = faixas_ui.RotuloElidido(
             lancamento["titulo"], f"font-size: 14px; font-weight: 600; color: {styles.COR_TEXTO};")
-        legenda = QLabel(legenda_lancamento(lancamento))
+        legenda = QLabel(legenda or legenda_lancamento(lancamento))
         legenda.setStyleSheet(f"font-size: 12px; color: {styles.COR_TEXTO_FRACO};")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 10)
@@ -281,7 +292,7 @@ class _CartaoLancamento(QFrame):
         super().paintEvent(evento)
 
 
-class _GradeCartoes(QWidget):
+class GradeCartoes(QWidget):
     """Cartões em grade. Recolhida, mostra só a primeira fileira, como a
     Discografia do Spotify."""
 
@@ -353,6 +364,7 @@ class ViewArtista(QWidget):
         self._populares_abertas = False
         self._discografia = []
         self._album = None
+        self._album_pendente = None  # título vindo da tela Álbuns: abre quando a discografia chegar
         self._faixas_album = []
         self._tarefas = set()
         self._capas = None
@@ -430,7 +442,7 @@ class ViewArtista(QWidget):
         acoes.addWidget(self._botao_seguir, alignment=Qt.AlignVCenter)
         acoes.addStretch()
 
-        self._grade = _GradeCartoes()
+        self._grade = GradeCartoes()
         self._aviso_discografia = self._rotulo("", "subtituloSecao")
         self._botao_mostrar_tudo = self._botao_texto("Mostrar tudo", self._alternar_discografia)
         titulo_discografia = QHBoxLayout()
@@ -572,7 +584,11 @@ class ViewArtista(QWidget):
 
     # ---------------- abrir ----------------
 
-    def abrir(self, nome):
+    def abrir(self, nome, album=None):
+        """`album`: título de um álbum do artista (tela Álbuns). Abre a página
+        do artista e, quando a discografia do Deezer chega, o álbum; sem
+        correspondência, fica na página do artista."""
+        self._album_pendente = album
         self._nome = nome
         self._populares = []
         self._top_deezer = []
@@ -715,6 +731,12 @@ class ViewArtista(QWidget):
         self._top_deezer = dados["top"] or []
         if self._echo_falhou and not self._populares:
             self._usar_top_deezer()
+        pendente, self._album_pendente = self._album_pendente, None
+        if pendente and dados["discografia"]:
+            lancamento = lancamento_por_titulo(dados["discografia"], pendente)
+            if lancamento is not None:
+                self._discografia = dados["discografia"]
+                self._abrir_album(lancamento)
         if dados["discografia"] is None:
             self._aviso_discografia.setText("Sem conexão com o Deezer: discografia indisponível.")
             return
@@ -743,7 +765,7 @@ class ViewArtista(QWidget):
 
     def _mostrar_discografia(self, chave):
         lancamentos = self.lancamentos_do_filtro(chave)
-        cartoes = {a["id"]: _CartaoLancamento(a, self._abrir_album) for a in lancamentos}
+        cartoes = {a["id"]: CartaoLancamento(a, self._abrir_album) for a in lancamentos}
         self._grade.definir(list(cartoes.values()))
         self._botao_mostrar_tudo.setText("Mostrar tudo")
         self._botao_mostrar_tudo.setVisible(not self._grade.cabem_todos())

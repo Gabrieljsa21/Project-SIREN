@@ -147,9 +147,11 @@ def seguir_artista(nome):
 
 
 def obter_generos(nomes):
-    """`/generos` (ECHO 0.6.0) - tags do Last.fm de cada artista, para a
+    """`/generos` (ECHO 0.6.0) - tags do MusicBrainz de cada artista, para a
     Retrospectiva: `{nome em minúsculas: [tags]}`. `{}` se o ECHO não
-    respondeu ou não tem a rota."""
+    respondeu ou não tem a rota. Desde o ECHO 0.8.0 a resposta vem em até
+    20 s; artista que não coube no prazo volta vazio e aparece numa chamada
+    seguinte."""
     if not nomes:
         return {}
     dados = _get(f"/generos?artistas={urllib.parse.quote('|'.join(nomes))}", timeout=30)

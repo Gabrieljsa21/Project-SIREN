@@ -17,11 +17,12 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 - Aleatório e Repetir (desligado, fila ou a mesma música).
 - Curtir (coração) e Não curtir, que também pula a faixa.
 - Teclas multimídia do teclado e painel de mídia do Windows, com título, artista e capa.
-- Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho.
+- Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho. Se o primeiro vídeo achado não toca (restrição de idade, por exemplo), o player tenta os próximos resultados da busca e do YouTube Music, sem repetir o que falhou.
+- O yt-dlp roda num processo à parte, então a janela não engasga enquanto a próxima faixa carrega.
 
 ## Modo Completo
 
-Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a biblioteca de playlists, com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
+Barra lateral: Início, Descoberta, Histórico, Artistas, Álbuns, Retrospectiva e Sua biblioteca (playlists e artistas seguidos), com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
 
 - **Início:** atalhos para tocar e abrir playlists e iniciar o Caos. Em dezembro e janeiro, um cartão abre a Retrospectiva do ano.
 - **Seus mixes:** playlists montadas sozinhas com Músicas Curtidas, por gênero (Mix Rock, Mix Sertanejo), década (Mix Anos 2000) e artista (Mix Linkin Park), cada uma com a foto do artista que mais aparece nela. Ficam numa fileira no Início e num grupo próprio em Playlists, mudam quando as curtidas mudam e não aceitam edição à mão. Sem o ECHO, só os mixes de artista e de década aparecem. Quando as curtidas de um mix acabam, ele segue com faixas que você ainda não votou, do mesmo estilo, sugeridas pelo ECHO; o botão **Sem curtidas**, dentro do mix, toca só essas.
@@ -29,7 +30,8 @@ Barra lateral: Início, Descoberta, Histórico, Artistas, Retrospectiva e a bibl
 - **Busca:** pesquisa direto no YouTube, por música, artista ou os dois, sem depender do ECHO.
 - **Descoberta:** botão Caos, Em Alta e Redescobertas, que vêm do ECHO. Sem o ECHO, as listas ficam vazias.
 - **Histórico:** o que já tocou, guardado localmente. Permite tocar a seguir, adicionar à fila e baixar a faixa selecionada.
-- **Artistas:** lista com busca. Abre a tela do artista, no molde do Spotify: faixa larga com a foto da banda, o nome e os ouvintes mensais, play, **Aleatório** e **Seguir** (o artista vai para Sua Biblioteca e o ECHO passa a favorecê-lo), Populares (5, e **Mostrar mais** para as 10), Discografia (cartões de Álbuns ou Singles e EPs, com **Mostrar tudo**) e Suas curtidas. O cartão abre o álbum com as faixas na ordem do disco. Ao rolar, o play e o nome ficam presos no topo.
+- **Artistas:** lista com busca. Abre a tela do artista, no molde do Spotify: faixa larga com a foto da banda, o nome e os ouvintes mensais, play, **Aleatório** e **Seguir** (o artista vai para Sua Biblioteca e o ECHO passa a favorecê-lo), Populares (5, e **Mostrar mais** para as 10), Discografia (cartões de Álbuns ou Singles e EPs, com **Mostrar tudo**) e Suas curtidas. O cartão abre o álbum com as faixas na ordem do disco. Ao rolar, o play e o nome ficam presos no topo. Seguir ou deixar de seguir atualiza Sua Biblioteca na hora.
+- **Álbuns:** os álbuns das músicas que você ouviu, curtiu ou pôs em playlists, em cartões com capa, artista e ano, do mais tocado ao menos, com busca por álbum ou artista. Conta o álbum com pelo menos duas músicas diferentes suas; do Caos, só as curtidas. O álbum de cada música vem do Deezer (o original ganha da coletânea), e a tela procura o de até 40 músicas novas a cada vez que abre. O cartão abre o álbum na tela do artista.
 - **Playlists:** criar, renomear, excluir, adicionar e remover faixas, buscar dentro da playlist, tocar a lista e baixar a faixa selecionada. Por padrão mostram visualizações, data e curtidas no YouTube e a duração. A ordem padrão é a das mais vistas; arrastar uma faixa muda a ordem, que fica salva, e **Mais vistas** volta à ordem padrão. Músicas Curtidas e Não Curtidas são automáticas, mantidas pelos votos.
 - **Importar do YouTube:** playlist pública, ou link de um vídeo dentro dela.
 - **Colar playlist (texto):** linhas "Artista - Título" de qualquer origem.

@@ -1,26 +1,8 @@
 # TODO - Project SIREN
 
-## Prioridade média
-
-- **Álbuns na biblioteca** - a tela Artistas já existe; faltam os álbuns, montados a partir do histórico, dos votos e das playlists, não de um scanner de arquivos (o SIREN só tem os arquivos baixados). Complexidade: média. Status: não iniciado.
-
 ## Prioridade baixa
 
-- **Resolver avançado, múltiplas fontes, cache e fallback** - só faz sentido depois que o resto estiver estável. Status: não
-  iniciado.
-- **Dividir `siren/ui/full/main_window.py`** (2026-11-09) - 1.242 linhas
-  numa classe só (barra do player, sidebar, navegação, redimensionamento).
-  Extrair a barra do player e a sidebar para módulos próprios. Mexe em
-  layout sem teste visual automático, então precisa de conferência na tela
-  a cada passo. Complexidade: média. Status: não iniciado.
-- **Testes e lint automáticos no GitHub (CI)** (2026-11-09) - hoje rodam só
-  à mão (`pytest`, `ruff`). O runner precisa de Windows (dependências
-  `winrt-*`). Complexidade: baixa. Status: não iniciado.
-- **Resolver em processo separado** (2026-11-09) - o yt-dlp agora roda em
-  thread, mas ainda disputa o interpretador com a interface: medido ao
-  vivo, pausas de até 0,9 s (antes a janela parava os 8 s inteiros). Um
-  processo auxiliar zeraria isso. Só vale se a pausa incomodar.
-  Complexidade: média. Status: não iniciado.
+- **Resolver avançado: segunda fonte de áudio e cache de URL entre reinícios** - o plano B (próximos resultados da busca e do YouTube Music, sem repetir o vídeo que falhou), a pré-resolução e os downloads cobrem o que aparece no log. Só vale abrir se o log mostrar faixas que nenhum resultado do YouTube toca. Complexidade: grande. Status: não iniciado.
 - **Duplo clique pra maximizar pode ter ficado instável com
   `startSystemMove()`** (2026-09-06) - trocar o arrasto manual pelo
   arrasto nativo pode interferir na detecção de duplo clique do Qt, já

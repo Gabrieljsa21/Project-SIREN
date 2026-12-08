@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 
 _OPCOES = {"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True}
 

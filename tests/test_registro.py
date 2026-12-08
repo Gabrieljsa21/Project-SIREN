@@ -1,7 +1,7 @@
 import datetime
 import logging
 
-from siren.core import registro
+from siren.core import log_player, registro
 
 
 def test_pasta_no_localappdata(monkeypatch, tmp_path):
@@ -70,7 +70,7 @@ def test_print_em_pedacos_vira_uma_linha():
     assert linhas == ["a b", "sem quebra"]
 
 
-def test_registrar_vira_linha_info_do_player():
+def test_registrar_vira_linha_do_player_com_nivel_pelo_texto():
     linhas = []
 
     class Coleta(logging.Handler):
@@ -82,7 +82,11 @@ def test_registrar_vira_linha_info_do_player():
     coleta = Coleta()
     log.addHandler(coleta)
     try:
-        registro.registrar("TOCANDO A - B | origem: caos |")
+        log_player.registrar("TOCANDO A - B | origem: caos |")
+        log_player.registrar('ERRO do yt-dlp ao resolver "A - B": vídeo indisponível')
     finally:
         log.removeHandler(coleta)
-    assert linhas == [("INFO", "siren.player", "TOCANDO A - B | origem: caos |")]
+    assert linhas == [
+        ("INFO", "siren.player", "TOCANDO A - B | origem: caos |"),
+        ("WARNING", "siren.player", 'ERRO do yt-dlp ao resolver "A - B": vídeo indisponível'),
+    ]
