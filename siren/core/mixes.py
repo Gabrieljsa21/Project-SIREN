@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """Seus mixes: playlists que o SIREN monta sozinho a partir de Músicas
-Curtidas, por gênero, década e artista (o "Seus Mixes" do Spotify).
+Curtidas, por gênero, década e artista (o "Seus Mixes" do Spotify), mais
+as Descobertas da semana, a lista de artistas novos que o ECHO monta toda
+segunda (o "Descobertas da Semana" do Spotify).
 
-Agrupar as próprias curtidas é organizar, não recomendar: nenhuma faixa
-nova entra aqui (a recomendação continua sendo do ECHO). O gênero vem das
+Agrupar as próprias curtidas é organizar, não recomendar: fora as
+Descobertas, que vêm prontas do ECHO, nenhuma faixa nova entra aqui. O gênero vem das
 tags do Last.fm que o ECHO guarda (`/generos`), resumidas numa família
 ("Rock", "Sertanejo"...); o ano vem do Deezer (`capas`, com cache).
 
@@ -32,6 +34,11 @@ ARTISTAS_POR_CONSULTA = 20  # o ECHO leva uns 12 s por lote de 20 artistas novos
 TENTATIVAS_RADIO = 4  # pedidos ao ECHO por faixa que o rádio do mix precisa achar
 ANOS_POR_GRAVACAO = 100  # a cada quantas faixas buscadas no Deezer os mixes são regravados
 PAUSA_DEEZER_S = 0.2
+NOME_DESCOBERTAS = "Descobertas da semana"
+# O ECHO leva uns 3 minutos para montar a lista da semana: enquanto responde
+# `gerando`, pergunta de novo a cada ESPERA_DESCOBERTAS_S, até TENTATIVAS_DESCOBERTAS vezes.
+ESPERA_DESCOBERTAS_S = 20
+TENTATIVAS_DESCOBERTAS = 15
 
 # Família de cada tag do Last.fm. Cada tag do artista é testada em ordem e
 # vale a primeira família cujo termo aparece nela; dentro da tag, a ordem
@@ -71,10 +78,11 @@ def nome_decada(ano):
     return f"Anos {decada % 100:02d}" if decada < 2000 else f"Anos {decada}"
 
 
-def montar(curtidas, familias, anos):
-    """Lista de mixes `{"nome", "tipo", "faixas"}`: gêneros (do maior para
-    o menor), décadas (em ordem) e artistas (do mais curtido). As faixas
-    seguem a ordem inversa das curtidas, a mais recente primeiro.
+def montar(curtidas, familias, anos, descobertas=None):
+    """Lista de mixes `{"nome", "tipo", "faixas"}`: as Descobertas da semana
+    (se houver), gêneros (do maior para o menor), décadas (em ordem) e
+    artistas (do mais curtido). As faixas seguem a ordem inversa das
+    curtidas, a mais recente primeiro. `descobertas`: faixas da semana do ECHO.
     `familias`: {artista em minúsculas: família ou ""}.
     `anos`: {"artista::título" em minúsculas: ano}."""
     faixas = list(reversed(curtidas))
@@ -91,6 +99,8 @@ def montar(curtidas, familias, anos):
             por_artista.setdefault(artista, []).append(faixa)
 
     mixes = []
+    if descobertas:
+        mixes.append({"nome": NOME_DESCOBERTAS, "tipo": "descobertas", "faixas": list(descobertas)})
     generos = sorted(por_genero.items(), key=lambda item: -len(item[1]))
     for genero, lista in [g for g in generos if len(g[1]) >= MINIMO_GENERO][:MAXIMO_GENEROS]:
         mixes.append({"nome": f"Mix {genero}", "tipo": "genero", "faixas": lista})
@@ -125,13 +135,14 @@ def _escolher_capas(mixes):
 
 def carregar():
     if not os.path.exists(ARQUIVO_MIXES):
-        return {"familias": {}, "mixes": []}
+        return {"familias": {}, "mixes": [], "descobertas": {}}
     try:
         with open(ARQUIVO_MIXES, encoding="utf-8") as f:
             dados = json.load(f)
     except (OSError, ValueError):
-        return {"familias": {}, "mixes": []}
+        return {"familias": {}, "mixes": [], "descobertas": {}}
     dados.setdefault("familias", {})
+    dados.setdefault("descobertas", {})
     dados.setdefault("mixes", [])
     return dados
 
@@ -186,10 +197,37 @@ def _baixar_fotos(mixes, interrompido):
             capas.foto_artista(mix["capa"])
 
 
-def _gravar(curtidas, familias, anos):
-    mixes = montar(curtidas, familias, anos)
-    gravar_json(ARQUIVO_MIXES, {"familias": familias, "mixes": mixes})
+def _gravar(curtidas, familias, anos, descobertas=None):
+    descobertas = descobertas or {}
+    mixes = montar(curtidas, familias, anos, descobertas.get("faixas"))
+    gravar_json(ARQUIVO_MIXES, {"familias": familias, "mixes": mixes, "descobertas": descobertas})
     return mixes
+
+
+def _pedir_descobertas(guardada):
+    """(descobertas, gerando): a lista nova do ECHO quando ele tem faixas;
+    senão a guardada. `gerando`: o ECHO ainda está montando a da semana."""
+    resposta = echo_client.obter_descobertas()
+    if resposta is None:
+        return guardada, False
+    faixas = [{"titulo": f["titulo"], "artista": f["artista"]}
+              for f in resposta["faixas"] if f.get("titulo") and f.get("artista")]
+    descobertas = {"semana": resposta.get("semana"), "faixas": faixas} if faixas else guardada
+    return descobertas, bool(resposta.get("gerando"))
+
+
+def _esperar_descobertas(guardada, interrompido):
+    """Pergunta de novo enquanto o ECHO monta a lista. Devolve a lista nova
+    ou `None` se ela não chegou (ECHO caiu, demorou demais ou interrompido)."""
+    for _ in range(TENTATIVAS_DESCOBERTAS):
+        for _ in range(ESPERA_DESCOBERTAS_S):
+            if interrompido():
+                return None
+            time.sleep(1)
+        descobertas, gerando = _pedir_descobertas(guardada)
+        if not gerando:
+            return descobertas if descobertas != guardada else None
+    return None
 
 
 def atualizar(interrompido=lambda: False, ao_parcial=None):
@@ -198,15 +236,17 @@ def atualizar(interrompido=lambda: False, ao_parcial=None):
     faltam no ECHO e os anos no Deezer (a primeira vez leva uns 15 minutos
     para 800 faixas), regravando a cada `ANOS_POR_GRAVACAO` faixas. Devolve a lista final de mixes."""
     curtidas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
-    familias = carregar()["familias"]
+    guardado = carregar()
+    familias = guardado["familias"]
+    descobertas, gerando = _pedir_descobertas(guardado["descobertas"])
     anos, faltando = capas.anos_conhecidos(curtidas)
-    mixes = _gravar(curtidas, familias, anos)
+    mixes = _gravar(curtidas, familias, anos, descobertas)
     if ao_parcial:
         ao_parcial()
 
     artistas = list(dict.fromkeys(f["artista"] for f in curtidas))
     if _consultar_familias(artistas, familias, interrompido):
-        mixes = _gravar(curtidas, familias, anos)
+        mixes = _gravar(curtidas, familias, anos, descobertas)
     _baixar_fotos(mixes, interrompido)
     if ao_parcial:
         ao_parcial()
@@ -220,10 +260,17 @@ def atualizar(interrompido=lambda: False, ao_parcial=None):
         time.sleep(PAUSA_DEEZER_S)
         if buscadas % ANOS_POR_GRAVACAO == 0 or buscadas == len(faltando):
             anos, _ = capas.anos_conhecidos(curtidas)
-            mixes = _gravar(curtidas, familias, anos)
+            mixes = _gravar(curtidas, familias, anos, descobertas)
             _baixar_fotos(mixes, interrompido)
             if ao_parcial:
                 ao_parcial()
+
+    nova = _esperar_descobertas(descobertas, interrompido) if gerando else None
+    if nova is not None:
+        mixes = _gravar(curtidas, familias, anos, nova)
+        _baixar_fotos(mixes, interrompido)
+        if ao_parcial:
+            ao_parcial()
     return mixes
 
 
@@ -249,6 +296,8 @@ def combina(mix, faixa, familias):
     """A faixa é do estilo do mix? Gênero pelas tags que vêm na sugestão
     do ECHO ou, sem elas, pela família do artista; década pelo ano do Deezer; artista
     pelo nome. Sem saber o gênero ou o ano, fica de fora."""
+    if mix["tipo"] == "descobertas":
+        return True
     if mix["tipo"] == "artista":
         return faixa["artista"].strip().lower() == (mix.get("capa") or "").strip().lower()
     if mix["tipo"] == "genero":

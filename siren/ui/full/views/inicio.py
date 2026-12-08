@@ -557,7 +557,7 @@ class ViewInicio(QWidget):
         rolagem.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         rolagem.setFixedHeight(container.sizeHint().height() + 14)
         rolagem.setWidget(container)
-        self._secao_mixes.definir("Feitos com suas curtidas.", rolagem)
+        self._secao_mixes.definir("Feitos para você.", rolagem)
 
     def _tocar_faixa(self, faixa):
         self._ao_tocar(faixa["titulo"], faixa["artista"], origem="descoberta")

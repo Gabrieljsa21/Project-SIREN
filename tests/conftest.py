@@ -51,6 +51,8 @@ def isolar_persistencia(tmp_path, monkeypatch):
     # Nem pede álbum e duração ao ECHO de verdade: uma thread das tabelas que
     # terminasse depois do teste gravaria o cache no diretório do seguinte.
     monkeypatch.setattr(echo_client, "obter_info_faixa", lambda artista, titulo: None)
+    # Nem pede as Descobertas da semana (os mixes perguntam ao atualizar).
+    monkeypatch.setattr(echo_client, "obter_descobertas", lambda: None)
     # Nem baixa capa de álbum do Deezer para as linhas das tabelas.
     monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: None)
     monkeypatch.setattr(capas_mod, "capa_lancamento", lambda album_id, url: None)
