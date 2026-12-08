@@ -83,7 +83,7 @@ def faixas_curtidas():
         return set()
 
 
-def _escolhida(entrada, curtidas):
+def escolhida(entrada, curtidas):
     """Entra no ranking: veio de uma escolha sua, ou você curtiu. Caos e as
     escutas trazidas do ECHO (que não dizem se foram escolhidas) só entram
     curtidas."""
@@ -188,7 +188,7 @@ def _fa(artista, do_ano, curtidas):
     dias, meses, faixas = Counter(), Counter(), Counter()
     plays, primeira = 0, None
     for entrada, seg in do_ano:
-        if entrada["artista"].strip().lower() != alvo or not _escolhida(entrada, curtidas):
+        if entrada["artista"].strip().lower() != alvo or not escolhida(entrada, curtidas):
             continue
         quando = _quando(entrada)
         primeira = primeira or quando.date()
@@ -338,7 +338,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
         artistas_vistos.add(chave_artista)
         faixas_vistas.add(chave_faixa)
         alvos = []
-        if _escolhida(entrada, curtidas):
+        if escolhida(entrada, curtidas):
             alvos.append(por_faixa[chave_faixa])
             if chave_artista not in sem_ranking:
                 alvos.append(por_artista[chave_artista])
@@ -435,7 +435,7 @@ def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache, 
     tempo = Counter()
     nomes = {}
     for entrada, seg in zip(entradas, estimar_segundos(entradas, duracao)):
-        if _quando(entrada).year != ano or not _escolhida(entrada, curtidas):
+        if _quando(entrada).year != ano or not escolhida(entrada, curtidas):
             continue
         chave = (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower())
         tempo[chave] += seg

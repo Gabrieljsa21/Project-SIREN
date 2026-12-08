@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QThread, Signal
 
 from siren.core import mixes as mixes_mod
 from siren.core import votos_pendentes
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 
 _log = logging.getLogger(__name__)
 from siren.integrations import echo_client

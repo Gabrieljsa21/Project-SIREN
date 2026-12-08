@@ -9,6 +9,7 @@ Python compartilhado entre os dois).
 `extrair_resolved_stream` fica separado de `resolver_stream` de propósito -
 é a parte pura (sem rede), testável sem depender do yt-dlp de verdade."""
 import os
+import re
 import time
 import urllib.parse
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from typing import Optional
 
 import yt_dlp
 
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 
 OPCOES_BASE = {
     "format": "bestaudio/best",
@@ -30,6 +31,22 @@ OPCOES_BASE = {
     # ("Requested format is not available", várias por dia no log). Os
     # clientes padrão do yt-dlp entregam o áudio 251 nos mesmos vídeos.
 }
+
+
+class _SemSaida:
+    """O yt-dlp escreve o erro no stderr mesmo com `quiet`, e o stderr vai
+    para o log: cada erro saía duas vezes. A mensagem já chega pela exceção,
+    que o SIREN registra."""
+
+    def debug(self, msg):
+        pass
+
+    info = warning = error = debug
+
+
+OPCOES_BASE["logger"] = _SemSaida()
+
+_ID_NA_MENSAGEM = re.compile(r"\[youtube\] ([\w-]{11}):")
 
 # URL de stream do YouTube expira - 5h é uma folga confortável pra qualquer
 # sessão de escuta razoável sem precisar reagendar re-resolução no meio dela.
@@ -91,12 +108,14 @@ def resolver_stream(titulo, artista, url=None):
     mandava só título e canal, e uma nova pesquisa por texto podia tocar
     outro vídeo. Se esse vídeo não tocar, cai na pesquisa por texto."""
     opcoes = _opcoes_busca()
+    falhos = set()  # vídeos que já falharam: o plano B não tenta de novo
     if url:
         try:
             with yt_dlp.YoutubeDL(opcoes) as ydl:
                 resolvido = extrair_resolved_stream(ydl.extract_info(url_do_video(url), download=False), titulo, artista)
         except Exception as e:
             registrar(f"ERRO do yt-dlp ao abrir {url} (\"{artista} - {titulo}\"): {e}")
+            falhos.update(_ID_NA_MENSAGEM.findall(str(e)))
             resolvido = None
         if resolvido is not None:
             return resolvido
@@ -106,20 +125,22 @@ def resolver_stream(titulo, artista, url=None):
             info = ydl.extract_info(query, download=False)
     except Exception as e:
         registrar(f"ERRO do yt-dlp ao resolver \"{artista} - {titulo}\": {e}")
+        falhos.update(_ID_NA_MENSAGEM.findall(str(e)))
         info = None
     resolvido = extrair_resolved_stream(info, titulo, artista)
     if resolvido is None:
-        resolvido = _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista)
+        resolvido = _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista, falhos)
     return resolvido
 
 
-def _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista):
+def _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista, falhos=()):
     """Plano B quando o 1º resultado não toca (2026-10-06, log real: vídeo
     com restrição de idade, ou busca do YouTube que volta vazia - "Frejat
     Por você" não acha nada lá, só no YouTube Music): lista os próximos
     resultados das duas buscas sem abrir nenhum e tenta um por um até achar
-    um tocável."""
-    for url in _candidatos(query, opcoes):
+    um tocável. `falhos`: ids que já falharam na 1ª tentativa (antes o plano
+    B abria o mesmo vídeo com restrição de idade de novo, 2026-12-07)."""
+    for url in _candidatos(query, opcoes, falhos):
         try:
             with yt_dlp.YoutubeDL(opcoes) as ydl:
                 resolvido = extrair_resolved_stream(ydl.extract_info(url, download=False), titulo, artista)
@@ -131,14 +152,14 @@ def _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista):
     return None
 
 
-def _candidatos(query, opcoes):
+def _candidatos(query, opcoes, falhos=()):
     opcoes_lista = dict(opcoes)
     opcoes_lista.update({"extract_flat": "in_playlist", "skip_download": True, "playlistend": RESULTADOS_PLANO_B})
     buscas = [
         f"ytsearch{RESULTADOS_PLANO_B}:{query}",
         f"https://music.youtube.com/search?q={urllib.parse.quote(query)}#songs",
     ]
-    vistos = set()
+    vistos = set(falhos)
     for busca in buscas:
         try:
             with yt_dlp.YoutubeDL(opcoes_lista) as ydl:

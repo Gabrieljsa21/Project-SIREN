@@ -11,8 +11,9 @@ Player de música pessoal em PySide6 (MPV e yt-dlp), com modo Leve e modo Comple
 - Evento do LOKI (`siren.playback.v1`) é contrato: mudar campo exige combinar com o LOKI.
 - Arquivo de `data/`: gravar por `siren/core/arquivos.gravar_json` (escrita atômica). Caminhos de `data/` são relativos: rodar sempre da raiz do repositório.
 - QSS: `rgba()` usa alfa de 0 a 1.
-- Log em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log` (`siren/core/registro.py`, padrão do ecossistema). Evento do player usa `registrar(texto)`; módulo novo pode usar `logging.getLogger(__name__)`. Só `siren/main.py` chama `registro.configurar`. Antes de perguntar ao usuário o que aconteceu, ler o log.
-- Testes: `.venv/Scripts/python.exe -m pytest -q tests`. Lint: `uv run --extra dev ruff check siren tests scripts`.
+- Log em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log` (`siren/core/registro.py`, cópia marcada do componente `log` da GAIA: não editar aqui). Evento do player usa `registrar(texto)` de `siren/core/log_player.py`; módulo novo pode usar `logging.getLogger(__name__)`. Só `siren/main.py` chama `registro.configurar`. Antes de perguntar ao usuário o que aconteceu, ler o log.
+- Testes: `.venv/Scripts/python.exe -m pytest -q tests` (o venv precisa do extra `dev`: `uv sync --extra dev`). Lint: `uv run --extra dev ruff check siren tests scripts`. A CI do GitHub roda os dois em toda PR.
+- O yt-dlp roda no processo auxiliar (`siren/playback/processo_resolver.py`): função mandada para lá precisa ser de módulo, e os testes desligam o processo (`controlador.USAR_PROCESSO` no `conftest.py`).
 
 ## Ao subir para o git
 

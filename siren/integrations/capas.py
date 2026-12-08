@@ -271,6 +271,17 @@ def _album(album_id, info, novos):
     return registro
 
 
+def infos_em_cache():
+    """`{(artista, titulo) normalizados: {"album", "ano"}}` do que
+    `info_faixa` já achou, sem rede (tela Álbuns)."""
+    resultado = {}
+    for chave, registro in _ler_info().items():
+        if chave.startswith("faixa::") and registro.get("album"):
+            _prefixo, artista, titulo = chave.split("::", 2)
+            resultado[(artista, titulo)] = {"album": registro["album"], "ano": registro.get("ano")}
+    return resultado
+
+
 def info_faixa(titulo, artista):
     """{"album", "ano"} da faixa, ou `None`. Entre as versões do mesmo
     artista, fica a de lançamento mais antigo: o álbum original ganha da

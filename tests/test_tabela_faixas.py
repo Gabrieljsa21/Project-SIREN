@@ -152,8 +152,10 @@ def test_linha_ganha_a_capa_do_album(monkeypatch):
     buffer.open(QIODevice.WriteOnly)
     imagem.save(buffer, "PNG")
     png = bytes(buffer.data())
-    liberar = threading.Event()  # segura o download até as duas listas pedirem
-    monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: liberar.wait(5) and png)
+    # Segura o download até as duas listas pedirem. Prazos folgados: com a
+    # máquina carregada, 5 s não bastavam e a capa voltava vazia.
+    liberar = threading.Event()
+    monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: liberar.wait(30) and png)
     monkeypatch.setattr(tabela_mod, "_capas_memoria", {})
     monkeypatch.setattr(tabela_mod, "_capas_pedidas", {})
     # A mesma faixa em duas listas abertas ao mesmo tempo: as duas ganham a capa.
@@ -163,14 +165,14 @@ def test_linha_ganha_a_capa_do_album(monkeypatch):
         tabela.resize(800, 400)
         tabela.show()
         tabela.mostrar(_faixas()[:1])
-        fim = time.time() + 2
+        fim = time.time() + 10
         while tabela.cellWidget(0, 1) is None and time.time() < fim:
             _APP.processEvents()
             time.sleep(0.02)
         celulas.append(tabela.cellWidget(0, 1))
     antes = [c._capa.pixmap().cacheKey() for c in celulas]
     liberar.set()
-    fim = time.time() + 5
+    fim = time.time() + 20
     while any(c._capa.pixmap().cacheKey() == a for c, a in zip(celulas, antes)) and time.time() < fim:
         _APP.processEvents()
         time.sleep(0.02)

@@ -8,7 +8,7 @@ import json
 import shutil
 
 from siren.core import cache_faixas as cache_faixas_mod
-from siren.core import registro as registro_mod
+from siren.core import log_player
 from siren.core.arquivos import gravar_json
 
 ARQUIVO_PLAYLISTS = "data/playlists.json"
@@ -48,7 +48,7 @@ def carregar():
     try:
         return _ler(ARQUIVO_PLAYLISTS)
     except Exception as erro:
-        registro_mod.registrar(f"PLAYLISTS ilegível ({erro}), usando a cópia {_caminho_backup()}")
+        log_player.registrar(f"PLAYLISTS ilegível ({erro}), usando a cópia {_caminho_backup()}")
     try:
         return _ler(_caminho_backup())
     except Exception:
@@ -185,7 +185,7 @@ def aplicar_votos_echo(aprovadas, desaprovadas, ignorar=(), remover_ausentes=Fal
         no_echo = {_track_id(f.get("titulo") or "", f.get("artista") or "") for f in list(aprovadas) + list(desaprovadas)}
         ausentes = {k for k in locais if k not in no_echo and k not in ignorar}
         if len(ausentes) > LIMITE_REMOCOES_SYNC:
-            registro_mod.registrar(f"VOTOS: {len(ausentes)} votos sumiram do ECHO de uma vez; nada removido")
+            log_player.registrar(f"VOTOS: {len(ausentes)} votos sumiram do ECHO de uma vez; nada removido")
         elif ausentes:
             for nome in (NOME_PLAYLIST_CURTIDAS, NOME_PLAYLIST_NAO_CURTIDAS):
                 faixas = playlists.get(nome, [])

@@ -12,7 +12,7 @@ import threading
 import time
 
 from siren.core.arquivos import gravar_json
-from siren.core.registro import registrar
+from siren.core.log_player import registrar
 from siren.integrations import echo_client
 
 ARQUIVO_PENDENTES = "data/votos_pendentes.json"
