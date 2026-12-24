@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-24
+
+### Corrigido
+
+- **Datas dos temas no Automático**, iguais às aprovadas no Catálogo de design: Halloween de 24 a 31 de outubro e Ano Novo de 27 de dezembro a 2 de janeiro. A 0.25.0 saiu com períodos mais longos.
+
 ## [0.25.0] - 2026-12-24
 
 ### Adicionado

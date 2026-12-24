@@ -24,8 +24,8 @@ AUTOMATICO, NORMAL = "automatico", "normal"
 Tema = namedtuple("Tema", "nome fundo destaque luz inicio fim")
 TEMAS = {
     "natal": Tema("Natal", (207, 0.40), (200, 0.36), 0.92, (12, 1), (12, 26)),
-    "ano_novo": Tema("Ano Novo", (228, 0.22), (42, 0.62), 0.86, (12, 27), (1, 6)),
-    "halloween": Tema("Halloween", (240, 0.10), (14, 1.0), 0.86, (10, 15), (10, 31)),
+    "ano_novo": Tema("Ano Novo", (228, 0.22), (42, 0.62), 0.86, (12, 27), (1, 2)),
+    "halloween": Tema("Halloween", (240, 0.10), (14, 1.0), 0.86, (10, 24), (10, 31)),
 }
 
 

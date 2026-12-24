@@ -12,9 +12,9 @@ from tests.test_controlador import _APP
 
 
 @pytest.mark.parametrize("dia, esperado", [
-    ((2026, 10, 14), "normal"), ((2026, 10, 15), "halloween"), ((2026, 10, 31), "halloween"), ((2026, 11, 1), "normal"),
-    ((2026, 12, 1), "natal"), ((2026, 12, 26), "natal"), ((2026, 12, 27), "ano_novo"), ((2027, 1, 6), "ano_novo"),
-    ((2027, 1, 7), "normal"),
+    ((2026, 10, 23), "normal"), ((2026, 10, 24), "halloween"), ((2026, 10, 31), "halloween"), ((2026, 11, 1), "normal"),
+    ((2026, 12, 1), "natal"), ((2026, 12, 26), "natal"), ((2026, 12, 27), "ano_novo"), ((2027, 1, 2), "ano_novo"),
+    ((2027, 1, 3), "normal"),
 ])
 def test_tema_da_epoca(dia, esperado):
     assert tema.escolhido(tema.AUTOMATICO, date(*dia)) == esperado
