@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
+### Mudado
+
+- **Atalhos do Início com as capas das suas músicas**, em linhas baixas no molde do Spotify, no lugar dos banners com desenhos genéricos. A Retrospectiva virou um dos atalhos, sem o banner colorido. Escolha do usuário no Catálogo de design (peça `siren-inicio`, opção 1).
+
+### Removido
+
+- **Não Curtidas** saiu do Início; continua na barra lateral. Pedido do usuário: "n vejo sentido no banner de nao curtidos".
+
 ## [0.23.1] - 2026-12-24
 
 ### Mudado
