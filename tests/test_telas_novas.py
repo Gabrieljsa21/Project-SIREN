@@ -232,3 +232,22 @@ def test_capa_de_widget_destruido_e_esquecida():
     entrega.enviar(numero, b"img")
     _APP.processEvents()
     assert chegou == [] and not entrega._pedidos
+
+
+def test_curtidas_recentes_no_inicio_da_mais_nova_para_a_mais_antiga():
+    from siren.core import playlists as playlists_mod
+    from siren.ui.full.views.inicio import LIMITE_CARTOES_FAIXA, ViewInicio
+
+    nada = lambda *a, **k: None  # noqa: E731
+    view = ViewInicio(nada, nada, nada, nada)
+    view.atualizar_curtidas()
+    assert view._secao_recentes.isHidden()
+    for i in range(LIMITE_CARTOES_FAIXA + 3):
+        playlists_mod.adicionar_faixa(playlists_mod.NOME_PLAYLIST_CURTIDAS, f"M{i}", "X")
+    view.atualizar_curtidas()
+    assert not view._secao_recentes.isHidden()
+    assert [f["titulo"] for f in view._recentes] == [f"M{i}" for i in range(LIMITE_CARTOES_FAIXA + 2, 2, -1)]
+    fileira = view._secao_recentes.conteudo()
+    view.atualizar_curtidas()
+    assert view._secao_recentes.conteudo() is fileira
+    view.deleteLater()

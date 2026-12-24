@@ -674,6 +674,7 @@ class FullWindow(QWidget):
         ctrl.fila_mudou.connect(self._atualizar_view_fila)
         ctrl.votos_mudaram.connect(self._atualizar_sidebar_playlists)
         ctrl.votos_mudaram.connect(self._views["playlists"].atualizar_votos)
+        ctrl.votos_mudaram.connect(self._views["home"].atualizar_curtidas)
         ctrl.votos_mudaram.connect(lambda: self._timer_mixes.start(ATRASO_MIXES_MS))
         ctrl.troca_concluida.connect(self.close)
         ctrl.capa_mudou.connect(self._views["now"].definir_capa_video)

@@ -24,6 +24,7 @@ from siren.integrations import capas, echo_client
 from siren.ui.full import arte, icones, neon, styles
 from siren.ui.full import tabela_faixas as tabela_mod
 from siren.ui.full.carrossel import Carrossel
+from siren.ui.full.faixas import RotuloElidido
 from siren.ui.full.paineis import botao_icone
 
 LIMITE_CARTOES_PLAYLIST = 6
@@ -271,13 +272,11 @@ class CartaoFaixa(_Clicavel):
         capa.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self._capa = capa
 
-        titulo = _rotulo(faixa["titulo"], "tituloCartaoFaixa")
-        titulo.setStyleSheet("font-weight: 600;")
-        artista = _rotulo(faixa["artista"], "legendaCartaoFaixa")
-        artista.setStyleSheet(f"color: {styles.COR_TEXTO_FRACO}; font-size: 12px;")
+        titulo = RotuloElidido(faixa["titulo"], "font-weight: 600;")
+        artista = RotuloElidido(faixa["artista"], f"color: {styles.COR_TEXTO_FRACO}; font-size: 12px;")
         for rotulo in (titulo, artista):
             rotulo.setFixedWidth(self.LADO)
-            rotulo.setText(rotulo.fontMetrics().elidedText(rotulo.text(), Qt.ElideRight, self.LADO))
+            rotulo.setAttribute(Qt.WA_TransparentForMouseEvents, True)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 10)
@@ -506,6 +505,7 @@ class ViewInicio(QWidget):
         self._worker = None
         self._carregado = False
         self._sem_echo = False
+        self._recentes = None  # as curtidas à mostra na fileira
         self._redescobertas = []  # do ECHO; completam as curtidas esquecidas
         self._inicio_mixes = random.randrange(100)  # cada abertura começa num mix diferente
 
@@ -535,7 +535,7 @@ class ViewInicio(QWidget):
         self._grade_atalhos.setVerticalSpacing(18)
         layout.addLayout(self._grade_atalhos)
 
-        self._secao_recentes = _Secao("Ouvidas recentemente")
+        self._secao_recentes = _Secao("Curtidas recentemente")
         layout.addWidget(self._secao_recentes)
         self._secao_mixes = _Secao("Seus mixes")
         layout.addWidget(self._secao_mixes)
@@ -636,14 +636,23 @@ class ViewInicio(QWidget):
             ),
         )
 
-    def _mostrar_historico(self):
-        """Recentes e esquecidas saem do histórico e das curtidas do próprio
-        SIREN; o que o ECHO redescobrir entra na frente."""
-        historico = historico_mod.carregar()
-        recentes = historico_mod.recentes_distintas(LIMITE_CARTOES_FAIXA, historico)
+    def atualizar_curtidas(self):
+        """A playlist guarda as curtidas na ordem em que chegaram: as mais
+        novas estão no fim. Voto em outra música não refaz a fileira."""
+        curtidas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
+        recentes = curtidas[:-LIMITE_CARTOES_FAIXA - 1:-1]
+        if recentes == self._recentes:
+            return
+        self._recentes = recentes
         self._secao_recentes.setVisible(bool(recentes))
         if recentes:
-            self._secao_recentes.definir("Volte ao que estava tocando.", self._fileira(recentes, "historico"))
+            self._secao_recentes.definir("As últimas que você curtiu.", self._fileira(
+                recentes, f"playlist:{playlists_mod.NOME_PLAYLIST_CURTIDAS}"))
+
+    def _mostrar_historico(self):
+        """As esquecidas saem do histórico e das curtidas do próprio SIREN; o
+        que o ECHO redescobrir entra na frente."""
+        historico = historico_mod.carregar()
         curtidas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
         juntas = {tabela_mod.chave_faixa(f): f for f in
                   self._redescobertas + historico_mod.curtidas_esquecidas(curtidas, historico, limite=LIMITE_CARTOES_FAIXA)}
@@ -666,6 +675,7 @@ class ViewInicio(QWidget):
     def atualizar(self):
         self._preencher_retrospectiva()
         self._preencher_atalhos()
+        self.atualizar_curtidas()
         self._mostrar_historico()
         self.atualizar_mixes()
         self._consultar_echo()

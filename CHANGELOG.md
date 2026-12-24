@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-24
+
+### Mudado
+
+- **Curtidas recentemente** no Início, no lugar de Ouvidas recentemente: as 20 últimas curtidas, da mais nova para a mais antiga. A fileira muda na hora ao curtir ou tirar a curtida.
+
+### Corrigido
+
+- **Título longo nos cartões de música** do Início termina em reticências, em vez de cortado no meio da letra.
+
 ## [0.23.0] - 2026-12-24
 
 ### Alterado
