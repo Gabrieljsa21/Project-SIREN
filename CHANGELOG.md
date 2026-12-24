@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-24
+
+### Adicionado
+
+- **Temas seus.** O **+** ao lado do tema padrão cria um tema com nome, destaque, fundo e imagem, e **Importar** traz uma imagem do PC. A janela mostra a prévia, e só **Salvar** guarda. O lápis edita ou exclui.
+
+### Mudado
+
+- **Painel Aparência enxuto:** de cara, só o tema padrão e os temas sazonais. Pedido do usuário: "eu n quero é esse tanto de opcao logo de cara".
+- **Tema padrão nunca trava:** com os sazonais ligados, o tema da época vale só durante a data, e a lista continua mostrando o padrão.
+- **Tema pronto não se edita mais.** Quem já tinha mudado cores ou imagem de um deles ganha um tema próprio com o mesmo visual.
+
 ## [0.31.0] - 2026-12-24
 
 ### Adicionado

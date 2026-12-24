@@ -164,7 +164,7 @@ Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 9
 
 ## Aparência e temas
 
-`ui/full/tema.py` guarda o visual em uso (`ATUAL`, a chave do tema, e `VISUAL`, as cores e a imagem já com os ajustes do usuário) e troca só os azuis: escuros viram a cor de fundo e vivos viram o destaque. `styles.atualizar()` refaz as `COR_*` e o `QSS` a partir das cores normais. Cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`.
+`ui/full/tema.py` guarda o visual em uso (`ATUAL`, a chave do tema, e `VISUAL`, as cores e a imagem do tema pronto ou do criado pelo usuário) e troca só os azuis: escuros viram a cor de fundo e vivos viram o destaque. `styles.atualizar()` refaz as `COR_*` e o `QSS` a partir das cores normais. Cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`.
 
 A troca acontece com a janela aberta (0.29.0), em `ui/full/troca_tema.py`: o que é pintado só repinta, e o que guarda cor é refeito de uma vez. Até a 0.28.0, trocar abria outro processo pela passagem do modo Leve; com a faixa recusada pelo YouTube, o novo demorava a assumir e os antigos ficavam abertos. Para um widget novo acompanhar a troca:
 
@@ -172,11 +172,17 @@ A troca acontece com a janela aberta (0.29.0), em `ui/full/troca_tema.py`: o que
 - **Ícone de botão ou ação:** `icones.icone` ou `icones.icone_de`, que lembram como foram feitos. Num `QLabel`, `icones.no_rotulo`.
 - **Constante de módulo ou de classe:** nunca guardar o resultado de `tema.cor`; guardar uma função.
 
-O painel é o `ui/full/aparencia.py`. Cada escolha grava e troca na hora, em três chaves do `config.json`:
+O painel é o `ui/full/aparencia.py`, e grava três chaves do `config.json`:
 
-- `tema`: `normal` ou um de `TEMAS`. O `automatico` de antes da 0.28.0 continua lido como normal com sazonais.
+- `tema`: o padrão, `normal`, um de `TEMAS` ou um de `meus_temas`. O `automatico` de antes da 0.28.0 continua lido como normal com sazonais.
 - `tema_sazonal`: `null` até a primeira escolha, quando segue o `tema` salvo.
-- `tema_ajustes`: por tema, `destaque` e `fundo` (`#rrggbb`) e `imagem`. Valor inválido é ignorado e vale o do tema.
+- `meus_temas`: os criados pelo usuário, por chave (`meu_1`), com `nome`, `base` (`normal` ou um de `TEMAS`), `destaque` e `fundo` (`#rrggbb`) e `imagem`. O que falta ou é inválido vem da base, e por isso o tema novo nasce idêntico ao padrão.
+
+Até a 0.31.0, as cores mudadas ficavam no tema pronto, em `tema_ajustes`; ao abrir, `tema.converter_ajustes` faz de cada um deles um tema do usuário.
+
+Durante a edição, a janela recebe uma configuração montada na hora, com o rascunho na chave `previa` e os sazonais desligados. Nada disso vai para o arquivo: cancelar ou fechar o painel aplica de novo o que está salvo. O painel é um popup e o Windows o fecha ao abrir a escolha de arquivo; por isso ele se esconde antes e volta depois.
+
+A imagem importada vira uma cópia em `data/temas/importadas/`, com até 1920 px de largura e escurecida até caber em `MEDIA_MAXIMA` e `CLARO_MAXIMO` (arte já escura passa inteira). Salvar, cancelar ou excluir apaga as cópias que nenhum tema usa.
 
 Do fundo escolhido entram só o matiz e a saturação. O destaque também muda o brilho, entre `LUZ_MINIMA` e `LUZ_MAXIMA`, porque o texto dos botões é branco.
 

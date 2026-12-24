@@ -68,6 +68,7 @@ def isolar_persistencia(tmp_path, monkeypatch):
     monkeypatch.setattr(capas_mod, "capa_faixa", lambda titulo, artista: None)
     monkeypatch.setattr(capas_mod, "capa_lancamento", lambda album_id, url: None)
     monkeypatch.setattr(config_mod, "ARQUIVO_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.setattr(tema_mod, "PASTA_FUNDOS", str(tmp_path / "temas"))  # o painel apaga importadas sem uso
     monkeypatch.setattr(downloads_mod, "ARQUIVO_MANIFESTO", str(tmp_path / "downloads.json"))
     monkeypatch.setattr(cache_faixas_mod, "ARQUIVO_CACHE", str(tmp_path / "cache_faixas.json"))
     monkeypatch.setattr(cache_faixas_mod, "_memoria", None)

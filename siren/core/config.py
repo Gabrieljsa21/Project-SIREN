@@ -30,11 +30,11 @@ PADRAO = {
     "janela_translucida": False,
     # Aparência do Modo Completo (`ui/full/tema.py`). "tema": "normal" ou um
     # de `TEMAS`; o "automatico" é de antes da 0.28.0 (normal com sazonais).
-    # "tema_sazonal": None segue o "tema" salvo. "tema_ajustes": por tema,
-    # "destaque" e "fundo" (#rrggbb) e "imagem".
+    # "tema_sazonal": None segue o "tema" salvo. "meus_temas": os criados pelo
+    # usuário, com "nome", "base" (de `TEMAS`), "destaque", "fundo" e "imagem".
     "tema": "automatico",
     "tema_sazonal": None,
-    "tema_ajustes": {},
+    "meus_temas": {},
     # Colunas opcionais da tela Fila (menu "Colunas", 2026-09-26):
     # "album", "origem", "adicionada_em", "duracao".
     "fila_colunas": ["album", "duracao", "origem"],

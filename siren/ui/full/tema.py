@@ -1,22 +1,30 @@
 # -*- coding: utf-8 -*-
 """Temas do Modo Completo: imagem de fundo na janela inteira e os azuis do
 SIREN trocados pelas cores do tema, como na Aparência do Wallpaper Engine.
-Cada tema aceita ajustes do usuário (destaque, fundo e imagem), feitos em
-`aparencia.py`; `troca_tema.py` muda o que já está na tela.
+Tema pronto não se edita: o usuário cria os dele em `aparencia.py`, a partir
+de um pronto. `troca_tema.py` muda o que já está na tela.
 
 As imagens ficam em `data/temas/`, fora do repositório: são artes de
 terceiros. Sem o arquivo, o tema vale só com as cores."""
 import colorsys
+import hashlib
 import os
 import re
 from collections import namedtuple
 from datetime import date, timedelta
 
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
 
 from siren.core import config as config_mod
 
 PASTA_FUNDOS = "data/temas"
+IMPORTADAS = "importadas"  # subpasta com as imagens trazidas pelo usuário
+LARGURA_IMPORTADA = 1920
+# Imagem importada mais clara que isto (0 a 255) é escurecida, para os textos
+# continuarem legíveis: brilho médio e brilho das partes mais claras.
+MEDIA_MAXIMA, CLARO_MAXIMO = 26, 110
+NOME_NOVO = "Meu tema"
 NORMAL, LUAR = "normal", "luar"
 # Brilho do destaque escolhido pelo usuário, em relação ao azul original:
 # claro demais esconde o texto branco dos botões; escuro demais some no fundo.
@@ -95,32 +103,80 @@ def fim_da_epoca(dia):
     return f"{fim.day}/{fim.month}"
 
 
-def nomes():
-    return {NORMAL: "Normal", **{chave: tema.nome for chave, tema in TEMAS.items()}}
+def proxima_epoca(dia):
+    """Nome e primeiro dia ("5/2") da próxima época depois de `dia`."""
+    inicio, chave = min((datas[0], chave) for chave in TEMAS for ano in (dia.year, dia.year + 1)
+                        if (datas := periodo(chave, ano)) and datas[0] > dia)
+    return TEMAS[chave].nome, f"{inicio.day}/{inicio.month}"
+
+
+def meus(config):
+    """Os temas criados pelo usuário, por chave ("meu_1")."""
+    salvos = config.get("meus_temas")
+    if not isinstance(salvos, dict):
+        return {}
+    return {c: dict(m) for c, m in salvos.items() if isinstance(m, dict) and isinstance(m.get("nome"), str)}
+
+
+def nome_de(config, chave):
+    return meus(config)[chave]["nome"] if chave in meus(config) else TEMAS[chave].nome if chave in TEMAS else "Normal"
+
+
+def chave_nova(config):
+    return f"meu_{max((int(c[4:]) for c in meus(config) if c[4:].isdigit()), default=0) + 1}"
+
+
+def nome_livre(config, nome, chave=None):
+    """`nome` sem repetir o de outro tema do usuário: "Praia", "Praia 2"."""
+    nome = nome.strip() or NOME_NOVO
+    usados = {m["nome"].casefold() for c, m in meus(config).items() if c != chave}
+    numero, livre = 2, nome
+    while livre.casefold() in usados:
+        livre, numero = f"{nome} {numero}", numero + 1
+    return livre
+
+
+def novo_tema(config):
+    """Rascunho igual ao tema do ano todo: do pronto vem a base; de um tema do
+    usuário, a cópia dele."""
+    chave = fixo(config)
+    return {**meus(config).get(chave, {"base": chave}), "nome": nome_livre(config, NOME_NOVO)}
+
+
+def converter_ajustes(config):
+    """Até a 0.31.0, as cores mudadas ficavam no próprio tema pronto
+    ("tema_ajustes"); cada um deles vira um tema do usuário. Devolve se mudou."""
+    antigos = config.pop("tema_ajustes", None)
+    convertidos = False
+    for chave, ajuste in (antigos.items() if isinstance(antigos, dict) else ()):
+        if not isinstance(ajuste, dict) or not ajuste or (chave != NORMAL and chave not in TEMAS):
+            continue
+        nova = chave_nova(config)
+        meu = {**ajuste, "base": chave, "nome": nome_livre(config, f"{nome_de(config, chave)} personalizado")}
+        em_uso_antes, sazonal = fixo(config), sazonal_ligado(config)
+        config["meus_temas"] = {**meus(config), nova: meu}
+        if em_uso_antes == chave:
+            config["tema"], config["tema_sazonal"] = nova, sazonal
+        convertidos = True
+    return convertidos
 
 
 def fixo(config):
-    """O tema do ano todo."""
-    return config["tema"] if config["tema"] in TEMAS else NORMAL
+    """O tema do ano todo, escolhido pelo usuário."""
+    return config["tema"] if config["tema"] in TEMAS or config["tema"] in meus(config) else NORMAL
 
 
 def sazonal_ligado(config):
     """Sem escolha salva, vale a opção de antes da 0.28.0: o "automatico" era
     o sazonal ligado, e um tema fixo, desligado."""
     ligado = config.get("tema_sazonal")
-    return config["tema"] not in (*TEMAS, NORMAL) if ligado is None else bool(ligado)
+    return config["tema"] not in (*TEMAS, *meus(config), NORMAL) if ligado is None else bool(ligado)
 
 
 def em_uso(config, dia):
     """Chave do tema: o da época, com os sazonais ligados, ou o do ano todo."""
     epoca = da_epoca(dia) if sazonal_ligado(config) else NORMAL
     return epoca if epoca != NORMAL else fixo(config)
-
-
-def ajustes(config):
-    """O que o usuário mudou em cada tema: `destaque`, `fundo` e `imagem`."""
-    salvos = config.get("tema_ajustes")
-    return {c: dict(a) for c, a in salvos.items() if isinstance(a, dict)} if isinstance(salvos, dict) else {}
 
 
 def codigo_de_cor(texto):
@@ -139,8 +195,54 @@ def _arquivo(imagem):
 
 
 def imagens():
-    """As imagens que podem ficar no fundo: o luar e as que estão na pasta."""
-    return {LUAR: "Luar", **{c: t.nome for c, t in TEMAS.items() if os.path.isfile(_arquivo(c))}}
+    """As imagens que podem ficar no fundo: as importadas, o luar e as dos temas."""
+    pasta = os.path.join(PASTA_FUNDOS, IMPORTADAS)
+    arquivos = sorted(os.listdir(pasta)) if os.path.isdir(pasta) else []
+    importadas = {f"{IMPORTADAS}/{a[:-4]}": a[:-4].rpartition("-")[0] for a in arquivos if a.endswith(".png")}
+    return {**importadas, LUAR: "Luar", **{c: t.nome for c, t in TEMAS.items() if os.path.isfile(_arquivo(c))}}
+
+
+def importar_imagem(caminho):
+    """Copia a imagem para o SIREN, no tamanho da tela e escura o bastante para
+    os textos. Devolve a chave dela em `imagens()`, ou `None` se não abrir."""
+    leitor = QImageReader(caminho)
+    leitor.setAutoTransform(True)  # foto de celular vem deitada
+    leitor.setDecideFormatFromContent(True)
+    imagem = leitor.read()
+    if imagem.isNull():
+        return None
+    if imagem.width() > LARGURA_IMPORTADA:
+        imagem = imagem.scaledToWidth(LARGURA_IMPORTADA, Qt.SmoothTransformation)
+    fundo = QImage(imagem.size(), QImage.Format_RGB32)
+    fundo.fill(Qt.black)
+    pintor = QPainter(fundo)
+    pintor.setOpacity(_brilho_que_cabe(imagem))
+    pintor.drawImage(0, 0, imagem)
+    pintor.end()
+    nome = re.sub(r"[^\w ]+", " ", os.path.splitext(os.path.basename(caminho))[0]).strip()[:40] or "Imagem"
+    with open(caminho, "rb") as f:
+        chave = f"{IMPORTADAS}/{nome}-{hashlib.sha256(f.read()).hexdigest()[:8]}"
+    os.makedirs(os.path.join(PASTA_FUNDOS, IMPORTADAS), exist_ok=True)
+    return chave if fundo.save(_arquivo(chave)) else None
+
+
+def _brilho_que_cabe(imagem):
+    """De 0 a 1: quanto do brilho fica. Arte já escura passa inteira."""
+    amostra = imagem.scaled(48, 48, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGB32)
+    tons = sorted(amostra.pixelColor(x, y).lightness() for x in range(48) for y in range(48))
+    claros = tons[int(len(tons) * 0.97)]
+    return min(1.0, MEDIA_MAXIMA / max(1, sum(tons) / len(tons)), CLARO_MAXIMO / max(1, claros))
+
+
+def limpar_importadas(config):
+    """Apaga as cópias importadas que nenhum tema do usuário usa."""
+    usadas = {m.get("imagem") for m in meus(config).values()}
+    for chave in imagens():
+        if chave.startswith(IMPORTADAS + "/") and chave not in usadas:
+            try:
+                os.remove(_arquivo(chave))
+            except OSError:
+                pass  # fica para a próxima limpeza
 
 
 def imagem_do_tema(chave):
@@ -148,8 +250,9 @@ def imagem_do_tema(chave):
 
 
 def visual(config, chave):
-    """Cores e imagem do tema `chave`, já com os ajustes do usuário."""
-    ajuste = ajustes(config).get(chave, {})
+    """Cores e imagem do tema `chave`; o do usuário parte da base dele."""
+    ajuste = meus(config).get(chave, {})
+    chave = ajuste.get("base", chave)
     tema = TEMAS.get(chave)
     fundo, destaque, luz = (tema.fundo, tema.destaque, tema.luz) if tema else (None, None, 1.0)
     if codigo := codigo_de_cor(ajuste.get("fundo")):
@@ -171,12 +274,19 @@ def definir(config):
     VISUAL = visual(config, ATUAL)
 
 
-definir(config_mod.carregar())
+def _abrir():
+    config = config_mod.carregar()
+    if converter_ajustes(config):
+        config_mod.salvar(config)
+    definir(config)
+
+
+_abrir()
 
 
 def tem_paisagem():
     """O mar da Home é azul: só combina com o visual de sempre."""
-    return ATUAL == NORMAL and VISUAL.fundo is None and VISUAL.imagem == LUAR
+    return VISUAL.fundo is None and VISUAL.imagem == LUAR
 
 
 def _trocar(r, g, b, visual):

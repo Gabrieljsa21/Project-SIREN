@@ -61,6 +61,7 @@ _CAMINHOS = {
     "seta_esquerda": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     "minimizar": '<path d="M5 12h14"/>',
     "maximizar": '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+    "lapis": '<path d="m4 20 1-4.5L16.500 4 20 7.500 8.500 19 4 20Z"/>',
     "fechar": '<path d="M6 6l12 12M18 6 6 18"/>',
     "paleta": '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.9-.9 1.9-1.9 0-1.3-1-1.7-1-2.8 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle fill="currentColor" stroke="none" cx="7.5" cy="11" r="1.2"/><circle fill="currentColor" stroke="none" cx="10.5" cy="7.5" r="1.2"/><circle fill="currentColor" stroke="none" cx="15" cy="8" r="1.2"/>',
     "equalizador": '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>',
