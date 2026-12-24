@@ -21,6 +21,7 @@ from tests.test_controlador import _APP
     ((2027, 2, 4), "normal"), ((2027, 2, 5), "carnaval"), ((2027, 2, 9), "carnaval"), ((2027, 2, 10), "normal"),
     ((2027, 3, 21), "pascoa"), ((2027, 3, 28), "pascoa"), ((2027, 3, 29), "normal"), ((2038, 4, 25), "pascoa"),
     ((2027, 6, 12), "namorados"), ((2027, 6, 13), "junina"), ((2027, 6, 30), "junina"), ((2027, 7, 1), "normal"),
+    ((2027, 3, 17), "sao_patricio"), ((2027, 7, 13), "rock"), ((2027, 9, 22), "primavera"), ((2027, 10, 1), "normal"),
 ])
 def test_tema_da_epoca(dia, esperado):
     assert tema.em_uso(config_mod.PADRAO, date(*dia)) == esperado
@@ -124,6 +125,14 @@ def painel(monkeypatch):
 def _escolher(combo, dado):
     combo.setCurrentIndex(combo.findData(dado))
     combo.activated.emit(combo.currentIndex())
+
+
+def test_lista_separa_os_temas_de_epoca(painel):
+    combo = painel._tema
+    itens = [combo.itemData(i) for i in range(combo.count())]  # separador não tem dado
+    normal, ano_todo, epoca = " ".join(i or "|" for i in itens).split(" | ")
+    assert normal == "normal"
+    assert all(tema.TEMAS[c].inicio is None for c in ano_todo.split()) and all(tema.TEMAS[c].inicio is not None for c in epoca.split())
 
 
 def test_painel_troca_e_salva_na_hora(painel):

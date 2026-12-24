@@ -6,7 +6,7 @@ from datetime import date
 
 from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QStyledItemDelegate, QVBoxLayout, QWidget
 
 from siren.core import config as config_mod
 from siren.ui.full import styles, tema
@@ -18,9 +18,10 @@ INFO_TEMA = "# Tema\nO visual do ano todo. Cada tema guarda as próprias cores e
 INFO_DESTAQUE = "# Destaque\nBotões, barras e item selecionado. Clique na cor para trocar."
 INFO_FUNDO = "# Fundo\nTom dos painéis e da janela. Ele fica sempre escuro, para os textos continuarem legíveis."
 INFO_IMAGEM = "# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre do SIREN."
-INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Carnaval: da sexta à terça\n"
+INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Carnaval: da sexta à terça\n- São Patrício: 17 de março\n"
                 "- Páscoa: do Domingo de Ramos ao de Páscoa\n- Namorados: 5 a 12 de junho\n"
-                "- Festa Junina: 13 a 30 de junho\n- Halloween: 24 a 31 de outubro\n"
+                "- Festa Junina: 13 a 30 de junho\n- Dia do Rock: 13 de julho\n"
+                "- Primavera: 22 a 30 de setembro\n- Halloween: 24 a 31 de outubro\n"
                 "- Natal: 1 a 26 de dezembro\n- Ano Novo: 27 de dezembro a 2 de janeiro")
 LARGURA = 380
 INTERVALO_COR_MS = 120
@@ -166,6 +167,21 @@ class SeletorCor(PainelFlutuante):
             self.escolhida.emit(codigo)
 
 
+class _Itens(QStyledItemDelegate):
+    """Linhas da lista aberta; o separador, que não tem dado, é um risco fraco."""
+
+    def sizeHint(self, opcao, indice):
+        tamanho = super().sizeHint(opcao, indice)
+        tamanho.setHeight(26 if indice.data(Qt.UserRole) else 9)
+        return tamanho
+
+    def paint(self, pintor, opcao, indice):
+        if indice.data(Qt.UserRole):
+            return super().paint(pintor, opcao, indice)
+        area = opcao.rect
+        pintor.fillRect(area.left() + 8, area.center().y(), area.width() - 16, 1, QColor(255, 255, 255, 40))
+
+
 class PainelAparencia(PainelFlutuante):
     def __init__(self, aplicar, parent=None):
         """`aplicar(config)`: muda o visual da janela que está aberta."""
@@ -182,10 +198,21 @@ class PainelAparencia(PainelFlutuante):
         titulo.setStyleSheet("font-size: 14px; font-weight: 700;")
 
         self._tema = QComboBox()
+        anterior = None
         for chave, nome in tema.nomes().items():
+            grupo = "normal" if chave == tema.NORMAL else "ano todo" if tema.TEMAS[chave].inicio is None else "época"
+            if anterior not in (None, grupo):
+                self._tema.insertSeparator(self._tema.count())
             self._tema.addItem(nome, chave)
+            anterior = grupo
+        self._tema.setMaxVisibleItems(16)
+        self._tema.setItemDelegate(_Itens(self._tema))
+        self._tema.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._tema.activated.connect(lambda _i: self._mudar(tema=self._tema.currentData()))
         self._imagem = QComboBox()
+        self._imagem.setMaxVisibleItems(16)
+        self._imagem.setItemDelegate(_Itens(self._imagem))
+        self._imagem.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._imagem.activated.connect(lambda _i: self._ajustar("imagem", self._imagem.currentData()))
         self._sazonal = Switch("", "", cor=styles.COR_ACCENT, cor_bolinha_ligado="#ffffff")
         self._sazonal.toggled.connect(lambda ligado: self._mudar(tema_sazonal=ligado))
