@@ -28,6 +28,7 @@ from siren.core import config as config_mod
 from siren.core import sessao as sessao_mod
 from siren.playback.controlador import ControladorReproducao, formatar_tempo
 from siren.ui import mode_switch, vidro
+from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import arte, icones, styles
 from siren.ui.full.faixas import icone_curtir, icone_nao_curtir
 
@@ -376,6 +377,7 @@ class MainWindow(QWidget):
         self._conectar()
         self._atualizar_modos()
         self._atualizar_play(False)
+        self._miniatura = BotoesMiniatura(self, self._ctrl)
         self._ctrl.retomar_sessao()
 
     # ---------------- controlador ----------------
@@ -518,6 +520,7 @@ class MainWindow(QWidget):
         if not self._encerrado:
             self._encerrado = True
             self._salvar_janela()
+            self._miniatura.encerrar()
             self._ctrl.encerrar()
         super().closeEvent(evento)
 

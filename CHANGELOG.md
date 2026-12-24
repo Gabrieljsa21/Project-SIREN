@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
+### Adicionado
+
+- **Botões na prévia da barra de tarefas** - com o mouse sobre o ícone do SIREN, a miniatura mostra Curtir, Anterior, Tocar ou Pausar e Próxima, nos modos Leve e Completo. O coração fica preenchido na faixa curtida, e sem música os quatro ficam apagados. Os ícones acompanham a barra clara ou escura.
+
+### Corrigido
+
+- **"ECHO conectado" e "ECHO offline" ao mesmo tempo** - o Início tratava lista vazia como ECHO fora do ar e não perguntava de novo quando ele voltava. Agora a barra lateral e o Início mudam juntos, em até 15 segundos depois de o ECHO subir na abertura, e "Feito para você" some quando o ECHO está no ar sem sugestão nova.
+- **Títulos cortados nos cartões** - nomes como "Descobertas da semana" e "Mix Zé Neto & Cristiano" ocupam duas linhas em vez de terminar em reticências.
+
 ## [0.20.0] - 2026-12-08
 
 ### Adicionado

@@ -140,6 +140,14 @@ Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem
 
 `integrations/midia_windows.py` (WinRT) liga as teclas multimídia e o painel de mídia do Windows, com título, artista e capa. Pode ser desligado em `teclas_multimidia`.
 
+## Botões na prévia da barra de tarefas
+
+`ui/botoes_miniatura.py` (0.21.0) usa o `ITaskbarList3` do Windows por `ctypes`, sem dependência nova, e serve às duas janelas. O Explorer manda `TaskbarButtonCreated` sempre que cria o botão da janela (abertura, janela escondida e reaberta, Explorer reiniciado), e os botões são postos ali com um `ITaskbarList3` novo, porque o antigo aponta para o Explorer que fechou. O clique chega como `WM_COMMAND` num filtro nativo e chama a mesma ação do controlador; o estado sai de `estado_dos_botoes`, e só vai ao Windows quando muda. O Qt mostra ao filtro duas vezes a mesma mensagem postada, então a criação passa por um timer que junta as duas. O Windows não escurece o ícone de um botão desligado: sem música, os ícones são desenhados em cinza. A cor segue `SystemUsesLightTheme`, o tema da barra, que pode ser diferente do tema dos aplicativos.
+
+## Estado do ECHO no Início
+
+Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 90 dias o que já mostrou, e fica vazia com o ECHO funcionando. O worker do Início confere `/status` quando nada vem. Se o ECHO estava fora, a leitura de votos seguinte (a cada 15 s na abertura, depois a cada 3 min) atualiza o indicador da sidebar, que manda o Início consultar de novo.
+
 ## Janela do Completo
 
 Decisões de interface que já deram problema:
