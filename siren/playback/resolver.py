@@ -11,7 +11,9 @@ Python compartilhado entre os dois).
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -52,6 +54,20 @@ _ID_NA_MENSAGEM = re.compile(r"\[youtube\] ([\w-]{11}):")
 # sessão de escuta razoável sem precisar reagendar re-resolução no meio dela.
 DURACAO_EXPIRACAO_SEGUNDOS = 5 * 60 * 60
 RESULTADOS_PLANO_B = 5
+
+# Desde 17/12/2026, uns 30% dos endereços que o YouTube entrega só liberam o
+# começo do arquivo e respondem 403 ao MPV, que pede o arquivo inteiro.
+# Reabrir o mesmo endereço nunca resolve; pedir outro, sim.
+TENTATIVAS_DE_ENDERECO = 3
+TEMPO_TESTE_ENDERECO = 5
+# Insistir enquanto o YouTube desconfia de robô só prolonga o bloqueio.
+PAUSA_APOS_BLOQUEIO = 60
+_bloqueado_ate = 0.0
+
+
+class _Desistir(Exception):
+    """Nem o plano B deve ser tentado: o YouTube bloqueou os pedidos ou só
+    entregou endereços com defeito."""
 
 
 @dataclass
@@ -99,6 +115,54 @@ def url_do_video(url_ou_id):
     return f"https://www.youtube.com/watch?v={url_ou_id}"
 
 
+def endereco_liberado(info):
+    """Faz o mesmo pedido do MPV (o arquivo inteiro) e fecha sem baixar.
+    Só o 403 reprova: numa falha de rede, quem decide é o MPV."""
+    url = info["url"]
+    if not (urllib.parse.urlsplit(url).hostname or "").endswith(".googlevideo.com"):
+        return True
+    cabecalhos = {**(info.get("http_headers") or {}), "Range": "bytes=0-"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=cabecalhos), timeout=TEMPO_TESTE_ENDERECO):
+            return True
+    except urllib.error.HTTPError as e:
+        return e.code != 403
+    except Exception:
+        return True
+
+
+def _extrair(alvo, opcoes):
+    """`extract_info` que para tudo quando o YouTube pede para confirmar que
+    não é um robô."""
+    global _bloqueado_ate
+    try:
+        with yt_dlp.YoutubeDL(opcoes) as ydl:
+            return ydl.extract_info(alvo, download=False)
+    except Exception as e:
+        if "not a bot" in str(e):
+            _bloqueado_ate = time.monotonic() + PAUSA_APOS_BLOQUEIO
+            raise _Desistir(f"o YouTube pediu confirmação de robô; sem novos pedidos por {PAUSA_APOS_BLOQUEIO} s") from e
+        raise
+
+
+def _abrir(alvo, opcoes, titulo, artista):
+    """Resolve `alvo` (busca ou vídeo) num endereço que o MPV consegue tocar.
+    Endereço com defeito: pede outro do mesmo vídeo."""
+    for _ in range(TENTATIVAS_DE_ENDERECO):
+        info = _extrair(alvo, opcoes)
+        resolvido = extrair_resolved_stream(info, titulo, artista)
+        if resolvido is None:
+            return None
+        if "entries" in info:
+            info = next(e for e in info["entries"] if e)
+        if endereco_liberado(info):
+            return resolvido
+        registrar(f"ENDEREÇO recusado pelo YouTube (403), pedindo outro: {artista} - {titulo}")
+        if info.get("id"):
+            alvo = url_do_video(info["id"])
+    raise _Desistir(f"{TENTATIVAS_DE_ENDERECO} endereços recusados")
+
+
 def resolver_stream(titulo, artista, url=None):
     """Busca no YouTube (aceita "artista título" como texto livre) e devolve
     o `ResolvedStream` do primeiro resultado, ou `None` se a busca falhar ou
@@ -107,12 +171,23 @@ def resolver_stream(titulo, artista, url=None):
     `url`: vídeo exato (resultado clicado na tela Busca). Antes o clique
     mandava só título e canal, e uma nova pesquisa por texto podia tocar
     outro vídeo. Se esse vídeo não tocar, cai na pesquisa por texto."""
+    if time.monotonic() < _bloqueado_ate:
+        return None
+    try:
+        return _resolver(titulo, artista, url)
+    except _Desistir as e:
+        registrar(f"DESISTIU de \"{artista} - {titulo}\": {e}")
+        return None
+
+
+def _resolver(titulo, artista, url):
     opcoes = _opcoes_busca()
     falhos = set()  # vídeos que já falharam: o plano B não tenta de novo
     if url:
         try:
-            with yt_dlp.YoutubeDL(opcoes) as ydl:
-                resolvido = extrair_resolved_stream(ydl.extract_info(url_do_video(url), download=False), titulo, artista)
+            resolvido = _abrir(url_do_video(url), opcoes, titulo, artista)
+        except _Desistir:
+            raise
         except Exception as e:
             registrar(f"ERRO do yt-dlp ao abrir {url} (\"{artista} - {titulo}\"): {e}")
             falhos.update(_ID_NA_MENSAGEM.findall(str(e)))
@@ -121,13 +196,13 @@ def resolver_stream(titulo, artista, url=None):
             return resolvido
     query = montar_query(titulo, artista)
     try:
-        with yt_dlp.YoutubeDL(opcoes) as ydl:
-            info = ydl.extract_info(query, download=False)
+        resolvido = _abrir(query, opcoes, titulo, artista)
+    except _Desistir:
+        raise
     except Exception as e:
         registrar(f"ERRO do yt-dlp ao resolver \"{artista} - {titulo}\": {e}")
         falhos.update(_ID_NA_MENSAGEM.findall(str(e)))
-        info = None
-    resolvido = extrair_resolved_stream(info, titulo, artista)
+        resolvido = None
     if resolvido is None:
         resolvido = _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista, falhos)
     return resolvido
@@ -142,8 +217,9 @@ def _resolver_pelos_proximos_resultados(query, opcoes, titulo, artista, falhos=(
     B abria o mesmo vídeo com restrição de idade de novo, 2026-12-07)."""
     for url in _candidatos(query, opcoes, falhos):
         try:
-            with yt_dlp.YoutubeDL(opcoes) as ydl:
-                resolvido = extrair_resolved_stream(ydl.extract_info(url, download=False), titulo, artista)
+            resolvido = _abrir(url, opcoes, titulo, artista)
+        except _Desistir:
+            raise
         except Exception as e:
             registrar(f"ERRO do yt-dlp no plano B ({url}) de \"{artista} - {titulo}\": {e}")
             continue
