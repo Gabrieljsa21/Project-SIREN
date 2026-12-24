@@ -222,7 +222,13 @@ QComboBox QAbstractItemView {{
     selection-background-color: rgba(59, 130, 246, 0.35);
 }}
 
-#painelSom {{ background: #111c38; border: 1px solid {COR_BORDA_FORTE}; border-radius: 14px; }}
+#campoCor {{
+    background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA_FORTE}; border-radius: 8px; padding: 6px 10px;
+}}
+QPushButton#botaoSecundario:disabled {{ color: rgba(255, 255, 255, 0.25); }}
+QComboBox:disabled {{ color: {COR_TEXTO_FRACO}; }}
+
+#painelFlutuante {{ background: #111c38; border: 1px solid {COR_BORDA_FORTE}; border-radius: 14px; }}
 #tituloExpandido {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 26px; font-weight: 700; }}
 #listaLetras {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 22px; font-weight: 600; }}
 #listaLetras::item {{ color: rgba(223, 232, 255, 0.45); padding: 6px 0px; }}

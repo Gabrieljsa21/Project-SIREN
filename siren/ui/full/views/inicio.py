@@ -102,7 +102,22 @@ class _RotuloElidido(QLabel):
 
 
 class _TituloCartao(_RotuloElidido):
-    """Título de cartão em até duas linhas; só o que passa disso vira "…"."""
+    """Título de cartão em até duas linhas; só o que passa disso vira "…".
+    A altura sai da largura: medida pelo texto, ela só valeria no ajuste
+    seguinte da tela, e a segunda linha ficava cortada até lá."""
+
+    def __init__(self, texto, nome_objeto):
+        super().__init__(texto, nome_objeto)
+        politica = self.sizePolicy()
+        politica.setHeightForWidth(True)
+        self.setSizePolicy(politica)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, largura):
+        self.ensurePolished()
+        return (self._em_duas_linhas(largura).count("\n") + 1) * self.fontMetrics().lineSpacing()
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
@@ -452,7 +467,7 @@ class _CorpoHome(QWidget):
     efeitos da janela (`avancar`), que repinta só a coluna do reflexo.
     Tema de época não tem paisagem: o fundo dele é o da janela."""
 
-    COM_PAISAGEM = tema.ATUAL == tema.NORMAL
+    COM_PAISAGEM = tema.ATUAL == tema.NORMAL and tema.VISUAL.fundo is None and tema.VISUAL.imagem == tema.LUAR
 
     def _retangulo_paisagem(self):
         altura = min(self.height() * 0.5, 360)

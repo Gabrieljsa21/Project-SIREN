@@ -40,6 +40,7 @@ from siren.ui.full import tema as tema_mod
 # As cores são decididas ao importar `styles`: sem isto, os testes rodariam
 # com o tema da época do dia.
 tema_mod.ATUAL = tema_mod.NORMAL
+tema_mod.VISUAL = tema_mod.visual(config_mod.PADRAO, tema_mod.NORMAL)
 
 
 @pytest.fixture(autouse=True)

@@ -122,3 +122,16 @@ def test_atalhos_perdem_colunas_na_janela_estreita(view, monkeypatch):
         grade = view._grade_atalhos
         assert grade.count() == 3
         assert {grade.getItemPosition(i)[1] for i in range(3)} == set(range(colunas))
+
+
+def test_nome_em_duas_linhas_cabe_ja_na_primeira_montagem():
+    """O cartão montado com a tela aberta reservava uma linha só, e o nome em
+    duas ficava cortado até a próxima mudança de tamanho."""
+    cartao = mod.CartaoPlaylist("Mix Charlie Brown Jr.", "Mix Charlie Brown Jr.", 15, lambda n: None, lambda n: None)
+    cartao.setFixedWidth(230)
+    cartao.show()
+    titulo = cartao.findChild(mod._TituloCartao)
+    assert "\n" in titulo.text()
+    assert titulo.height() >= 2 * titulo.fontMetrics().lineSpacing()
+    cartao.deleteLater()
+    _APP.processEvents()

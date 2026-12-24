@@ -28,9 +28,13 @@ PADRAO = {
     # continua nos painéis translúcidos sobre o fundo. `acrylic_ativado` só
     # tem efeito com esta chave ligada.
     "janela_translucida": False,
-    # Tema do Modo Completo: "automatico" (o da época, pela data), "normal"
-    # ou um de `ui/full/tema.TEMAS`.
+    # Aparência do Modo Completo (`ui/full/tema.py`). "tema": "normal" ou um
+    # de `TEMAS`; o "automatico" é de antes da 0.28.0 (normal com sazonais).
+    # "tema_sazonal": None segue o "tema" salvo. "tema_ajustes": por tema,
+    # "destaque" e "fundo" (#rrggbb) e "imagem".
     "tema": "automatico",
+    "tema_sazonal": None,
+    "tema_ajustes": {},
     # Colunas opcionais da tela Fila (menu "Colunas", 2026-09-26):
     # "album", "origem", "adicionada_em", "duracao".
     "fila_colunas": ["album", "duracao", "origem"],
