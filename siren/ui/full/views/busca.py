@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+)
 
+from siren.integrations import capas as capas_mod
 from siren.playback import resolver
 from siren.ui.full import tabela_faixas as tabela_mod
+from siren.ui.full.views.artista import CartaoLancamento, GradeCartoes
 
 COLUNAS_BUSCA = ("album", "visualizacoes", "data", "curtidas", "duracao")
 PADRAO_BUSCA = ("visualizacoes", "data", "curtidas", "duracao")
@@ -39,10 +44,94 @@ class _DetalhesWorker(QThread):
                 self.detalhe.emit(futuros[futuro], futuro.result())
 
 
-class ViewBusca(QWidget):
-    """Busca direta no YouTube; o ECHO não participa deste fluxo."""
+class _SinaisDeezer(QObject):
+    chegou = Signal(object, object)  # texto buscado, resultados (`None` sem rede)
+    imagem = Signal(object, int, object)
 
-    def __init__(self, ao_tocar):
+
+class _AbaCartoes(QWidget):
+    """Artistas ou Álbuns do Deezer, em cartões. Busca só quando a aba é
+    aberta. `buscar(texto)`: um dos `capas.buscar_*`; `criar(item)`: o cartão."""
+
+    def __init__(self, buscar, criar, chave_imagem, campo_imagem):
+        super().__init__()
+        self._buscar, self._criar = buscar, criar
+        self._chave_imagem, self._campo_imagem = chave_imagem, campo_imagem
+        self._texto = None
+        self._cartoes = {}
+        self._sinais = _SinaisDeezer(self)
+        self._sinais.chegou.connect(self._mostrar)
+        self._sinais.imagem.connect(self._definir_imagem)
+        self._status = QLabel("")
+        self._status.setObjectName("legendaView")
+        self._status.setAlignment(Qt.AlignCenter)
+        self._grade = GradeCartoes()
+        corpo = QWidget()
+        layout_corpo = QVBoxLayout(corpo)
+        layout_corpo.setContentsMargins(0, 0, 0, 0)
+        layout_corpo.addWidget(self._status)
+        layout_corpo.addWidget(self._grade)
+        layout_corpo.addStretch()
+        rolagem = QScrollArea()
+        rolagem.setWidgetResizable(True)
+        rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        rolagem.setWidget(corpo)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(rolagem)
+
+    def buscar(self, texto):
+        if not texto or texto == self._texto:
+            return
+        self._texto = texto
+        self._definir([])
+        self._avisar("Buscando...")
+        # Thread daemon: na rede ao fechar a janela, não segura nem derruba o processo.
+        threading.Thread(target=self._baixar, args=(texto,), name="busca-deezer", daemon=True).start()
+
+    def _baixar(self, texto):
+        try:
+            itens = self._buscar(texto)
+            self._sinais.chegou.emit(texto, itens)
+            for item in itens or []:
+                if texto != self._texto:
+                    return
+                dados = capas_mod.imagem(f"{self._chave_imagem}::{item['id']}", item[self._campo_imagem])
+                if dados:
+                    self._sinais.imagem.emit(texto, item["id"], dados)
+        except RuntimeError:
+            pass  # a janela já fechou
+
+    def _avisar(self, texto):
+        self._status.setText(texto)
+        self._status.setVisible(bool(texto))
+
+    def _definir(self, itens):
+        self._cartoes = {item["id"]: self._criar(item) for item in itens}
+        self._grade.definir(list(self._cartoes.values()))
+        if self._grade.recolhida:
+            self._grade.alternar()
+
+    def _mostrar(self, texto, itens):
+        if texto != self._texto:
+            return
+        if itens is None:
+            self._texto = None  # a próxima visita à aba tenta de novo
+            self._avisar("Sem resposta do Deezer.")
+            return
+        self._avisar("" if itens else "Nenhum resultado encontrado.")
+        self._definir(itens)
+
+    def _definir_imagem(self, texto, identificador, dados):
+        if texto == self._texto and identificador in self._cartoes:
+            self._cartoes[identificador].definir_capa(dados)
+
+
+class ViewBusca(QWidget):
+    """Músicas direto do YouTube; artistas e álbuns do Deezer. O ECHO não
+    participa deste fluxo."""
+
+    def __init__(self, ao_tocar, ao_abrir_artista=None, ao_abrir_album=None):
         super().__init__()
         self._ao_tocar = ao_tocar
         self._worker = None
@@ -55,8 +144,6 @@ class ViewBusca(QWidget):
 
         titulo = QLabel("Busca")
         titulo.setObjectName("tituloView")
-        legenda = QLabel("Pesquise diretamente no YouTube, mesmo quando o ECHO estiver offline.")
-        legenda.setObjectName("legendaView")
 
         self._campo = QLineEdit()
         self._campo.setPlaceholderText("Música, artista ou os dois")
@@ -76,11 +163,43 @@ class ViewBusca(QWidget):
         linha.addWidget(self._campo, stretch=1)
         linha.addWidget(self._botao)
 
+        musicas = QWidget()
+        layout_musicas = QVBoxLayout(musicas)
+        layout_musicas.setContentsMargins(0, 0, 0, 0)
+        layout_musicas.addWidget(self._status)
+        layout_musicas.addWidget(self._tabela, stretch=1)
+        artistas = _AbaCartoes(
+            capas_mod.buscar_artistas,
+            lambda a: CartaoLancamento({"id": a["id"], "titulo": a["nome"]}, lambda _i: ao_abrir_artista(a["nome"]),
+                                       legenda="Artista", redondo=True),
+            "artista-id", "foto",
+        )
+        albuns = _AbaCartoes(
+            capas_mod.buscar_albuns,
+            lambda a: CartaoLancamento(a, lambda _i: ao_abrir_album(a["artista"], a["titulo"]), legenda=a["artista"]),
+            "album", "capa",
+        )
+        self._abas = QStackedWidget()
+        self._botoes_aba = []
+        linha_abas = QHBoxLayout()
+        linha_abas.setSpacing(8)
+        for indice, (texto, aba) in enumerate((("Músicas", musicas), ("Artistas", artistas), ("Álbuns", albuns))):
+            self._abas.addWidget(aba)
+            botao = QPushButton(texto)
+            botao.setObjectName("botaoSecundario")
+            botao.setCheckable(True)
+            botao.setCursor(Qt.PointingHandCursor)
+            botao.clicked.connect(lambda _=False, i=indice: self._abrir_aba(i))
+            linha_abas.addWidget(botao)
+            self._botoes_aba.append(botao)
+        linha_abas.addStretch()
+        self._texto_buscado = ""
+
         layout.addWidget(titulo)
-        layout.addWidget(legenda)
         layout.addLayout(linha)
-        layout.addWidget(self._status)
-        layout.addWidget(self._tabela, stretch=1)
+        layout.addLayout(linha_abas)
+        layout.addWidget(self._abas, stretch=1)
+        self._abrir_aba(0)
         self._mostrar_status("")
 
     def atualizar(self):
@@ -88,6 +207,13 @@ class ViewBusca(QWidget):
 
     def _buscar(self):
         self.buscar()
+
+    def _abrir_aba(self, indice):
+        self._abas.setCurrentIndex(indice)
+        for i, botao in enumerate(self._botoes_aba):
+            botao.setChecked(i == indice)
+        if indice:
+            self._abas.widget(indice).buscar(self._texto_buscado)
 
     def _mostrar_status(self, texto):
         self._status.setText(texto)
@@ -101,6 +227,8 @@ class ViewBusca(QWidget):
         texto = self._campo.text().strip()
         if not texto or (self._worker is not None and self._worker.isRunning()):
             return
+        self._texto_buscado = texto
+        self._abrir_aba(self._abas.currentIndex())
         self._limpar()
         self._mostrar_status("Buscando...")
         self._botao.setEnabled(False)

@@ -6,6 +6,11 @@ painéis flutuantes arredondados e accent azul. Substitui a paleta
 índigo/dourado original. Painéis usam fundo translúcido (rgba com alpha < 1)
 pra deixar o gradiente da janela aparecer por trás."""
 
+import os
+
+# O QSS só aceita a seta do QComboBox como arquivo.
+SETA_BAIXO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chevron_baixo.svg").replace("\\", "/")
+
 COR_FUNDO = "#060b18"
 COR_TEXTO = "#eef2ff"
 COR_TEXTO_FRACO = "#9aa6c4"
@@ -166,10 +171,11 @@ QPushButton#botaoPlayCartao {{
 }}
 QPushButton#botaoPlayCartao:hover {{ background: {COR_ACCENT}; border-color: {COR_ACCENT_CLARO}; }}
 
-QPushButton#botaoLike, QPushButton#botaoDislike {{
+QPushButton#botaoLike, QPushButton#botaoDislike, QPushButton#botaoCaosPlayer {{
     background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA}; border-radius: 19px;
 }}
-QPushButton#botaoLike:hover, QPushButton#botaoDislike:hover {{ background: rgba(255, 255, 255, 0.10); }}
+QPushButton#botaoLike:hover, QPushButton#botaoDislike:hover, QPushButton#botaoCaosPlayer:hover {{ background: rgba(255, 255, 255, 0.10); }}
+QPushButton#botaoCaosPlayer:checked {{ background: rgba(59, 130, 246, 0.22); border-color: {COR_ACCENT_CLARO}; }}
 QPushButton#botaoLike:checked {{ background: rgba(244, 63, 122, 0.16); border-color: rgba(244, 63, 122, 0.55); }}
 QPushButton#botaoDislike:checked {{ background: rgba(139, 155, 212, 0.18); border-color: {COR_DISLIKE}; }}
 
@@ -194,6 +200,32 @@ QSlider::handle:horizontal {{
 }}
 QSlider::handle:horizontal:disabled {{ background: rgba(255, 255, 255, 0.3); border-color: rgba(255, 255, 255, 0.1); }}
 QSlider::sub-page:horizontal:disabled {{ background: rgba(255, 255, 255, 0.16); }}
+
+QSlider::groove:vertical {{ width: 4px; background: rgba(255, 255, 255, 0.16); border-radius: 2px; }}
+QSlider::add-page:vertical {{ background: {COR_ACCENT_CLARO}; border-radius: 2px; }}
+QSlider::handle:vertical {{
+    background: white; width: 10px; height: 10px; margin: 0px -5px; border-radius: 7px;
+    border: 2px solid {COR_ACCENT_CLARO};
+}}
+
+QComboBox {{
+    background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA_FORTE}; border-radius: 10px;
+    padding: 6px 12px; color: {COR_TEXTO}; min-height: 22px;
+}}
+QComboBox:hover {{ background: rgba(255, 255, 255, 0.09); }}
+QComboBox::drop-down {{ border: none; width: 26px; }}
+QComboBox::down-arrow {{ image: url({SETA_BAIXO}); width: 14px; height: 14px; }}
+QComboBox QAbstractItemView {{
+    background: #111c38; border: 1px solid {COR_BORDA_FORTE}; outline: none; padding: 4px;
+    selection-background-color: rgba(59, 130, 246, 0.35);
+}}
+
+#painelSom {{ background: #111c38; border: 1px solid {COR_BORDA_FORTE}; border-radius: 14px; }}
+#tituloExpandido {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 26px; font-weight: 700; }}
+#listaLetras {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 22px; font-weight: 600; }}
+#listaLetras::item {{ color: rgba(223, 232, 255, 0.45); padding: 6px 0px; }}
+#listaLetras::item:selected {{ background: rgba(0, 0, 0, 0.004); color: #ffffff; }}
+#listaFilaExpandida::item {{ padding: 0px; }}
 
 #tituloHome {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 36px; font-weight: 700; }}
 #subtituloHome {{ color: {COR_TEXTO_AZUL}; font-size: 16px; }}

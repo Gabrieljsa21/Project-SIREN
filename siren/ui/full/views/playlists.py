@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
 import unicodedata
+from collections import Counter
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QComboBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from siren.core import importador_texto
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
+from siren.integrations import capas as capas_mod
 from siren.ui.full.import_worker import ImportYoutubeWorker
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import icones, styles
@@ -65,7 +67,9 @@ class ViewPlaylists(QWidget):
         legenda = QLabel("Criadas por você, ou pelo SIREN a partir do que você aprova. Salvas localmente.")
         legenda.setObjectName("legendaView")
 
-        linha_topo = QHBoxLayout()
+        topo = QWidget()
+        linha_topo = QHBoxLayout(topo)
+        linha_topo.setContentsMargins(0, 0, 0, 0)
         botao_nova = QPushButton("+ Nova playlist")
         botao_nova.setObjectName("botaoSecundario")
         botao_nova.clicked.connect(self._criar_playlist)
@@ -94,7 +98,7 @@ class ViewPlaylists(QWidget):
         botao_voltar.setObjectName("botaoSecundario")
         botao_voltar.clicked.connect(lambda: self._pilha.setCurrentIndex(0))
         self._rotulo_playlist_atual = QLabel("")
-        self._rotulo_playlist_atual.setStyleSheet("font-weight: 700; font-size: 16px; margin-top: 8px;")
+        self._rotulo_playlist_atual.setObjectName("tituloView")
         self._botao_sem_curtidas = QPushButton("Sem curtidas")
         self._botao_sem_curtidas.setObjectName("botaoSecundario")
         self._botao_sem_curtidas.setToolTip(DICA_SEM_CURTIDAS)
@@ -109,10 +113,16 @@ class ViewPlaylists(QWidget):
         self._busca.setObjectName("buscaGlobal")
         self._busca.setPlaceholderText("Buscar nesta playlist (título ou artista)")
         self._busca.setClearButtonEnabled(True)
-        self._busca.setFixedHeight(38)
+        self._busca.setFixedHeight(42)
         self._busca.setMaximumWidth(420)
         self._busca.addAction(icones.icone("busca", styles.COR_TEXTO, 16), QLineEdit.LeadingPosition)
         self._busca.textChanged.connect(self._filtrar_faixas)
+        self._busca.setMinimumWidth(180)
+        # Gênero e década, como as pílulas das Músicas Curtidas do Spotify.
+        self._grupos = {}  # chave da faixa -> (família de gênero, década)
+        self._genero, self._decada = QComboBox(), QComboBox()
+        for filtro in (self._genero, self._decada):
+            filtro.currentIndexChanged.connect(lambda _i: self._filtrar_faixas(self._busca.text()))
         self._rotulo_resultado = QLabel("")
         self._rotulo_resultado.setObjectName("legendaView")
         # Arrastar reordena e a ordem fica salva (desligado durante a busca,
@@ -133,7 +143,9 @@ class ViewPlaylists(QWidget):
         linha_nome.addWidget(self._botao_sem_curtidas)
         layout_detalhe.addLayout(linha_nome)
         linha_busca = QHBoxLayout()
-        linha_busca.addWidget(self._busca)
+        linha_busca.addWidget(self._busca, stretch=1)
+        linha_busca.addWidget(self._genero)
+        linha_busca.addWidget(self._decada)
         linha_busca.addWidget(self._rotulo_resultado)
         linha_busca.addStretch()
         layout_detalhe.addLayout(linha_busca)
@@ -146,9 +158,12 @@ class ViewPlaylists(QWidget):
 
         layout.addWidget(titulo)
         layout.addWidget(legenda)
-        layout.addLayout(linha_topo)
+        layout.addWidget(topo)
         layout.addWidget(self._label_status_importacao)
         layout.addWidget(self._pilha, stretch=1)
+        # Com uma playlist aberta, o espaço é das faixas dela.
+        self._pilha.currentChanged.connect(
+            lambda indice: [w.setVisible(indice == 0) for w in (titulo, legenda, topo)])
 
     def _criar_playlist(self):
         nome, ok = QInputDialog.getText(self, "Nova playlist", "Nome:")
@@ -222,8 +237,39 @@ class ViewPlaylists(QWidget):
         self._busca.clear()
         self._busca.blockSignals(False)
         self._botao_mais_vistas.setVisible(playlists_mod.tem_ordem(nome))
-        self._tabela.mostrar(mixes_mod.faixas_de(nome))
+        faixas = mixes_mod.faixas_de(nome)
+        self._tabela.mostrar(faixas)
+        self._montar_filtros(faixas)
         self._filtrar_faixas("")
+
+    def _montar_filtros(self, faixas):
+        """Só o que já está guardado dos mixes: gênero do artista e ano do
+        Deezer. Filtro com uma opção só não aparece."""
+        familias = mixes_mod.carregar()["familias"]
+        anos = capas_mod.anos_conhecidos(faixas)[0]
+        self._grupos = {}
+        for faixa in faixas:
+            ano = anos.get(tabela_mod.chave_faixa(faixa))
+            self._grupos[tabela_mod.chave_faixa(faixa)] = (
+                familias.get(faixa["artista"].strip().lower()) or None, ano // 10 * 10 if ano else None)
+        contagem = Counter(genero for genero, _decada in self._grupos.values() if genero)
+        generos = [(nome, nome) for nome, _total in contagem.most_common()]
+        decadas = [(mixes_mod.nome_decada(d), d) for d in sorted({d for _g, d in self._grupos.values() if d})]
+        for filtro, todos, opcoes in ((self._genero, "Gênero", generos), (self._decada, "Década", decadas)):
+            filtro.blockSignals(True)
+            filtro.clear()
+            filtro.addItem(todos, None)
+            for texto, valor in opcoes:
+                filtro.addItem(texto, valor)
+            filtro.blockSignals(False)
+            filtro.setVisible(len(opcoes) > 1)
+
+    def _no_grupo(self, faixa):
+        genero, decada = self._grupos.get(tabela_mod.chave_faixa(faixa), (None, None))
+        return (self._genero.currentData() in (None, genero)) and (self._decada.currentData() in (None, decada))
+
+    def _agrupada(self):
+        return self._genero.currentData() is not None or self._decada.currentData() is not None
 
     def _botoes_voto(self, faixa, _linha):
         voto = playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
@@ -249,9 +295,10 @@ class ViewPlaylists(QWidget):
             self._tabela.recriar_widgets()
 
     def _filtrar_faixas(self, texto):
-        visiveis = self._tabela.filtrar(lambda faixa: faixa_combina(faixa, texto))
-        self._filtro_visiveis = visiveis if texto.strip() else None
-        self._tabela.definir_arraste(not texto.strip())
+        filtrando = bool(texto.strip()) or self._agrupada()
+        visiveis = self._tabela.filtrar(lambda faixa: self._no_grupo(faixa) and faixa_combina(faixa, texto))
+        self._filtro_visiveis = visiveis if filtrando else None
+        self._tabela.definir_arraste(not filtrando)
         self._mostrar_contagem()
 
     def _mostrar_contagem(self):
@@ -270,7 +317,7 @@ class ViewPlaylists(QWidget):
     def _ao_terminar_youtube(self):
         """Com os dados todos, reordena por visualizações, se você ainda não
         arrumou a ordem à mão nem está buscando dentro da playlist."""
-        reordenar = (self._pilha.currentIndex() == 1 and not self._reordenada and not self._busca.text().strip()
+        reordenar = (self._pilha.currentIndex() == 1 and not self._reordenada and self._filtro_visiveis is None
                      and not playlists_mod.tem_ordem(self._playlist_atual))
         if reordenar:
             self._tabela.reordenar(mixes_mod.faixas_de(self._playlist_atual))
@@ -307,7 +354,8 @@ class ViewPlaylists(QWidget):
         seguida - "n ta seguindo a playlist")."""
         origem = f"playlist:{self._playlist_atual}"
         if self._ao_tocar_lista is not None:
-            self._ao_tocar_lista(self._tabela.faixas()[linha:], origem)
+            # Com gênero ou década escolhidos, a fila leva só eles.
+            self._ao_tocar_lista([f for f in self._tabela.faixas()[linha:] if self._no_grupo(f)], origem)
             return
         self._ao_tocar(faixa["titulo"], faixa["artista"], origem=origem)
 

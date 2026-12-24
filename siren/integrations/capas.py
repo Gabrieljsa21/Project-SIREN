@@ -143,6 +143,27 @@ def _artista_deezer(nome):
     return next((r for r in resultados if _normalizar(r.get("name")) == alvo), None)
 
 
+def buscar_artistas(texto, limite=18):
+    """Busca de artistas: `{"id", "nome", "foto"}` (`foto` é a URL). `None`
+    sem rede."""
+    resultados = _buscar("/search/artist", {"q": texto, "limit": limite})
+    if resultados is None:
+        return None
+    return [{"id": r["id"], "nome": r["name"], "foto": r.get("picture_big") or r.get("picture_medium")}
+            for r in resultados if r.get("name")]
+
+
+def buscar_albuns(texto, limite=24):
+    """Busca de álbuns: `{"id", "titulo", "artista", "tipo", "ano", "capa"}`.
+    `None` sem rede. O Deezer não manda o ano na busca."""
+    resultados = _buscar("/search/album", {"q": texto, "limit": limite})
+    if resultados is None:
+        return None
+    return [{"id": r["id"], "titulo": r["title"], "artista": (r.get("artist") or {}).get("name") or "",
+             "tipo": r.get("record_type") or "album", "ano": None, "capa": r.get("cover_big") or r.get("cover_medium")}
+            for r in resultados if r.get("title")]
+
+
 TIPOS_LANCAMENTO = {"album": "Álbum", "ep": "EP", "single": "Single", "compile": "Coletânea"}
 
 

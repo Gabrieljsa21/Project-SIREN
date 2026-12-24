@@ -50,8 +50,9 @@ def test_tocando_vira_pausar_e_curtida_fica_preenchida():
     assert {b[0]: b for b in _estado(voto="negativo")}[mod.CURTIR][1] == "coracao"
 
 
-def test_sem_musica_tudo_apagado():
-    assert not any(habilitado for *_, habilitado in _estado(faixa=False, tocando=True, voto="positivo"))
+def test_sem_musica_so_tocar_funciona():
+    botoes = _estado(faixa=False, tocando=True, voto="positivo")
+    assert [b[0] for b in botoes if b[3]] == [mod.TOCAR]
 
 
 @pytest.fixture
@@ -109,12 +110,14 @@ def test_cliques_chamam_as_acoes_do_player(miniatura):
     assert ctrl.voto_atual is None
 
 
-def test_clique_sem_musica_nao_inicia_o_caos(miniatura, monkeypatch):
+def test_tocar_sem_musica_inicia_o_caos(miniatura, monkeypatch):
     botoes, ctrl, janela = miniatura
     pedidos = []
-    monkeypatch.setattr(ctrl, "iniciar_caos", lambda *a: pedidos.append(a))
-    _clicar(botoes, janela, mod.TOCAR)
+    monkeypatch.setattr(ctrl, "iniciar_caos", lambda semente=None: pedidos.append(semente))
+    _clicar(botoes, janela, mod.PROXIMA)
     assert pedidos == []
+    _clicar(botoes, janela, mod.TOCAR)
+    assert pedidos == [None]
 
 
 def test_estado_acompanha_o_player_e_so_envia_quando_muda(miniatura):
@@ -122,7 +125,7 @@ def test_estado_acompanha_o_player_e_so_envia_quando_muda(miniatura):
     _criar_botao_na_barra(botoes, janela)
     chamadas = _ListaFalsa.criadas[0].chamadas
     assert [nome for nome, _ in chamadas] == ["adicionar"]
-    assert all(b.dwFlags == mod._THBF_DISABLED for b in chamadas[0][1])
+    assert [b.dwFlags == mod._THBF_ENABLED for b in chamadas[0][1]] == [False, False, True, False]
     ctrl.tocar_lista(FAIXAS, "playlist:P")
     assert _dicas(botoes)[2] == "Pausar"
     assert all(b.dwFlags == mod._THBF_ENABLED and b.hIcon for b in chamadas[-1][1])

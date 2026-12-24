@@ -46,7 +46,7 @@ def test_traducao_roda_em_worker_e_descarta_resultado_de_faixa_antiga(monkeypatc
     monkeypatch.setattr(view_mod, "_TraduzirWorker", _WorkerFalso)
     monkeypatch.setattr(view_mod.traducao_mod, "traducao_disponivel", lambda: True)
 
-    view = view_mod.ViewTocandoAgora(lambda: None, _PlayerFalso())
+    view = view_mod.ViewTocandoAgora(_PlayerFalso())
     view._linhas_letra = [{"tempo_segundos": 0, "texto": "Old"}]
     view._lista_letras.addItem("Old")
     view._traduzir()

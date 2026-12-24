@@ -13,7 +13,7 @@ from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
 ALTURA_LINHA = 58
-LARGURA_MINIMA_TITULO = 260  # abaixo disso a tabela ganha barra de rolagem horizontal
+LARGURA_MINIMA_TITULO = 180  # abaixo disso a tabela ganha barra de rolagem horizontal
 
 
 class RotuloElidido(QLabel):

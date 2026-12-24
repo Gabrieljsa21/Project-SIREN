@@ -111,7 +111,7 @@ class ViewAlbuns(QWidget):
         self._busca.setPlaceholderText("Buscar álbum ou artista")
         self._busca.setClearButtonEnabled(True)
         self._busca.setFixedWidth(260)
-        self._busca.setFixedHeight(38)
+        self._busca.setFixedHeight(42)
         self._busca.addAction(icones.icone("busca", styles.COR_TEXTO, 16), QLineEdit.LeadingPosition)
         self._busca.textChanged.connect(self._filtrar)
 

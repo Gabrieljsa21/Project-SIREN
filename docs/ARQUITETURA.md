@@ -63,6 +63,16 @@ Nenhum recurso pesado (Acrylic, biblioteca, fila, letras sincronizadas) entra no
 
 `playback/controlador.py` (`ControladorReproducao`, um `QObject` sem interface) concentra fila, Caos com fila, aleatório e repetir, votos, capa, retomada da última faixa e eventos para o LOKI. As duas janelas só chamam métodos e reagem a sinais. Antes, a lógica vivia dentro da janela do Completo e o Leve tinha uma cópia mais pobre.
 
+Caos pelo botão do player (0.22.0): `alternar_caos` guarda a fila, mantém a música atual e troca o resto por faixas sem voto; desligar devolve a fila guardada. O ECHO já evita as votadas, e o `_CaosWorker` confere de novo pela chave que ignora grafia, porque a mesma música pode ter sido votada com outro título. `alternar_play_pause` sem faixa segue a fila e, com ela vazia, o Caos; se o ECHO não responde, `_tocar_sem_echo` sorteia as curtidas ou usa o histórico, sem imitar recomendação.
+
+Som (0.22.0): `player.definir_saida` e `definir_equalizador` mexem só no MPV (`audio-device` e um filtro `lavfi`). O equalizador reduz o volume pelo maior ganho antes de aplicar as faixas, para não distorcer, e zerado sai da cadeia de áudio.
+
+## Encerramento
+
+Depois que a janela fecha, `siren/main.py` termina o processo com `TerminateProcess` (0.22.0). Nesse ponto a sessão está salva e o MPV desligado, e o que resta são threads presas na rede (capas, busca, votos). Deixar o Python desmontar os objetos do Qt com elas vivas derrubava o processo e deixava o auxiliar do yt-dlp órfão; o `os._exit` também caía, porque avisa cada DLL. Antes de sair, o SIREN grava o cache de faixas, encerra os auxiliares e fecha o log. O que precisar ser salvo ao fechar entra no `closeEvent` ou em `_encerrar_processo`, nunca num `atexit`.
+
+Pelo mesmo motivo, capa pedida para um cartão avulso (`carregar_capa`) chega por uma ponte única, `_EntregaCapas`: a thread guarda só o número do pedido, sem referência a widget, e a entrega confere com `isValid` se ele ainda existe. Conectar função Python ao sinal `destroyed` corrompia a memória.
+
 ## Troca de modo sem parar a música
 
 `ui/mode_switch.py` e `core/sessao.py`. Tocando, a janela que sai segue tocando e grava a posição várias vezes por segundo. A nova carrega o áudio, começa na posição mais recente e avisa por `data/troca_de_modo.json`. Só então a antiga fecha. Se a nova não abrir em 30 segundos, a música continua na antiga. Parada, a janela fecha na hora e a nova retoma a faixa pausada.
@@ -142,11 +152,15 @@ Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem
 
 ## Botões na prévia da barra de tarefas
 
-`ui/botoes_miniatura.py` (0.21.0) usa o `ITaskbarList3` do Windows por `ctypes`, sem dependência nova, e serve às duas janelas. O Explorer manda `TaskbarButtonCreated` sempre que cria o botão da janela (abertura, janela escondida e reaberta, Explorer reiniciado), e os botões são postos ali com um `ITaskbarList3` novo, porque o antigo aponta para o Explorer que fechou. O clique chega como `WM_COMMAND` num filtro nativo e chama a mesma ação do controlador; o estado sai de `estado_dos_botoes`, e só vai ao Windows quando muda. O Qt mostra ao filtro duas vezes a mesma mensagem postada, então a criação passa por um timer que junta as duas. O Windows não escurece o ícone de um botão desligado: sem música, os ícones são desenhados em cinza. A cor segue `SystemUsesLightTheme`, o tema da barra, que pode ser diferente do tema dos aplicativos.
+`ui/botoes_miniatura.py` (0.21.0) usa o `ITaskbarList3` do Windows por `ctypes`, sem dependência nova, e serve às duas janelas. O Explorer manda `TaskbarButtonCreated` sempre que cria o botão da janela (abertura, janela escondida e reaberta, Explorer reiniciado), e os botões são postos ali com um `ITaskbarList3` novo, porque o antigo aponta para o Explorer que fechou. O clique chega como `WM_COMMAND` num filtro nativo e chama a mesma ação do controlador; o estado sai de `estado_dos_botoes`, e só vai ao Windows quando muda. O Qt mostra ao filtro duas vezes a mesma mensagem postada, então a criação passa por um timer que junta as duas. O Windows não escurece o ícone de um botão desligado: sem música, os ícones são desenhados em cinza, menos o Tocar, que liga o Caos. A cor segue `SystemUsesLightTheme`, o tema da barra, que pode ser diferente do tema dos aplicativos.
 
 ## Estado do ECHO no Início
 
 Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 90 dias o que já mostrou, e fica vazia com o ECHO funcionando. O worker do Início confere `/status` quando nada vem. Se o ECHO estava fora, a leitura de votos seguinte (a cada 15 s na abertura, depois a cada 3 min) atualiza o indicador da sidebar, que manda o Início consultar de novo.
+
+## Fileiras do Início
+
+`ui/full/carrossel.py` (0.22.0) serve a todas as fileiras: calcula quantos cartões cabem, anda uma página pelas setas e só os mixes giram sozinhos. O giro é a única animação contínua da tela, dura meio segundo a cada 9 e não roda com a janela minimizada, fora da tela ou com o mouse em cima.
 
 ## Janela do Completo
 

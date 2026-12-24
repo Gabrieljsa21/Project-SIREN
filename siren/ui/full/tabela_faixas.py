@@ -26,11 +26,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QDrag, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QCursor, QDrag, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QHBoxLayout, QHeaderView, QMenu, QPushButton,
     QTableWidget, QTableWidgetItem, QWidget,
 )
+
+from shiboken6 import isValid
 
 from siren.core import cache_faixas as cache_mod
 from siren.core import config as config_mod
@@ -55,6 +57,8 @@ COLUNAS_YOUTUBE = ("visualizacoes", "data", "curtidas")
 COLUNAS_ECHO = ("album", "duracao")
 A_DIREITA = ("visualizacoes", "curtidas", "duracao")
 LARGURA_NUMERO = 44
+APERTO_MAXIMO = 0.7
+ALTURA_SEPARADOR = 46
 YOUTUBE_PARALELAS = 4
 LADO_BOTAO = 34
 DICA_COLUNAS = "Colunas (também no clique direito do cabeçalho)"
@@ -454,6 +458,59 @@ def _pedir_capa(chave, faixa, entregar, parar):
     _fila_capas.put((chave, faixa))
 
 
+class _EntregaCapas(QObject):
+    """Leva as capas das threads até a interface. Uma só, para o app todo, e
+    a thread guarda apenas o número do pedido: soltar numa thread a última
+    referência a um objeto do Qt o destrói fora da interface. O widget pode
+    sumir antes da capa; isso se vê na entrega, com `isValid`: conectar
+    função Python ao sinal `destroyed` derrubava o processo (2026-12-24)."""
+
+    _chegou = Signal(int, bytes)
+
+    def __init__(self):
+        super().__init__()
+        self._pedidos = {}
+        self._ultimo = 0
+        self._chegou.connect(self._entregar, Qt.QueuedConnection)
+
+    def registrar(self, dono, ao_chegar):
+        self._ultimo += 1
+        self._pedidos[self._ultimo] = (dono, ao_chegar)
+        return self._ultimo
+
+    def enviar(self, numero, dados):
+        self._chegou.emit(numero, dados)
+
+    def _entregar(self, numero, dados):
+        dono, ao_chegar = self._pedidos.pop(numero)
+        if isValid(dono):
+            ao_chegar(dados)
+
+
+_entrega_capas = None
+
+
+def carregar_capa(dono, faixa, ao_chegar):
+    """Capa da faixa para um widget avulso (cartão, tela do player):
+    `ao_chegar(bytes)` na hora, se já estiver na memória, ou quando chegar.
+    `dono`: o widget; destruído, o pedido é esquecido."""
+    chave = chave_faixa(faixa)
+    if chave in _capas_memoria:
+        ao_chegar(_capas_memoria[chave])
+        return
+    global _entrega_capas
+    if _entrega_capas is None:
+        _entrega_capas = _EntregaCapas()
+    entrega = _entrega_capas
+    numero = entrega.registrar(dono, ao_chegar)
+    _pedir_capa(chave, faixa, lambda _chave, dados: entrega.enviar(numero, dados), threading.Event())
+
+
+def separador(texto):
+    """Linha de título entre as faixas ("Hoje", "Ontem"), para `mostrar`."""
+    return {"separador": texto, "titulo": "", "artista": ""}
+
+
 class TabelaFaixas(_TabelaArrastavel):
     """`chave_config`: onde a escolha de colunas fica salva. `disponiveis` e
     `padrao`: colunas de `COLUNAS` que a tela oferece e as que vêm ligadas.
@@ -616,27 +673,36 @@ class TabelaFaixas(_TabelaArrastavel):
 
     def _ajustar_larguras(self):
         """Título fica com o que sobra, nunca menos que
-        `LARGURA_MINIMA_TITULO`: com colunas demais aparece rolagem
-        horizontal em vez de uma coluna invadir a outra."""
+        `LARGURA_MINIMA_TITULO`. Em janela estreita as colunas opcionais do
+        meio cedem até `APERTO_MAXIMO`; só com colunas demais aparece
+        rolagem horizontal."""
         colunas = self.colunas()
         if self.columnCount() != len(colunas):
             return
         disponivel = self.viewport().width()
         if self.verticalScrollBar().isVisible():
             disponivel = self.width() - self.verticalScrollBar().width() - 2
-        soma = 0
+        larguras = {c: self._largura(c) for c in colunas if c != "titulo"}
+        # A última fica inteira: o botão Colunas mora no cabeçalho dela.
+        flexiveis = [c for c in colunas[:-1] if c in COLUNAS]
+        falta = sum(larguras.values()) + faixas_ui.LARGURA_MINIMA_TITULO - disponivel
+        if falta > 0 and flexiveis:
+            total = sum(larguras[c] for c in flexiveis)
+            fator = max(APERTO_MAXIMO, (total - falta) / total)
+            larguras.update({c: int(larguras[c] * fator) for c in flexiveis})
         for indice, coluna in enumerate(colunas):
             if coluna != "titulo":
-                self.setColumnWidth(indice, self._largura(coluna))
-                soma += self._largura(coluna)
+                self.setColumnWidth(indice, larguras[coluna])
+        soma = sum(larguras.values())
         self.setColumnWidth(1, max(faixas_ui.LARGURA_MINIMA_TITULO, disponivel - soma))
 
     # ---------------- conteúdo ----------------
 
     def mostrar(self, faixas):
-        """Troca as faixas e busca o que falta delas."""
+        """Troca as faixas e busca o que falta delas. Pode ter linhas de
+        `separador`, que somem quando você ordena por uma coluna."""
         self._faixas_originais = list(faixas)
-        self._posicoes = {id(f): i for i, f in enumerate(self._faixas_originais)}
+        self._posicoes = {id(f): i for i, f in enumerate(f for f in self._faixas_originais if "separador" not in f)}
         self._aplicar_ordem()
         self._montar()
         self._buscar_dados()
@@ -655,7 +721,8 @@ class TabelaFaixas(_TabelaArrastavel):
         return list(self._faixas)
 
     def faixa(self, linha):
-        return self._faixas[linha] if 0 <= linha < len(self._faixas) else None
+        faixa = self._faixas[linha] if 0 <= linha < len(self._faixas) else None
+        return None if faixa is None or "separador" in faixa else faixa
 
     def faixa_selecionada(self):
         return self.faixa(self.currentRow())
@@ -664,6 +731,7 @@ class TabelaFaixas(_TabelaArrastavel):
         faixas = list(getattr(self, "_faixas_originais", []))
         if self._ordem is not None and self._ordem[0] != "numero":
             coluna, crescente = self._ordem
+            faixas = [f for f in faixas if "separador" not in f]
             com_valor = [f for f in faixas if valor(coluna, f) is not None]
             sem_valor = [f for f in faixas if valor(coluna, f) is None]
             com_valor.sort(key=lambda f: valor(coluna, f), reverse=not crescente)
@@ -689,12 +757,16 @@ class TabelaFaixas(_TabelaArrastavel):
     def _montar(self):
         # Zera antes: `setItem` não tira um widget de célula antigo.
         self.clearContents()
+        self.clearSpans()
         self.setRowCount(0)
         self._criadas = set()
         self._configurar_colunas()
         self.setRowCount(len(self._faixas))
         cor_fraca = QColor(styles.COR_TEXTO_FRACO)
         for linha, faixa in enumerate(self._faixas):
+            if "separador" in faixa:
+                self._montar_separador(linha, faixa["separador"])
+                continue
             for indice, coluna in enumerate(self.colunas()):
                 if coluna in ("titulo", "acoes"):
                     self.setItem(linha, indice, QTableWidgetItem(""))
@@ -711,6 +783,19 @@ class TabelaFaixas(_TabelaArrastavel):
         self._ajustar_larguras()
         QTimer.singleShot(0, self._criar_visiveis)
 
+    def _montar_separador(self, linha, texto_linha):
+        item = QTableWidgetItem(texto_linha)
+        item.setFlags(Qt.NoItemFlags)
+        fonte = QFont(self.font())
+        fonte.setPixelSize(15)
+        fonte.setBold(True)
+        item.setFont(fonte)
+        item.setForeground(QColor(styles.COR_TEXTO))
+        item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.setItem(linha, 0, item)
+        self.setSpan(linha, 0, 1, self.columnCount())
+        self.setRowHeight(linha, ALTURA_SEPARADOR)
+
     def _texto(self, coluna, faixa, linha):
         if coluna == "numero":
             return str(self._posicoes.get(id(faixa), linha) + 1)
@@ -721,7 +806,7 @@ class TabelaFaixas(_TabelaArrastavel):
         """Refaz as células de texto (todas, ou só as da faixa `chave`)."""
         colunas = self.colunas()
         for linha, faixa in enumerate(self._faixas):
-            if chave is not None and chave_faixa(faixa) != chave:
+            if "separador" in faixa or (chave is not None and chave_faixa(faixa) != chave):
                 continue
             for indice, coluna in enumerate(colunas):
                 if coluna not in ("numero", "titulo", "acoes") and self.item(linha, indice) is not None:
@@ -747,6 +832,8 @@ class TabelaFaixas(_TabelaArrastavel):
             if linha in self._criadas or self.isRowHidden(linha):
                 continue
             faixa = self._faixas[linha]
+            if "separador" in faixa:
+                continue
             if callable(self._marcar_puladas):
                 pulada = self._marcar_puladas(faixa)
             else:
@@ -790,9 +877,10 @@ class TabelaFaixas(_TabelaArrastavel):
         self._youtube_feitos = self._youtube_total = 0
         self._echo_rodando = False
         mostrar_youtube = any(c in self._colunas for c in COLUNAS_YOUTUBE)
+        faixas = [f for f in self._faixas if "separador" not in f]
         if self._modo_youtube == "sempre" or (self._modo_youtube == "colunas" and mostrar_youtube):
             pendentes = {}
-            for faixa in self._faixas:
+            for faixa in faixas:
                 if cache_mod.precisa_youtube(faixa["titulo"], faixa["artista"]):
                     pendentes.setdefault(chave_faixa(faixa), faixa)
             self._youtube_pendentes = set(pendentes)
@@ -805,7 +893,7 @@ class TabelaFaixas(_TabelaArrastavel):
                 self.atualizar_textos()
         if any(c in self._colunas for c in COLUNAS_ECHO):
             vistas, pendentes = set(), []
-            for faixa in self._faixas:
+            for faixa in faixas:
                 chave = (faixa["titulo"], faixa["artista"])
                 if chave not in vistas and cache_mod.precisa_consultar(*chave):
                     vistas.add(chave)
