@@ -23,9 +23,9 @@ from siren.ui.full.widgets import PainelAcoesFaixa
 COLUNAS_PLAYLIST = ("album", "visualizacoes", "data", "curtidas", "duracao")
 PADRAO_PLAYLIST = ("visualizacoes", "data", "curtidas", "duracao")
 LARGURA_ACOES = 90
-DICA_SEM_CURTIDAS = "Toca só faixas que você ainda não votou, no estilo deste mix. Quem sugere é o ECHO."
-DICA_MAIS_VISTAS = "Volta à ordem padrão: mais visualizações no YouTube primeiro."
-DICA_MIXES = "Montados sozinhos com Músicas Curtidas, por gênero, década e artista. Mudam quando as curtidas mudam."
+DICA_SEM_CURTIDAS = "# Sem curtidas\nToca só faixas em que você ainda não votou, no estilo deste mix. Quem sugere é o ECHO."
+DICA_MAIS_VISTAS = "Mais vistas\nVolta à ordem padrão: mais visualizações no YouTube primeiro."
+DICA_MIXES = "# Mixes\nMontados com as Músicas Curtidas, por gênero, década e artista. Mudam junto com elas."
 
 
 def _normalizar(texto):

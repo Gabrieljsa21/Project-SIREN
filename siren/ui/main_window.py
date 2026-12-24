@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from siren.core import config as config_mod
 from siren.core import sessao as sessao_mod
 from siren.playback.controlador import ControladorReproducao, formatar_tempo
-from siren.ui import mode_switch, vidro
+from siren.ui import dica, mode_switch, vidro
 from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import arte, icones, styles
 from siren.ui.full.faixas import icone_curtir, icone_nao_curtir
@@ -334,7 +334,7 @@ class MainWindow(QWidget):
         textos.setSpacing(0)
         textos.addWidget(self._titulo)
         textos.addWidget(self._artista)
-        self._botao_curtir = _botao("coracao", "Curtir (adiciona em Músicas Curtidas)", 36, 22)
+        self._botao_curtir = _botao("coracao", "Curtir\nGuarda em Músicas Curtidas.", 36, 22)
         self._botao_curtir.setCheckable(True)
         self._botao_curtir.setIcon(icone_curtir(22, "#ffffff"))
         self._botao_curtir.clicked.connect(self._ao_clicar_curtir)
@@ -442,7 +442,7 @@ class MainWindow(QWidget):
         curtida = voto == "positivo"
         self._botao_curtir.setChecked(curtida)
         self._botao_nao_curtir.setChecked(voto == "negativo")
-        self._botao_curtir.setToolTip("Em Músicas Curtidas" if curtida else "Curtir (adiciona em Músicas Curtidas)")
+        self._botao_curtir.setToolTip("Em Músicas Curtidas" if curtida else "Curtir\nGuarda em Músicas Curtidas.")
 
     def _atualizar_modos(self):
         aleatorio, repetir = self._ctrl.aleatorio, self._ctrl.repetir
@@ -450,11 +450,11 @@ class MainWindow(QWidget):
         self._botao_aleatorio.setToolTip("Aleatório: ligado" if aleatorio else "Aleatório: desligado")
         self._botao_repetir.setIcon(icones.icone("repetir_um" if repetir == "faixa" else "repetir",
                                                  styles.COR_ACCENT_CLARO if repetir != "desligado" else "#ffffff", 18))
-        self._botao_repetir.setToolTip({"desligado": "Repetir: desligado", "fila": "Repetir: fila", "faixa": "Repetir: esta música"}[repetir])
+        self._botao_repetir.setToolTip({"desligado": "Repetir: desligado", "fila": "Repetir: fila\nCada música que termina volta para o fim da fila.", "faixa": "Repetir: esta música"}[repetir])
 
     def _atualizar_caos(self, ativo):
         self._botao_caos.setIcon(icones.icone("dado", styles.COR_ACCENT_CLARO if ativo else "#ffffff", 19))
-        self._botao_caos.setToolTip("Caos: ligado (só músicas sem voto)" if ativo else "Caos: desligado")
+        self._botao_caos.setToolTip("Caos: ligado\nSó músicas em que você ainda não votou." if ativo else "Caos: desligado\nLigado, troca a fila por músicas em que você ainda não votou.")
 
     # ---------------- volume ----------------
 
@@ -530,5 +530,6 @@ class MainWindow(QWidget):
 
 def criar_aplicacao():
     app = QApplication.instance() or QApplication([])
+    dica.instalar()
     janela = MainWindow()
     return app, janela

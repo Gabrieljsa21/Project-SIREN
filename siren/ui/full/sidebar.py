@@ -282,7 +282,7 @@ class Sidebar(PainelVidro):
         for nome, botao in self._botoes_colecao.items():
             quantidade = len(playlists_mod.obter_faixas(nome))
             botao.definir_contador(quantidade)
-            botao.setToolTip(f"{nome} · {quantidade} músicas")
+            botao.setToolTip(f"# {nome}\n{quantidade} músicas")
         self._lista_biblioteca.clear()
         for playlist in playlists_mod.listar():
             if playlist["nome"] in automaticas:

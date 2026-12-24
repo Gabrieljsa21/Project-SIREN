@@ -33,11 +33,13 @@ from siren.integrations import echo_client, gaia_textos, spotify_publico
 from siren.ui.full import icones, styles
 
 INFO_RETROSPECTIVA = (
-    "Feita do histórico local do SIREN. Conta como ouvida a faixa que passou de 30 s; "
-    "o ranking segue o tempo ouvido. Minutos de antes da versão 0.6.0 são estimados. "
-    "Rankings contam só o que você escolheu ou curtiu; o Caos entra nos minutos. "
-    "Canais de AMV ficam fora do ranking de artistas. Fotos, capas, álbuns, anos e o gêmeo vêm do Deezer; "
-    "gêneros, do ECHO; ouvintes mensais, das páginas públicas do Spotify; paradas, do kworb.net; o livro, da GAIA."
+    "# Retrospectiva\nFeita do histórico do SIREN. A ordem segue o tempo ouvido.\n"
+    "- Conta: faixa ouvida por mais de 30 s\n"
+    "- Rankings: só o que você escolheu ou curtiu\n"
+    "- Caos: entra só nos minutos\n"
+    "- AMV: canais fora do ranking de artistas\n"
+    "- Estimado: minutos de antes da versão 0.6.0\n"
+    "- Fontes: Deezer, ECHO, Spotify, kworb.net e GAIA"
 )
 TOP_PARA_TOCAR = 50
 LARGURA_CONTEUDO = 760  # pixels lógicos; o resto do palco fica para o fundo
@@ -72,8 +74,8 @@ OPCOES_QUIZ = 4
 FAIXAS_NO_RECIBO = 5
 ARTISTAS_COM_OUVINTES = 5
 INFO_IDADE = (
-    "O gosto musical se forma por volta dos 17 anos. Quem ouve música lançada em média em X "
-    "ouve como alguém que tinha 17 anos em X."
+    "# Idade musical\nO gosto se forma por volta dos 17 anos. Se as suas músicas são, em média, do ano X, "
+    "você ouve como quem tinha 17 anos em X."
 )
 ESTILO_OPCAO = (
     "QPushButton {{ background: {fundo}; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;"

@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+### Alterado
+
+- **Dicas no balão do ecossistema** (componente `dica-qt` v3, da GAIA), nos dois modos: título em dourado, texto que quebra em até 360 px e seta apontando para o botão. Todos os textos foram revistos; a dica da Retrospectiva virou lista e a do Caos diz o que ele faz também quando desligado. Pedido do usuário: "vamos fazer o msm com essas dicas para levar aos outros projetos".
+
 ## [0.22.0] - 2026-12-24
 
 ### Adicionado
