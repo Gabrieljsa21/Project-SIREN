@@ -313,6 +313,8 @@ class GradeCartoes(QWidget):
             self._grade.removeWidget(cartao)
             cartao.deleteLater()
         self._cartoes = cartoes
+        for cartao in cartoes:
+            cartao.setParent(self)  # mostrar sem pai abriria uma janela por cartão
         self.recolhida = True
         self._colunas = 0
         self._arrumar()

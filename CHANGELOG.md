@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-24
+
+### Corrigido
+
+- **Janelinhas piscando:** ao abrir Álbuns, a página de um artista ou a busca por artistas e álbuns, cada cartão aparecia por um instante como uma janela própria do Windows. O mesmo acontecia com as capas do slide de álbuns da Retrospectiva.
+
 ## [0.29.0] - 2026-12-24
 
 ### Mudado

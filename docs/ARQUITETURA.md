@@ -196,6 +196,7 @@ Painel que abre por um botão herda de `paineis.PainelFlutuante`, que pinta o pr
 
 Decisões de interface que já deram problema:
 
+- Widget só é mostrado (`show`, `setVisible(True)`) depois de ter pai: sem pai, ele vira uma janela do Windows e pisca na tela. `tests/test_janelas_soltas.py` vigia as telas em que isso aconteceu. Teste de tela roda com `QT_QPA_PLATFORM=offscreen`.
 - `rgba()` no QSS usa alfa de 0 a 1, não de 0 a 255. Para o clique atravessar o espaço vazio, o fundo usa `rgba(0, 0, 0, 0.004)` e a janela de topo recebe `Qt.WA_StyledBackground` (`chrome.py::configurar_janela_vidro_fosco`).
 - A janela translúcida vem desligada (`janela_translucida`): o fundo pintado já é cerca de 97% opaco e a translucidez deixava cada quadro de animação cerca de 5 vezes mais caro.
 - Os efeitos contínuos (reflexo da lua, cáusticas) só rodam com a janela em foco e música tocando.
