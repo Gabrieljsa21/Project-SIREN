@@ -1,9 +1,5 @@
 # -*- coding: utf-8 -*-
 """Rádio do mix, dados do YouTube nas playlists e ordem salva (0.14.0)."""
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from PySide6.QtWidgets import QApplication
 
 from siren.core import cache_faixas as cache_mod

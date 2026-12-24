@@ -2,11 +2,8 @@
 """Botões da prévia da barra de tarefas: estado, comandos e mensagens do
 Windows, com o Explorer trocado por uma lista falsa."""
 import ctypes
-import os
 import sys
 from ctypes import wintypes
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtWidgets import QWidget

@@ -1,9 +1,5 @@
 # -*- coding: utf-8 -*-
 """Início: aviso do ECHO e título dos cartões."""
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 from siren.ui.full.views import inicio as mod

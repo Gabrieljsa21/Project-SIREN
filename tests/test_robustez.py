@@ -6,8 +6,6 @@ import os
 import threading
 import time
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from PySide6.QtWidgets import QApplication
 
 from siren.core import arquivos as arquivos_mod
