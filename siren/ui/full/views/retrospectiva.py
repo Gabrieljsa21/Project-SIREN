@@ -875,7 +875,6 @@ class ViewRetrospectiva(QWidget):
                              quebra=False, display=True)
             numero.setFixedWidth(40)
             capa = _Imagem(52, redondo=False)
-            capa.definir(capas.get((album["faixa"]["titulo"], album["faixa"]["artista"])))
             textos = QVBoxLayout()
             textos.setSpacing(0)
             textos.addWidget(_rotulo(album["album"], 19, 700, quebra=False))
@@ -885,6 +884,8 @@ class ViewRetrospectiva(QWidget):
             linha.addWidget(capa)
             linha.addLayout(textos, stretch=1)
             layout.addLayout(linha)
+            # Só depois de entrar na tela: mostrada sem pai, a capa abriria uma janela.
+            capa.definir(capas.get((album["faixa"]["titulo"], album["faixa"]["artista"])))
             layout.addSpacing(6)
         return tela
 
