@@ -11,15 +11,24 @@ from siren.playback.controlador import formatar_tempo
 from siren.ui.full import arte, icones, neon, styles
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full.paineis import PainelVidro, botao_icone, botao_texto_icone
+from siren.ui.full.som import PainelSom
 
 LADO_CAPA_PLAYER = 64
 LARGURA_MAX_CENTRO = 720  # controles + linha do tempo, igual ao limite do Spotify
 LARGURA_MIN_CENTRO = 320
-LARGURA_MIN_CENTRO_COMPACTO = 250
+LARGURA_TEXTO = 210
+LARGURA_TEXTO_COMPACTO = 120
+LARGURA_MIN_CENTRO_COMPACTO = 235
 DICA_REPETIR = {
     "desligado": "Repetir: desligado",
     "fila": "Repetir: fila (cada música que termina volta para o fim da fila)",
     "faixa": "Repetir: esta música",
+}
+
+
+DICA_CAOS = {
+    True: "Caos: ligado (só músicas sem voto)",
+    False: "Caos: desligado",
 }
 
 
@@ -52,6 +61,15 @@ class _BotaoModo(QPushButton):
         pintor.drawEllipse(QPointF(self.width() / 2, self.height() - 3), 2, 2)
 
 
+class _Capa(QLabel):
+    clicada = Signal()
+
+    def mouseReleaseEvent(self, evento):
+        if evento.button() == Qt.LeftButton and self.rect().contains(evento.position().toPoint()):
+            self.clicada.emit()
+        super().mouseReleaseEvent(evento)
+
+
 class _SliderSeek(QSlider):
     """QSlider cujo clique pula exatamente para o ponto apontado."""
 
@@ -70,19 +88,23 @@ class _SliderSeek(QSlider):
 
 class BarraPlayer(PainelVidro):
     """`ctrl`: o `ControladorReproducao` da janela. `ao_mudar_view(chave)`:
-    Letras e Fila. `ao_abrir_artista(nome)`: clique no artista."""
+    capa, Letras e Fila. `ao_abrir_artista(nome)`: clique no artista."""
 
     def __init__(self, ctrl, *, ao_mudar_view, ao_abrir_artista, parent=None):
         super().__init__(parent)
         self._ctrl = ctrl
         self._compacto = False
+        self._titulo = "Nenhuma faixa"
         self.setObjectName("playerBar")
         self.setFixedHeight(100)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(18, 10, 22, 10)
         layout.setSpacing(14)
 
-        self._capa = QLabel()
+        self._capa = _Capa()
+        self._capa.setCursor(Qt.PointingHandCursor)
+        self._capa.setToolTip("Expandir")
+        self._capa.clicada.connect(lambda: ao_mudar_view("now"))
         self._capa.setObjectName("capaPlayer")
         self._capa.setAlignment(Qt.AlignCenter)
         self._capa.setFixedSize(LADO_CAPA_PLAYER, LADO_CAPA_PLAYER)
@@ -103,7 +125,7 @@ class BarraPlayer(PainelVidro):
         bloco_texto.addStretch()
         self._area_texto = QWidget()
         self._area_texto.setLayout(bloco_texto)
-        self._area_texto.setFixedWidth(210)
+        self._area_texto.setFixedWidth(LARGURA_TEXTO)
 
         self._botao_like = botao_icone(
             "coracao", "botaoLike", 38, 18, cor=styles.COR_TEXTO_FRACO, cor_ativa=styles.COR_LIKE, dica="Curtir",
@@ -119,6 +141,13 @@ class BarraPlayer(PainelVidro):
         self._botao_dislike.setCheckable(True)
         self._botao_dislike.setIcon(faixas_ui.icone_nao_curtir(17))
         self._botao_dislike.clicked.connect(ctrl.nao_curtir)
+
+        self._botao_caos = botao_icone(
+            "dado", "botaoCaosPlayer", 38, 18, cor=styles.COR_TEXTO_FRACO, cor_ativa=styles.COR_ACCENT_CLARO,
+        )
+        self._botao_caos.setCheckable(True)
+        self._botao_caos.clicked.connect(ctrl.alternar_caos)
+        self._ao_mudar_caos(ctrl.caos_ativo)
 
         botao_anterior = botao_icone("anterior", "botaoIcone", 40, 20, dica="Anterior")
         botao_anterior.clicked.connect(ctrl.anterior)
@@ -188,13 +217,16 @@ class BarraPlayer(PainelVidro):
         # área central tinha largura máxima e a sobra esticava Letras/Fila.
         for botao in (botao_letras, botao_fila):
             botao.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        for botao in (botao_letras, botao_fila, self._botao_like, self._botao_dislike):
+        for botao in (botao_letras, botao_fila, self._botao_like, self._botao_dislike, self._botao_caos):
             neon.aplicar(botao, raio=20, alpha=130)
 
         separador = QFrame()
         separador.setObjectName("separadorVertical")
         separador.setFixedSize(1, 30)
 
+        self._painel_som = PainelSom(ctrl, self)
+        botao_som = botao_icone("equalizador", "botaoIcone", 36, 18, dica="Som")
+        botao_som.clicked.connect(lambda: self._painel_som.abrir(botao_som))
         icone_volume = QLabel()
         icone_volume.setPixmap(icones.pixmap("volume", styles.COR_TEXTO, 20))
 
@@ -209,7 +241,7 @@ class BarraPlayer(PainelVidro):
         linha_esquerda.setContentsMargins(0, 0, 0, 0)
         linha_esquerda.setSpacing(14)
         self._linha_esquerda = linha_esquerda
-        for widget in (self._capa, self._area_texto, self._botao_like, self._botao_dislike):
+        for widget in (self._capa, self._area_texto, self._botao_like, self._botao_dislike, self._botao_caos):
             linha_esquerda.addWidget(widget)
         linha_esquerda.addStretch()
 
@@ -224,6 +256,7 @@ class BarraPlayer(PainelVidro):
         linha_direita.addSpacing(4)
         linha_direita.addWidget(separador)
         linha_direita.addSpacing(4)
+        linha_direita.addWidget(botao_som)
         linha_direita.addWidget(icone_volume)
         linha_direita.addWidget(self._slider_volume)
 
@@ -239,6 +272,7 @@ class BarraPlayer(PainelVidro):
         ctrl.voto_mudou.connect(self._ao_mudar_voto)
         ctrl.capa_mudou.connect(self._ao_mudar_capa)
         ctrl.mensagem.connect(self.mostrar_mensagem)
+        ctrl.caos_mudou.connect(self._ao_mudar_caos)
         ctrl.modos_mudaram.connect(lambda *_: self._atualizar_botoes_modo())
 
     # ---------------- layout ----------------
@@ -251,9 +285,11 @@ class BarraPlayer(PainelVidro):
         for botao, texto in self._botoes_texto.items():
             botao.setText("" if compacto else texto)
             botao.setToolTip(texto.strip() if compacto else "")
-        self._area_texto.setFixedWidth(120 if compacto else 210)
-        self._slider_volume.setFixedWidth(70 if compacto else 110)
-        espacamento = 10 if compacto else 14
+            botao.setStyleSheet("padding: 9px 10px;" if compacto else "")
+        self._area_texto.setFixedWidth(LARGURA_TEXTO_COMPACTO if compacto else LARGURA_TEXTO)
+        self._mostrar_titulo()
+        self._slider_volume.setFixedWidth(60 if compacto else 110)
+        espacamento = 6 if compacto else 14
         self._linha_esquerda.setSpacing(espacamento)
         self._linha_direita.setSpacing(espacamento)
         self._linha_controles.setSpacing(10 if compacto else 18)
@@ -282,10 +318,16 @@ class BarraPlayer(PainelVidro):
     # ---------------- estado ----------------
 
     def mostrar_mensagem(self, texto):
-        self._label_faixa.setText(texto)
+        self._titulo = texto
+        self._mostrar_titulo()
+
+    def _mostrar_titulo(self):
+        largura = self._area_texto.width() - 4
+        self._label_faixa.setText(self._label_faixa.fontMetrics().elidedText(self._titulo, Qt.ElideRight, largura))
+        self._label_faixa.setToolTip(self._titulo)
 
     def _definir_controles_habilitados(self, habilitado):
-        for botao in (self._botao_dislike, self._botao_like, self._botao_play_pause):
+        for botao in (self._botao_dislike, self._botao_like):
             botao.setEnabled(habilitado)
 
     def _mostrar_capa_padrao(self, titulo, artista):
@@ -299,12 +341,15 @@ class BarraPlayer(PainelVidro):
         )
         self._botao_repetir.definir("repetir_um" if repetir == "faixa" else "repetir", repetir != "desligado", DICA_REPETIR[repetir])
 
+    def _ao_mudar_caos(self, ativo):
+        self._botao_caos.setChecked(ativo)
+        self._botao_caos.setToolTip(DICA_CAOS[ativo])
+
     def _ao_mudar_faixa(self, faixa):
         if not faixa:
             return
         titulo, artista = faixa["titulo"], faixa["artista"]
-        self._label_faixa.setText(self._label_faixa.fontMetrics().elidedText(titulo, Qt.ElideRight, 210))
-        self._label_faixa.setToolTip(titulo)
+        self.mostrar_mensagem(titulo)
         self._label_artista.setText(artista)
         self._mostrar_capa_padrao(titulo, artista)
         self._definir_controles_habilitados(True)

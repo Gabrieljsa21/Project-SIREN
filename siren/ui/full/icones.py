@@ -21,7 +21,12 @@ _CAMINHOS = {
     "historico_seta": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
     "mais": '<path d="M12 5v14M5 12h14"/>',
     "baixar": '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
-    "lua": '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    # Lucide: "picture-in-picture-2", "dices" (uma face) e "chevron-*".
+    "miniplayer": '<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/>',
+    "dado": '<rect width="18" height="18" x="3" y="3" rx="2"/><path stroke-width="3" d="M16 8h.01M8 8h.01M8 16h.01M16 16h.01M12 12h.01"/>',
+    "chevron_esquerda": '<path d="m15 18-6-6 6-6"/>',
+    "chevron_direita": '<path d="m9 18 6-6-6-6"/>',
+    "chevron_baixo": '<path d="m6 9 6 6 6-6"/>',
     "busca": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
     "coracao": '<path d="M12 20s-7-4.4-9-9.1C1.7 7.6 4 4.5 7.3 4.5c2 0 3.4 1.1 4.7 2.8 1.3-1.7 2.7-2.8 4.7-2.8 3.3 0 5.6 3.1 4.3 6.4C19 15.6 12 20 12 20z"/>',
     "coracao_cheio": '<path fill="currentColor" d="M12 20s-7-4.4-9-9.1C1.7 7.6 4 4.5 7.3 4.5c2 0 3.4 1.1 4.7 2.8 1.3-1.7 2.7-2.8 4.7-2.8 3.3 0 5.6 3.1 4.3 6.4C19 15.6 12 20 12 20z"/>',

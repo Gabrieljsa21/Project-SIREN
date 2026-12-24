@@ -21,7 +21,7 @@ from PySide6.QtGui import (
     QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPixmap, QRadialGradient,
 )
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStackedLayout, QVBoxLayout, QWidget,
+    QComboBox, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QSpinBox, QScrollArea, QStackedLayout, QVBoxLayout, QWidget,
 )
 
 from siren.core import config as config_mod
@@ -173,10 +173,13 @@ class _ExtrasWorker(QThread):
         fotos = {nome: capas_mod.foto_artista(nome) for nome in self._artistas}
         capas = {(f["titulo"], f["artista"]): capas_mod.capa_faixa(f["titulo"], f["artista"]) for f in self._faixas}
         maiores = sorted(self._minutos, key=self._minutos.get, reverse=True)[:ARTISTAS_PARA_GENERO]
-        generos = retro_mod.top_generos(
+        # Mês: só as telas curtas, sem gêneros, álbuns, paradas e textos.
+        generos = [] if self._dados["mes"] else retro_mod.top_generos(
             {nome: self._minutos[nome] for nome in maiores}, echo_client.obter_generos(maiores),
         )
         self.pronto.emit({"fotos": fotos, "capas": capas, "generos": generos})
+        if self._dados["mes"]:
+            return
         info = {}
         for faixa in self._por_faixa:
             if self.isInterruptionRequested():
@@ -322,6 +325,9 @@ class _BarraFatia(QWidget):
         pintor.end()
 
 
+ALTURA_MINIMA_PALCO = 460  # cabe o resumo, a tela mais cheia
+
+
 class _Palco(QWidget):
     """Área das telas: pinta o fundo da tela atual e a barra de progresso."""
 
@@ -333,7 +339,7 @@ class _Palco(QWidget):
         self._fundo = FUNDOS["vazia"]
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(420)
+        self.setMinimumHeight(ALTURA_MINIMA_PALCO)
 
     def definir(self, indice, total, fundo):
         self._indice, self._total, self._fundo = indice, total, fundo
@@ -379,6 +385,22 @@ class _Palco(QWidget):
         pintor.end()
 
 
+class _RolagemPalco(QScrollArea):
+    """Janela baixa: o palco rola em vez de passar por cima das setas. O
+    `widgetResizable` do Qt daria a ele a altura preferida dos textos, bem
+    maior que a necessária, e rolaria até em janela grande."""
+
+    def __init__(self, palco):
+        super().__init__()
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setWidget(palco)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        area = self.viewport().size()
+        self.widget().resize(area.width(), max(ALTURA_MINIMA_PALCO, area.height()))
+
+
 class ViewRetrospectiva(QWidget):
     def __init__(self, ao_tocar, ao_tocar_lista, ao_playlist_criada=None):
         super().__init__()
@@ -386,6 +408,7 @@ class ViewRetrospectiva(QWidget):
         self._ao_tocar_lista = ao_tocar_lista
         self._ao_playlist_criada = ao_playlist_criada
         self._ano = None
+        self._mes = None  # 1 a 12; `None` é o ano inteiro
         self._dados = None
         self._indice = 0
         self._telas = []
@@ -412,13 +435,16 @@ class ViewRetrospectiva(QWidget):
         cabecalho.addWidget(titulo)
         cabecalho.addWidget(info)
         cabecalho.addStretch()
+        self._seletor_mes = QComboBox()
+        self._seletor_mes.activated.connect(lambda _i: self._escolher_mes(self._seletor_mes.currentData()))
+        cabecalho.addWidget(self._seletor_mes)
         cabecalho.addLayout(self._linha_anos)
         layout.addLayout(cabecalho)
 
         self._palco = _Palco(self._mudar)
         self._pilha = QStackedLayout(self._palco)
         self._pilha.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self._palco, stretch=1)
+        layout.addWidget(_RolagemPalco(self._palco), stretch=1)
 
         rodape = QHBoxLayout()
         self._botao_voltar = self._botao_seta("seta_esquerda", -1, "Voltar")
@@ -446,14 +472,15 @@ class ViewRetrospectiva(QWidget):
     def definir_ano(self, ano):
         """Abre direto num ano (o cartão da tela Início em janeiro aponta
         para o ano que acabou)."""
-        self._ano = ano
+        self._ano, self._mes = ano, None
 
     def atualizar(self):
         anos = retro_mod.anos_disponiveis()
         if self._ano not in anos:
             self._ano = anos[0] if anos else None
         self._montar_anos(anos)
-        self._dados = retro_mod.calcular(self._ano) if self._ano else None
+        self._montar_meses()
+        self._dados = retro_mod.calcular(self._ano, mes=self._mes) if self._ano else None
         self._montar_telas()
         self._carregar_extras()
 
@@ -474,8 +501,27 @@ class ViewRetrospectiva(QWidget):
             self._linha_anos.addWidget(botao)
 
     def _escolher_ano(self, ano):
-        self._ano = ano
+        self.definir_ano(ano)
         self.atualizar()
+
+    def _montar_meses(self):
+        meses = retro_mod.meses_disponiveis(self._ano) if self._ano else []
+        if self._mes not in meses:
+            self._mes = None
+        self._seletor_mes.clear()
+        self._seletor_mes.addItem("Ano todo", None)
+        for mes in meses:
+            self._seletor_mes.addItem(retro_mod.MESES[mes - 1], mes)
+        self._seletor_mes.setCurrentIndex(self._seletor_mes.findData(self._mes) if self._mes else 0)
+        self._seletor_mes.setVisible(bool(meses))
+
+    def _escolher_mes(self, mes):
+        self._mes = mes
+        self.atualizar()
+
+    def _periodo(self):
+        """"2026" ou "Dezembro de 2026"."""
+        return f"{retro_mod.MESES[self._mes - 1]} de {self._ano}" if self._mes else str(self._ano)
 
     def _montar_telas(self):
         for tela in self._telas:
@@ -486,6 +532,15 @@ class ViewRetrospectiva(QWidget):
         d = self._dados
         if not d:
             telas = [self._tela_vazia()]
+        elif self._mes:
+            telas = [self._tela_abertura(d), self._tela_minutos(d)]
+            if len(d["dias_marcantes"]) > 1:
+                telas.append(self._tela_dias(d))
+            if d["top_artistas"]:
+                telas.append(self._tela_artista(d))
+            if d["top_faixas"]:
+                telas.append(self._tela_musicas(d))
+            telas.append(self._tela_resumo(d))
         else:
             telas = [self._tela_abertura(d), self._tela_minutos(d)]
             if len(d["dias_marcantes"]) > 1:
@@ -659,6 +714,9 @@ class ViewRetrospectiva(QWidget):
         self._capas.setdefault((faixa["titulo"], faixa["artista"]), []).append(imagem)
         return imagem
 
+    def _unidade(self):
+        return "mês" if self._mes else "ano"
+
     def _tela_vazia(self):
         tela, layout = self._tela("vazia")
         texto = _rotulo("Nada tocado ainda.", 26, 700, display=True)
@@ -669,7 +727,11 @@ class ViewRetrospectiva(QWidget):
     def _tela_abertura(self, d):
         tela, layout = self._tela("abertura")
         layout.addWidget(_rotulo("Sua retrospectiva", 22, 600, styles.COR_LUAR))
-        layout.addWidget(_rotulo(str(d["ano"]), 120, 800, display=True))
+        if self._mes:
+            layout.addWidget(_rotulo(retro_mod.MESES[self._mes - 1], 92, 800, display=True))
+            layout.addWidget(_rotulo(str(d["ano"]), 30, 700, styles.COR_LUAR, display=True))
+        else:
+            layout.addWidget(_rotulo(str(d["ano"]), 120, 800, display=True))
         layout.addSpacing(10)
         inicio = retro_mod.formatar_data(d["primeira_faixa"]["data"])
         layout.addWidget(_rotulo(
@@ -703,7 +765,7 @@ class ViewRetrospectiva(QWidget):
         primeiro, *resto = d["top_artistas"]
         layout.addWidget(self._foto(primeiro["nome"], 180))
         layout.addSpacing(14)
-        layout.addWidget(_rotulo("Seu artista do ano", 22, 600, styles.COR_LUAR))
+        layout.addWidget(_rotulo(f"Seu artista do {self._unidade()}", 22, 600, styles.COR_LUAR))
         layout.addWidget(_rotulo(primeiro["nome"], 64, 800, display=True))
         layout.addWidget(_rotulo(
             f"{_horas(primeiro['minutos'])} juntos, em {primeiro['faixas']} faixas.", 18, 600, styles.COR_OURO,
@@ -716,7 +778,7 @@ class ViewRetrospectiva(QWidget):
 
     def _tela_musicas(self, d):
         tela, layout = self._tela("musicas")
-        layout.addWidget(_rotulo("Suas músicas do ano", 30, 800, display=True))
+        layout.addWidget(_rotulo(f"Suas músicas do {self._unidade()}", 30, 800, display=True))
         layout.addSpacing(14)
         for posicao, faixa in enumerate(d["top_faixas"], start=1):
             layout.addWidget(self._linha_faixa(posicao, faixa))
@@ -1090,7 +1152,7 @@ class ViewRetrospectiva(QWidget):
         topo.setSpacing(18)
         if d["top_artistas"]:
             topo.addWidget(self._foto(d["top_artistas"][0]["nome"], 72))
-        topo.addWidget(_rotulo(f"Seu {d['ano']} no SIREN", 30, 800, display=True), stretch=1)
+        topo.addWidget(_rotulo(f"Seu {self._periodo()[0].lower() + self._periodo()[1:]} no SIREN", 30, 800, display=True), stretch=1)
         layout.addLayout(topo)
         layout.addSpacing(16)
 
@@ -1114,9 +1176,10 @@ class ViewRetrospectiva(QWidget):
 
         numeros = QHBoxLayout()
         numeros.setSpacing(40)
-        for titulo, valor in (
-            ("MINUTOS", _numero(d["minutos"])), ("PERFIL", d["perfil"]), ("MÊS", d["mes_top"]["nome"]),
-        ):
+        ultimo = ("MÊS", d["mes_top"]["nome"])
+        if self._mes:
+            ultimo = ("MELHOR DIA", retro_mod.formatar_data(d["dia_recorde"]["data"]))
+        for titulo, valor in (("MINUTOS", _numero(d["minutos"])), ("PERFIL", d["perfil"]), ultimo):
             bloco = QVBoxLayout()
             bloco.setSpacing(2)
             bloco.addWidget(_rotulo(titulo, 12, 700, styles.COR_TEXTO_FRACO))
@@ -1196,14 +1259,14 @@ class ViewRetrospectiva(QWidget):
     # ---------------- ações ----------------
 
     def _tocar_top(self):
-        faixas = retro_mod.faixas_mais_tocadas(self._ano, TOP_PARA_TOCAR)
+        faixas = retro_mod.faixas_mais_tocadas(self._ano, TOP_PARA_TOCAR, mes=self._mes)
         if faixas:
             self._ao_tocar_lista(faixas, f"retrospectiva:{self._ano}")
-            self._status.setText(f"Tocando suas {len(faixas)} mais ouvidas de {self._ano}.")
+            self._status.setText(f"Tocando suas {len(faixas)} mais ouvidas de {self._periodo()}.")
 
     def _salvar_playlist(self):
-        nome = f"Top {self._ano}"
-        faixas = retro_mod.faixas_mais_tocadas(self._ano, TOP_PARA_TOCAR)
+        nome = f"Top {self._periodo()}"
+        faixas = retro_mod.faixas_mais_tocadas(self._ano, TOP_PARA_TOCAR, mes=self._mes)
         if nome not in {p["nome"] for p in playlists_mod.listar()}:
             playlists_mod.criar(nome)
         existentes = {(f["titulo"], f["artista"]) for f in playlists_mod.obter_faixas(nome)}
@@ -1226,7 +1289,7 @@ class ViewRetrospectiva(QWidget):
             self._palco.layout().activate()
             return self._palco.grab()
         finally:
-            self._palco.setMinimumSize(0, 0)
+            self._palco.setMinimumSize(0, ALTURA_MINIMA_PALCO)
             self._palco.setMaximumSize(16777215, 16777215)
             self._palco.resize(tamanho_antes)
             self._palco._total = total
@@ -1235,7 +1298,7 @@ class ViewRetrospectiva(QWidget):
     def _compartilhar(self):
         imagem = self.imagem_resumo()
         pasta = QStandardPaths.writableLocation(QStandardPaths.PicturesLocation) or os.path.expanduser("~")
-        caminho = os.path.join(pasta, f"SIREN Retrospectiva {self._ano}.png")
+        caminho = os.path.join(pasta, f"SIREN Retrospectiva {self._periodo()}.png")
         imagem.save(caminho, "PNG")
         QGuiApplication.clipboard().setPixmap(imagem)
         self._status.setText(f"Imagem copiada e salva em {caminho}.")

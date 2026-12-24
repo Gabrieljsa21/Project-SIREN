@@ -51,14 +51,15 @@ _IID_TASKBAR_LIST3 = _GUID(0xEA1AFB91, 0x9E28, 0x4B86, (ctypes.c_ubyte * 8)(0x90
 
 
 def estado_dos_botoes(faixa, tocando, voto):
-    """`[(id, ícone, dica, habilitado)]`, na ordem da miniatura."""
+    """`[(id, ícone, dica, habilitado)]`, na ordem da miniatura. Tocar vale
+    mesmo sem música: começa um Caos."""
     ativo = faixa is not None
     curtida = ativo and voto == "positivo"
     pausar = ativo and tocando
     return [
         (CURTIR, "coracao_cheio" if curtida else "coracao", "Curtir", ativo),
         (ANTERIOR, "anterior", "Anterior", ativo),
-        (TOCAR, "pause" if pausar else "play", "Pausar" if pausar else "Tocar", ativo),
+        (TOCAR, "pause" if pausar else "play", "Pausar" if pausar else "Tocar", True),
         (PROXIMA, "proximo", "Próxima", ativo),
     ]
 
@@ -151,7 +152,7 @@ class BotoesMiniatura(QAbstractNativeEventFilter):
     def clicar(self, identificador):
         """Fora do tratamento da mensagem, para não segurar o Explorer."""
         acao = self._acoes.get(identificador)
-        if acao is not None and self._ctrl.faixa_atual is not None:
+        if acao is not None and (identificador == TOCAR or self._ctrl.faixa_atual is not None):
             QTimer.singleShot(0, lambda: acao())
 
     # ---------------- estado ----------------

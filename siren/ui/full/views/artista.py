@@ -239,8 +239,9 @@ class CartaoLancamento(QFrame):
     """Capa, título e "ano · tipo" (ou `legenda`); clicar abre o álbum.
     Também é o cartão da tela Álbuns."""
 
-    def __init__(self, lancamento, ao_abrir, legenda=None, parent=None):
+    def __init__(self, lancamento, ao_abrir, legenda=None, redondo=False, parent=None):
         super().__init__(parent)
+        self._raio = LADO_CARTAO // 2 if redondo else 8  # artista tem foto redonda
         self._ao_abrir = lambda: ao_abrir(lancamento)
         self._hover = False
         self.setCursor(Qt.PointingHandCursor)
@@ -248,7 +249,7 @@ class CartaoLancamento(QFrame):
         self.setToolTip(lancamento["titulo"])
         self._capa = QLabel()
         self._capa.setFixedSize(LADO_CARTAO, LADO_CARTAO)
-        self._capa.setPixmap(arte.capa_arredondada("generico", LADO_CARTAO, 8, f"album::{lancamento['id']}"))
+        self._capa.setPixmap(arte.capa_arredondada("generico", LADO_CARTAO, self._raio, f"album::{lancamento['id']}"))
         titulo = faixas_ui.RotuloElidido(
             lancamento["titulo"], f"font-size: 14px; font-weight: 600; color: {styles.COR_TEXTO};")
         legenda = QLabel(legenda or legenda_lancamento(lancamento))
@@ -262,7 +263,7 @@ class CartaoLancamento(QFrame):
         layout.addWidget(legenda)
 
     def definir_capa(self, dados):
-        imagem = _pixmap(dados, LADO_CARTAO, 8)
+        imagem = _pixmap(dados, LADO_CARTAO, self._raio)
         if imagem is not None:
             self._capa.setPixmap(imagem)
 

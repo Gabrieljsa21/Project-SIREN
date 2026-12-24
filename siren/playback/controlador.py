@@ -25,6 +25,7 @@ Nada aqui espera a rede na thread da interface: achar o áudio de uma faixa
 próxima faixa da fila já fica resolvida enquanto a atual toca. O yt-dlp em
 si roda num processo à parte (`processo_resolver.py`): a thread só espera."""
 import os
+import random
 import re
 import threading
 import time
@@ -51,6 +52,8 @@ from siren.playback import resolver as resolver_mod
 
 TAMANHO_FILA_CAOS = 10
 MINIMO_FILA_CAOS = 4
+TENTATIVAS_POR_FAIXA_CAOS = 3  # pedidos ao ECHO por faixa, contando as já votadas que voltarem
+FAIXAS_SEM_ECHO = 50  # curtidas sorteadas quando se pede música e o ECHO não responde
 TAMANHO_FILA_RADIO = 5  # o rádio do mix confere o estilo de cada sugestão: pede menos de cada vez
 MINIMO_FILA_RADIO = 2
 PREFIXO_RADIO = "caos:"  # origem "caos:<mix>": conta como Caos na Retrospectiva
@@ -124,10 +127,12 @@ class _CaosWorker(QThread):
     faixa_pronta = Signal(int, dict)
     sem_resultado = Signal(int)
 
-    def __init__(self, geracao, semente, excluidos, quantidade, artistas_recentes, parent=None):
+    def __init__(self, geracao, semente, excluidos, quantidade, artistas_recentes, votadas=frozenset(), parent=None):
+        """`votadas`: `chave_repeticao` das faixas com voto, que nunca entram."""
         super().__init__(parent)
         self._geracao = geracao
         self._semente = semente
+        self._votadas = votadas
         self._excluidos = list(excluidos)
         self._quantidade = quantidade
         self._artistas_recentes = list(artistas_recentes)
@@ -139,7 +144,9 @@ class _CaosWorker(QThread):
     def run(self):
         atual = self._semente
         obtidas = 0
-        for _ in range(self._quantidade):
+        for _ in range(self._quantidade * TENTATIVAS_POR_FAIXA_CAOS):
+            if obtidas >= self._quantidade or self.isInterruptionRequested():
+                break
             if atual is None:
                 faixa = echo_client.sugerir_semente(excluidos=self._excluidos, penalidades_sessao=self._penalidades())
             else:
@@ -149,6 +156,8 @@ class _CaosWorker(QThread):
             if not faixa:
                 break
             self._excluidos.append(id_faixa(faixa["titulo"], faixa["artista"]))
+            if chave_repeticao(faixa["titulo"], faixa["artista"]) in self._votadas:
+                continue  # mesma música já votada, talvez escrita de outro jeito
             self._artistas_recentes.append(faixa["artista"])
             self.faixa_pronta.emit(self._geracao, {"titulo": faixa["titulo"], "artista": faixa["artista"]})
             obtidas += 1
@@ -256,6 +265,7 @@ class ControladorReproducao(QObject):
     mensagem = Signal(str)  # aviso curto pro usuário (falha ao resolver, ECHO fora do ar...)
     fila_mudou = Signal()
     modos_mudaram = Signal(bool, str)  # aleatório, repetir
+    caos_mudou = Signal(bool)  # modo Caos ligado ou desligado
     votos_mudaram = Signal()  # playlists Curtidas/Não Curtidas mudaram
     troca_concluida = Signal()  # a outra janela (outro modo) assumiu a reprodução: esta pode fechar
 
@@ -272,6 +282,7 @@ class ControladorReproducao(QObject):
         self.fila = Fila()
         self._eventos_loki = PublicadorPlayback()
         self.player.definir_volume(config_mod.obter("volume_inicial"))
+        self._aplicar_som()
         self.player.observar_fim_de_faixa(self._sinal_fim_de_faixa.emit)
         self._sinal_fim_de_faixa.connect(self._ao_fim_de_faixa)
         if hasattr(self.player, "observar_erro"):
@@ -311,6 +322,9 @@ class ControladorReproducao(QObject):
         self._geracao_caos = 0  # muda a cada Caos novo/playlist: descarta respostas atrasadas do ECHO
         self._worker_caos = None
         self.aguardando_caos = False  # usuário esperando a 1ª faixa do Caos
+        self.caos_ativo = False  # botão Caos: a fila se renova sozinha, só com faixas sem voto
+        self._trocar_fila_no_caos = False  # a fila atual só sai quando a 1ª faixa do Caos chegar
+        self._fila_antes_do_caos = []  # devolvida se o botão Caos for desligado
 
         self.aleatorio = bool(config_mod.obter("aleatorio"))
         repetir = config_mod.obter("repetir")
@@ -557,6 +571,8 @@ class ControladorReproducao(QObject):
         if not self.faixa_atual or self._retomada is not None or self._encerrado or self._pedido is not None:
             return  # nada tocando, ou outra faixa já está a caminho
         faixa = self.faixa_atual
+        if self._recuperou_faixa and not self.tocando:
+            return  # pausada (ex.: a retomada na abertura): nada começa a tocar sozinho, e o play tenta outra vez
         if self._recuperou_faixa:
             registrar(f"FAIXA falhou de novo ({motivo}), pulando: {faixa['artista']} - {faixa['titulo']}")
             self._escuta_valida = False
@@ -600,6 +616,7 @@ class ControladorReproducao(QObject):
             return
         self._geracao_caos += 1
         self.aguardando_caos = False
+        self._definir_caos(False)
         self.fila.limpar()
         for faixa in faixas[1:]:
             self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=origem)
@@ -610,6 +627,13 @@ class ControladorReproducao(QObject):
         self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=origem)
         self.fila_mudou.emit()
         self._pre_resolver_proxima()
+
+    def tocar_da_fila(self, indice):
+        """Clique numa faixa das filas compactas: ela sai da fila e toca."""
+        faixa = self.fila.remover(indice)
+        if faixa is not None:
+            self.fila_mudou.emit()
+            self.tocar_faixa(faixa["titulo"], faixa["artista"], origem=faixa.get("origem", "fila"))
 
     def proxima(self, reciclar=True):
         """A fila local tem prioridade (docs/ARQUITETURA.md: o SIREN manda na
@@ -655,9 +679,11 @@ class ControladorReproducao(QObject):
         self.proxima()
 
     def alternar_play_pause(self):
-        """Sem faixa nenhuma: começa um Caos (atalho do miniplayer)."""
+        """Play sempre toca algo: sem faixa nenhuma, a próxima da fila ou,
+        com ela vazia, um Caos novo."""
         if self.faixa_atual is None:
-            self.iniciar_caos()
+            if self._pedido is None and not self.aguardando_caos:
+                self._tocar_proxima_da_fila()
             return
         if self._retomada is not None:
             # Áudio da faixa retomada ainda resolvendo: toca assim que chegar.
@@ -754,6 +780,24 @@ class ControladorReproducao(QObject):
         except Exception as e:
             registrar(f"ERRO ao recarregar o áudio: {e}")
 
+    # ---------------- som ----------------
+
+    def _aplicar_som(self):
+        """Saída e equalizador guardados na configuração."""
+        if not hasattr(self.player, "definir_saida"):
+            return
+        self.player.definir_saida(config_mod.obter("audio_saida"))
+        self.player.definir_equalizador(config_mod.obter("equalizador_ganhos"))
+
+    def definir_saida(self, nome):
+        config_mod.definir("audio_saida", nome)
+        registrar(f"SAÍDA de áudio: {nome}")
+        self._aplicar_som()
+
+    def definir_equalizador(self, ganhos):
+        config_mod.definir("equalizador_ganhos", list(ganhos))
+        self._aplicar_som()
+
     # ---------------- votos ----------------
 
     def votar_faixa(self, faixa, positivo):
@@ -836,7 +880,8 @@ class ControladorReproducao(QObject):
     def _iniciar_worker_caos(self, semente, quantidade):
         artistas_recentes = [f["artista"] for f in self._historico_sessao + self.fila.listar()]
         worker = _CaosWorker(
-            self._geracao_caos, semente, self._excluidos_sessao + self._ids_na_fila(), quantidade, artistas_recentes, self,
+            self._geracao_caos, semente, list(playlists_mod.votos_locais()) + self._excluidos_sessao + self._ids_na_fila(),
+            quantidade, artistas_recentes, self._chaves_votadas(), self,
         )
         registrar(f"Caos: pedindo {quantidade} faixa(s) ao ECHO a partir de {semente['artista'] + ' - ' + semente['titulo'] if semente else 'nada (Caos novo)'}")
         worker.faixa_pronta.connect(self._ao_receber_faixa_caos)
@@ -849,11 +894,58 @@ class ControladorReproducao(QObject):
         """Caos novo: substitui a fila (como tocar uma playlist), toca a 1ª
         faixa assim que o ECHO responder e enfileira as próximas. Com
         `semente`, continua a partir dela (fila acabou no meio da sessão)."""
-        self._geracao_caos += 1
+        self._cancelar_pedido_ao_echo()
         self.fila.limpar()
         self.fila_mudou.emit()
+        self._definir_caos(True)
         self.aguardando_caos = True
+        if not self.tocando:
+            self.mensagem.emit("Buscando uma música…")
         self._iniciar_worker_caos(semente, 1 + TAMANHO_FILA_CAOS)
+
+    @staticmethod
+    def _chaves_votadas():
+        """Votadas em `chave_repeticao`: pega também a mesma música com
+        "feat." ou "Ao Vivo" no título."""
+        partes = (chave.split("::", 1) for chave in playlists_mod.votos_locais())
+        return frozenset(chave_repeticao(titulo, artista) for artista, titulo in partes)
+
+    def _definir_caos(self, ativo):
+        self._trocar_fila_no_caos = False
+        self._fila_antes_do_caos = []
+        if ativo != self.caos_ativo:
+            self.caos_ativo = ativo
+            self.caos_mudou.emit(ativo)
+
+    def _cancelar_pedido_ao_echo(self):
+        if self._worker_caos is not None:
+            self._worker_caos.requestInterruption()
+            self._worker_caos = None
+        self._geracao_caos += 1
+
+    def alternar_caos(self):
+        """Botão Caos do player. Ligar mantém a música atual e troca a fila
+        por faixas sem voto; desligar devolve a fila de antes."""
+        if self.caos_ativo:
+            anterior = self._fila_antes_do_caos
+            aguardando_troca = self._trocar_fila_no_caos
+            self._cancelar_pedido_ao_echo()
+            self.aguardando_caos = False
+            self._definir_caos(False)
+            if not aguardando_troca:
+                self.fila.limpar()
+                for faixa in anterior:
+                    self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=faixa.get("origem", "fila"))
+                self.fila_mudou.emit()
+                self._pre_resolver_proxima()
+            return
+        if self.faixa_atual is None:
+            self.iniciar_caos()
+            return
+        self._cancelar_pedido_ao_echo()
+        self._definir_caos(True)
+        self._trocar_fila_no_caos = True
+        self._iniciar_worker_caos(self.faixa_atual, TAMANHO_FILA_CAOS)
 
     def _garantir_fila_caos(self):
         """Chamado toda vez que uma faixa do Caos começa: com menos de
@@ -886,7 +978,7 @@ class ControladorReproducao(QObject):
         return None
 
     def _garantir_fila_da_origem(self, origem):
-        if origem == "caos":
+        if self.caos_ativo:
             self._garantir_fila_caos()
         elif origem.startswith(PREFIXO_RADIO):
             self._garantir_fila_radio(origem[len(PREFIXO_RADIO):])
@@ -903,10 +995,8 @@ class ControladorReproducao(QObject):
     def iniciar_radio(self, nome):
         """Toca o mix `nome` só com faixas sem voto do mesmo estilo (botão
         "Sem curtidas", ou o fim das curtidas do mix). Substitui a fila."""
-        if self._worker_caos is not None:
-            self._worker_caos.requestInterruption()
-            self._worker_caos = None
-        self._geracao_caos += 1
+        self._cancelar_pedido_ao_echo()
+        self._definir_caos(False)
         self.fila.limpar()
         self.fila_mudou.emit()
         self.aguardando_caos = True
@@ -930,6 +1020,10 @@ class ControladorReproducao(QObject):
     def _ao_receber_faixa_caos(self, geracao, faixa):
         if geracao != self._geracao_caos:
             return  # Caos antigo (trocou de playlist ou pediu outro Caos no meio)
+        if self._trocar_fila_no_caos:
+            self._trocar_fila_no_caos = False
+            self._fila_antes_do_caos = self.fila.listar()
+            self.fila.limpar()
         chave = chave_repeticao(faixa["titulo"], faixa["artista"])
         ja_vistas = {chave_repeticao(f["titulo"], f["artista"]) for f in self._historico_sessao + self.fila.listar()}
         if chave in ja_vistas:
@@ -948,9 +1042,33 @@ class ControladorReproducao(QObject):
 
     def _ao_caos_sem_resultado(self, geracao):
         registrar("Caos: ECHO não devolveu nenhuma faixa (indisponível ou sem faixa nova)")
-        if geracao == self._geracao_caos and self.aguardando_caos:
-            self.aguardando_caos = False
+        if geracao != self._geracao_caos:
+            return
+        if self._trocar_fila_no_caos:
+            self._definir_caos(False)  # a fila de antes continua como estava
             self.mensagem.emit("ECHO indisponível ou sem sugestão agora")
+        elif self.aguardando_caos:
+            self.aguardando_caos = False
+            if self.tocando and not getattr(self.player, "ocioso", False):
+                self._definir_caos(False)
+                self.mensagem.emit("ECHO indisponível ou sem sugestão agora")
+            else:
+                self._tocar_sem_echo()
+
+    def _tocar_sem_echo(self):
+        """Pediram música e o ECHO não respondeu: toca suas curtidas
+        sorteadas ou, sem nenhuma, o que você ouviu antes."""
+        faixas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
+        origem = f"playlist:{playlists_mod.NOME_PLAYLIST_CURTIDAS}"
+        if not faixas:
+            faixas, origem = historico_local_mod.recentes_distintas(FAIXAS_SEM_ECHO), "historico"
+        if not faixas:
+            self._definir_caos(False)
+            self._definir_tocando(False)
+            self.mensagem.emit("ECHO indisponível e nenhuma música sua ainda")
+            return
+        registrar("Caos sem ECHO: tocando músicas do próprio SIREN")
+        self.tocar_lista(random.sample(faixas, min(FAIXAS_SEM_ECHO, len(faixas))), origem)
 
     def _finalizar_worker_caos(self, worker):
         if worker is self._worker_caos:
@@ -982,6 +1100,7 @@ class ControladorReproducao(QObject):
         titulo, artista, origem = dados["titulo"], dados["artista"], dados.get("origem") or "fila"
         posicao = float(dados.get("posicao") or 0)
         self.faixa_atual = {"titulo": titulo, "artista": artista, "origem": origem}
+        self._definir_caos(origem == "caos")
         self._ultima_posicao_real = posicao
         self._historico_sessao.append(self.faixa_atual)
         self._excluidos_sessao.append(id_faixa(titulo, artista))
@@ -1005,6 +1124,8 @@ class ControladorReproducao(QObject):
         return True
 
     def _ao_resolver_retomada(self, resolvido):
+        if self._encerrado:
+            return
         retomada = self._retomada
         if retomada is None or retomada["faixa"] is not self.faixa_atual:
             return  # outra faixa começou a tocar enquanto esta resolvia

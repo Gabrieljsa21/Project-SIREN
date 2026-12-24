@@ -5,9 +5,25 @@ vídeo, sem interface própria do MPV; quem decide o que tocar é sempre quem
 chama (`ui/main_window.py`), nunca este módulo."""
 import mpv
 
+# As seis faixas do equalizador do Spotify, em Hz.
+BANDAS_EQUALIZADOR = (60, 150, 400, 1000, 2400, 15000)
+
+
+def filtro_equalizador(ganhos):
+    """Filtro do FFmpeg para os ganhos em dB de `BANDAS_EQUALIZADOR`; vazio
+    com tudo em zero. O volume desce o tanto do maior ganho, para o reforço
+    não distorcer."""
+    if not any(ganhos):
+        return ""
+    partes = [f"volume={-max(0, *ganhos):g}dB"]
+    partes += [f"equalizer=f={hz}:t=o:w=1:g={ganho:g}" for hz, ganho in zip(BANDAS_EQUALIZADOR, ganhos) if ganho]
+    return f"lavfi=[{','.join(partes)}]"
+
 
 class Player:
     def __init__(self):
+        self._saida = "auto"
+        self._filtro = ""
         self._mpv = mpv.MPV(video=False, ytdl=False)
         self._callback_fim_de_faixa = None
         self._callback_erro = None
@@ -79,8 +95,29 @@ class Player:
         self._mpv.time_pos = max(0.0, float(segundos))
 
     def recarregar_audio(self):
-        """Recria a saída de áudio sem trocar de faixa (`ao-reload`)."""
+        """Recria a saída de áudio sem trocar de faixa (`ao-reload`). Se o
+        aparelho escolhido sumiu, a do Windows assume."""
+        self.definir_saida(self._saida)
         self._mpv.command("ao-reload")
+
+    def listar_saidas(self):
+        """`[(nome do MPV, descrição)]`; a primeira é a padrão do Windows."""
+        return [("auto", "Padrão do Windows")] + [
+            (d["name"], d["description"]) for d in self._mpv.audio_device_list if d["name"].startswith("wasapi/")
+        ]
+
+    def definir_saida(self, nome):
+        """Aparelho que não está ligado agora cai na saída padrão, sem
+        esquecer a escolha."""
+        self._saida = nome or "auto"
+        presentes = {n for n, _descricao in self.listar_saidas()}
+        self._mpv.audio_device = self._saida if self._saida in presentes else "auto"
+
+    def definir_equalizador(self, ganhos):
+        filtro = filtro_equalizador(ganhos)
+        if filtro != self._filtro:
+            self._filtro = filtro
+            self._mpv.af = filtro
 
     def diagnostico(self):
         """Propriedades do MPV que explicam uma posição parada, pro log."""

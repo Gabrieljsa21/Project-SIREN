@@ -134,6 +134,8 @@ class FullWindow(QWidget):
         self._views = self._construir_views()
         for view in self._views.values():
             self._stack.addWidget(view)
+        self._antes_de_expandir = self._views["home"]
+        self._stack.currentChanged.connect(self._ao_trocar_tela)
 
         corpo = PainelVidro()
         corpo.setObjectName("painelConteudo")
@@ -141,7 +143,8 @@ class FullWindow(QWidget):
         layout_corpo = QVBoxLayout(corpo)
         layout_corpo.setContentsMargins(1, 1, 1, 1)
         layout_corpo.setSpacing(0)
-        layout_corpo.addWidget(self._construir_topbar())
+        self._topbar = self._construir_topbar()
+        layout_corpo.addWidget(self._topbar)
         layout_corpo.addWidget(self._stack, stretch=1)
 
         conteudo = QWidget()
@@ -571,7 +574,10 @@ class FullWindow(QWidget):
                 ao_tocar_playlist=self._tocar_playlist,
                 ao_abrir_retrospectiva=self._abrir_retrospectiva,
             ),
-            "now": ViewTocandoAgora(ao_iniciar_caos=self._iniciar_caos, player=self._player),
+            "now": ViewTocandoAgora(
+                player=self._player, fila=self._fila, ao_tocar_da_fila=self._ctrl.tocar_da_fila,
+                ao_buscar_posicao=self._ctrl.buscar_posicao, ao_fechar=self._recolher_player,
+            ),
             "playlists": ViewPlaylists(
                 ao_tocar=self._tocar_faixa, fila=self._fila, ao_votar=self._votar_faixa_da_fila,
                 ao_tocar_lista=self._tocar_lista, ao_tocar_radio=self._tocar_radio,
@@ -584,7 +590,9 @@ class FullWindow(QWidget):
                 ao_tocar=self._tocar_faixa, ao_tocar_lista=self._tocar_lista,
                 ao_votar=self._votar_faixa_da_fila, ao_enfileirar=self._enfileirar,
             ),
-            "search": ViewBusca(ao_tocar=self._tocar_faixa),
+            "search": ViewBusca(
+                ao_tocar=self._tocar_faixa, ao_abrir_artista=self._abrir_artista, ao_abrir_album=self._abrir_album,
+            ),
             "artistas": ViewArtistas(ao_abrir_artista=self._abrir_artista),
             "albuns": ViewAlbuns(ao_abrir_album=self._abrir_album),
             "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa, ao_abrir_artista=self._abrir_artista),
@@ -599,7 +607,27 @@ class FullWindow(QWidget):
         views["artista"].seguidos_mudaram.connect(self._atualizar_sidebar_playlists)
         return views
 
+    def _expandir_player(self):
+        """Capa ou Letras: abre o player expandido; de novo, volta à tela
+        de antes. A sidebar continua marcando a tela de antes."""
+        if self._stack.currentWidget() is self._views["now"]:
+            self._recolher_player()
+            return
+        self._antes_de_expandir = self._stack.currentWidget()
+        self._stack.setCurrentWidget(self._views["now"])
+
+    def _recolher_player(self):
+        self._stack.setCurrentWidget(self._antes_de_expandir)
+
+    def _ao_trocar_tela(self, _indice):
+        expandido = self._stack.currentWidget() is self._views["now"]
+        self._sidebar.setVisible(not expandido)
+        self._topbar.setVisible(not expandido)
+
     def _mudar_view(self, chave, atualizar=True):
+        if chave == "now":
+            self._expandir_player()
+            return
         self._stack.setCurrentWidget(self._views[chave])
         if atualizar:
             self._views[chave].atualizar()
@@ -647,12 +675,14 @@ class FullWindow(QWidget):
         ctrl.votos_mudaram.connect(self._views["playlists"].atualizar_votos)
         ctrl.votos_mudaram.connect(lambda: self._timer_mixes.start(ATRASO_MIXES_MS))
         ctrl.troca_concluida.connect(self.close)
+        ctrl.capa_mudou.connect(self._views["now"].definir_capa_video)
 
     def _ao_mudar_faixa(self, faixa):
         if faixa:
             self._views["now"].definir_faixa_atual(faixa["titulo"], faixa["artista"], self._ctrl.duracao or None)
 
     def _atualizar_view_fila(self):
+        self._views["now"].atualizar_fila()
         if self._stack.currentWidget() is self._views["queue"]:
             self._views["queue"].atualizar()
 

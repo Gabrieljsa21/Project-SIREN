@@ -49,6 +49,10 @@ PADRAO = {
     # nesse estado); desligável pra economizar ainda mais.
     "efeitos_ambiente_ativados": True,
     "volume_inicial": 70,
+    # Tela Som (2026-12-24): nome do aparelho no MPV, ou "auto" (o padrão do
+    # Windows), e ganhos em dB das bandas de `player.BANDAS_EQUALIZADOR`.
+    "audio_saida": "auto",
+    "equalizador_ganhos": [0, 0, 0, 0, 0, 0],
     "youtube_cookies_file": "",
     "lyrics_ativado": True,
     # "nenhum" (botão "Traduzir" some), "gratis" (MyMemory, sem chave) ou

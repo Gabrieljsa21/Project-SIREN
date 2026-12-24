@@ -5,6 +5,7 @@ Visual "noturno azul" (2026-09-25): cartões de playlist com capa
 procedural (`ui/full/arte.py`), cartão de destaque quando o ECHO não traz
 sugestões e estados vazios com ícone, em vez das prateleiras de texto puro
 (`QListWidget` em grade) da primeira versão."""
+import random
 import time
 from datetime import datetime
 
@@ -15,15 +16,19 @@ from PySide6.QtWidgets import (
     QSizePolicy, QStyle, QStyleOption, QVBoxLayout, QWidget,
 )
 
+from siren.core import historico_local as historico_mod
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.core import retrospectiva as retro_mod
 from siren.integrations import capas, echo_client
 from siren.ui.full import arte, icones, neon, styles
+from siren.ui.full import tabela_faixas as tabela_mod
+from siren.ui.full.carrossel import Carrossel
+from siren.ui.full.paineis import botao_icone
 
 LIMITE_CARTOES_PLAYLIST = 6
-LIMITE_CARTOES_FAIXA = 8
-LARGURA_CARTAO_MIX = 260
+LIMITE_CARTOES_FAIXA = 20
+LARGURA_CARTAO_MIX = 230
 
 
 class _CarregarInicioWorker(QThread):
@@ -250,7 +255,7 @@ class CartaoRetrospectiva(_Clicavel):
 
 
 class CartaoFaixa(_Clicavel):
-    """Sugestão do ECHO: capa procedural quadrada + título + artista."""
+    """Capa do álbum (a desenhada até ela chegar), título e artista."""
 
     LADO = 150
 
@@ -264,6 +269,7 @@ class CartaoFaixa(_Clicavel):
         capa.setFixedSize(self.LADO, self.LADO)
         capa.setPixmap(arte.capa_arredondada("generico", self.LADO, 10, semente))
         capa.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._capa = capa
 
         titulo = _rotulo(faixa["titulo"], "tituloCartaoFaixa")
         titulo.setStyleSheet("font-weight: 600;")
@@ -280,6 +286,12 @@ class CartaoFaixa(_Clicavel):
         layout.addWidget(titulo)
         layout.addWidget(artista)
         neon.aplicar(self, raio=24, alpha=150)
+        tabela_mod.carregar_capa(self, faixa, self._definir_capa)
+
+    def _definir_capa(self, dados):
+        imagem = QPixmap()
+        if dados and imagem.loadFromData(dados):
+            self._capa.setPixmap(arte.recortar_quadrado_arredondado(imagem, self.LADO, 10))
 
     def paintEvent(self, evento):
         if not self._hover:
@@ -437,7 +449,8 @@ class _CorpoHome(QWidget):
 
 
 class _Secao(QWidget):
-    """Título + subtítulo + um slot de conteúdo trocável."""
+    """Título + subtítulo + um slot de conteúdo trocável. Conteúdo que gira
+    (`Carrossel`) ganha as setas à direita do título."""
 
     def __init__(self, titulo, parent=None):
         super().__init__(parent)
@@ -446,7 +459,18 @@ class _Secao(QWidget):
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(2)
-        self._layout.addWidget(_rotulo(titulo, "tituloSecao"))
+        self._setas = [botao_icone(f"chevron_{lado}", "botaoPequeno", 32, 16, dica=dica)
+                       for lado, dica in (("esquerda", "Anteriores"), ("direita", "Próximos"))]
+        for seta, sentido in zip(self._setas, (-1, 1)):
+            seta.clicked.connect(lambda _=False, s=sentido: self._conteudo.avancar(s))
+            seta.hide()
+        linha = QHBoxLayout()
+        linha.setSpacing(8)
+        linha.addWidget(_rotulo(titulo, "tituloSecao"))
+        linha.addStretch()
+        for seta in self._setas:
+            linha.addWidget(seta, alignment=Qt.AlignBottom)
+        self._layout.addLayout(linha)
         self._layout.addWidget(self._subtitulo)
         self._layout.addSpacing(12)
 
@@ -455,7 +479,18 @@ class _Secao(QWidget):
         if self._conteudo is not None:
             self._conteudo.deleteLater()
         self._conteudo = widget
+        self._mostrar_setas(False)
+        if isinstance(widget, Carrossel):
+            widget.gira_mudou.connect(self._mostrar_setas)
+            self._mostrar_setas(widget.gira)
         self._layout.addWidget(widget)
+
+    def _mostrar_setas(self, visiveis):
+        for seta in self._setas:
+            seta.setVisible(visiveis)
+
+    def conteudo(self):
+        return self._conteudo
 
 
 class ViewInicio(QWidget):
@@ -471,6 +506,8 @@ class ViewInicio(QWidget):
         self._worker = None
         self._carregado = False
         self._sem_echo = False
+        self._redescobertas = []  # do ECHO; completam as curtidas esquecidas
+        self._inicio_mixes = random.randrange(100)  # cada abertura começa num mix diferente
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -498,6 +535,8 @@ class ViewInicio(QWidget):
         self._grade_atalhos.setVerticalSpacing(18)
         layout.addLayout(self._grade_atalhos)
 
+        self._secao_recentes = _Secao("Ouvidas recentemente")
+        layout.addWidget(self._secao_recentes)
         self._secao_mixes = _Secao("Seus mixes")
         layout.addWidget(self._secao_mixes)
         self._secao_feito = _Secao("Feito para você")
@@ -554,55 +593,37 @@ class ViewInicio(QWidget):
             self._grade_atalhos.setColumnStretch(coluna, 1 if coluna < colunas else 0)
 
     def atualizar_mixes(self):
-        """Cartões de Seus mixes numa fileira com rolagem lateral, como os
-        mixes do Spotify; some enquanto não houver nenhum."""
+        """Seus mixes num carrossel que gira sozinho; some enquanto não
+        houver nenhum."""
         mixes = mixes_mod.listar()
         self._secao_mixes.setVisible(bool(mixes))
         if not mixes:
             return
-        container = QWidget()
-        linha = QHBoxLayout(container)
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.setSpacing(18)
-        for mix in mixes:
-            cartao = CartaoPlaylist(
+        atual = self._secao_mixes.conteudo()
+        if atual is not None:
+            self._inicio_mixes = atual.inicio  # refeitos com a tela aberta: continua de onde estava
+        cartoes = [
+            CartaoPlaylist(
                 mix["nome"], mix["nome"], mix["quantidade"],
                 ao_abrir=self._ao_abrir_playlist, ao_tocar=self._ao_tocar_playlist,
                 foto=capas.foto_em_cache(mix["capa"]) if mix.get("capa") else None,
             )
-            cartao.setFixedWidth(LARGURA_CARTAO_MIX)
-            linha.addWidget(cartao)
-        linha.addStretch()
-        rolagem = QScrollArea()
-        rolagem.setWidgetResizable(True)
-        rolagem.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        rolagem.setFixedHeight(container.sizeHint().height() + 14)
-        rolagem.setWidget(container)
-        self._secao_mixes.definir("Feitos para você.", rolagem)
+            for mix in mixes
+        ]
+        self._secao_mixes.definir("Feitos para você.", Carrossel(
+            cartoes, LARGURA_CARTAO_MIX, esticar=True, automatico=True, inicio=self._inicio_mixes))
 
-    def _tocar_faixa(self, faixa):
-        self._ao_tocar(faixa["titulo"], faixa["artista"], origem="descoberta")
+    def _fileira(self, faixas, origem):
+        def tocar(faixa):
+            self._ao_tocar(faixa["titulo"], faixa["artista"], origem=origem)
 
-    def _grade_faixas(self, faixas):
-        container = QWidget()
-        linha = QHBoxLayout(container)
-        linha.setContentsMargins(0, 0, 0, 0)
-        linha.setSpacing(10)
-        for faixa in faixas[:LIMITE_CARTOES_FAIXA]:
-            linha.addWidget(CartaoFaixa(faixa, self._tocar_faixa))
-        linha.addStretch()
-        rolagem = QScrollArea()
-        rolagem.setWidgetResizable(True)
-        rolagem.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        rolagem.setFixedHeight(container.sizeHint().height() + 12)
-        rolagem.setWidget(container)
-        return rolagem
+        return Carrossel([CartaoFaixa(faixa, tocar) for faixa in faixas[:LIMITE_CARTOES_FAIXA]], CartaoFaixa.LADO + 16, espaco=10)
 
     def _mostrar_feito(self, faixas):
         # ECHO no ar e sem sugestão nova: a seção some, em vez de dizer que ele caiu.
         self._secao_feito.setVisible(bool(faixas) or self._sem_echo)
         if faixas:
-            self._secao_feito.definir("Selecionadas pelo ECHO a partir do que você curte.", self._grade_faixas(faixas))
+            self._secao_feito.definir("Selecionadas pelo ECHO a partir do que você curte.", self._fileira(faixas, "descoberta"))
             return
         if not self._sem_echo:
             return
@@ -615,14 +636,21 @@ class ViewInicio(QWidget):
             ),
         )
 
-    def _mostrar_redescobertas(self, faixas):
-        if faixas:
-            self._secao_voltar.definir("Faixas que você ouvia e andam esquecidas.", self._grade_faixas(faixas))
-            return
-        self._secao_voltar.definir(
-            "Ainda não há músicas para redescobrir.",
-            CartaoVazio("Ainda não há músicas para redescobrir.", "Suas músicas ouvidas recentemente aparecerão aqui."),
-        )
+    def _mostrar_historico(self):
+        """Recentes e esquecidas saem do histórico e das curtidas do próprio
+        SIREN; o que o ECHO redescobrir entra na frente."""
+        historico = historico_mod.carregar()
+        recentes = historico_mod.recentes_distintas(LIMITE_CARTOES_FAIXA, historico)
+        self._secao_recentes.setVisible(bool(recentes))
+        if recentes:
+            self._secao_recentes.definir("Volte ao que estava tocando.", self._fileira(recentes, "historico"))
+        curtidas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
+        juntas = {tabela_mod.chave_faixa(f): f for f in
+                  self._redescobertas + historico_mod.curtidas_esquecidas(curtidas, historico, limite=LIMITE_CARTOES_FAIXA)}
+        self._secao_voltar.setVisible(bool(juntas))
+        if juntas:
+            self._secao_voltar.definir("Curtidas que não tocam há mais de dois meses.",
+                                       self._fileira(list(juntas.values()), "redescoberta"))
 
     def _preencher_retrospectiva(self):
         """Cartão só em dezembro e janeiro, e só se o ano teve música."""
@@ -638,6 +666,7 @@ class ViewInicio(QWidget):
     def atualizar(self):
         self._preencher_retrospectiva()
         self._preencher_atalhos()
+        self._mostrar_historico()
         self.atualizar_mixes()
         self._consultar_echo()
 
@@ -647,7 +676,6 @@ class ViewInicio(QWidget):
         if self._carregado:
             return
         self._secao_feito.definir("Consultando o ECHO…", CartaoVazio("Buscando novidades no ECHO…", "", icone="descoberta"))
-        self._secao_voltar.definir("Revisitando seu histórico…", CartaoVazio("Revisitando seu histórico…", ""))
         worker = _CarregarInicioWorker(self)
         worker.concluido.connect(
             lambda respondeu, em_alta, antigas, w=worker: self._concluir(w, respondeu, em_alta, antigas))
@@ -681,7 +709,9 @@ class ViewInicio(QWidget):
         self._carregado = respondeu
         self._sem_echo = not respondeu
         self._mostrar_feito(em_alta)
-        self._mostrar_redescobertas(redescobertas)
+        if redescobertas:
+            self._redescobertas = redescobertas
+            self._mostrar_historico()
 
     def _finalizar(self, worker):
         if worker is self._worker:

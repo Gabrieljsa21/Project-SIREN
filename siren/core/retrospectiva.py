@@ -147,6 +147,17 @@ def anos_disponiveis(historico=None):
     return sorted({q.year for q in map(_quando, historico) if q}, reverse=True)
 
 
+def meses_disponiveis(ano, historico=None):
+    """Meses do ano (1 a 12) com alguma música, em ordem."""
+    historico = historico_mod.carregar() if historico is None else historico
+    return sorted({q.month for q in map(_quando, historico) if q and q.year == ano})
+
+
+def _no_periodo(entrada, ano, mes):
+    quando = _quando(entrada)
+    return quando.year == ano and mes in (None, quando.month)
+
+
 def _maior_sequencia(dias):
     """Maior número de dias seguidos com música."""
     melhor = atual = 0
@@ -299,8 +310,8 @@ def linha_do_tempo(historico=None, duracao=_duracao_cache):
     return resumo
 
 
-def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curtidas=None):
-    """Resumo do ano, ou `None` se nada tocou nele. `sem_ranking`: artistas
+def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curtidas=None, mes=None):
+    """Resumo do ano, ou só do `mes` (1 a 12), ou `None` se nada tocou nele. `sem_ranking`: artistas
     (em minúsculas) que ficam fora do ranking de artistas; por padrão,
     `artistas_sem_ranking()`. `curtidas`: (artista, título) em minúsculas que
     contam no ranking mesmo vindo do Caos; por padrão, `faixas_curtidas()`."""
@@ -309,7 +320,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
     curtidas = faixas_curtidas() if curtidas is None else curtidas
     entradas = sorted((e for e in historico if _quando(e)), key=_quando)
     segundos = estimar_segundos(entradas, duracao)
-    do_ano = [(e, s) for e, s in zip(entradas, segundos) if _quando(e).year == ano]
+    do_ano = [(e, s) for e, s in zip(entradas, segundos) if _no_periodo(e, ano, mes)]
     if not do_ano:
         return None
 
@@ -392,6 +403,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
 
     resultado = {
         "ano": ano,
+        "mes": mes,
         "total_faixas": ouvidas,
         "minutos": sum(s for _e, s in do_ano) // 60,
         "artistas_distintos": len(artistas_vistos),
@@ -426,7 +438,7 @@ def calcular(ano, historico=None, duracao=_duracao_cache, sem_ranking=None, curt
     return resultado
 
 
-def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache, curtidas=None):
+def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache, curtidas=None, mes=None):
     """Para tocar ou salvar como playlist ("Top 2026"), na mesma ordem e
     com a mesma regra do ranking da tela."""
     historico = historico_mod.carregar() if historico is None else historico
@@ -435,7 +447,7 @@ def faixas_mais_tocadas(ano, limite=50, historico=None, duracao=_duracao_cache, 
     tempo = Counter()
     nomes = {}
     for entrada, seg in zip(entradas, estimar_segundos(entradas, duracao)):
-        if _quando(entrada).year != ano or not escolhida(entrada, curtidas):
+        if not _no_periodo(entrada, ano, mes) or not escolhida(entrada, curtidas):
             continue
         chave = (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower())
         tempo[chave] += seg

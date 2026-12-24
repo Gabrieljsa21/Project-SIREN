@@ -8,7 +8,7 @@ usuário: "o Spotify tem um miniplayer, é assim que deve ser o modo leve").
   próximo, repetir, abrir o Modo Completo) só aparecem com o mouse sobre a
   capa; o controle de volume, só com o mouse sobre o botão de volume.
 - Embaixo: tempo e linha do tempo, título, artista e o botão "+", que é o
-  coração de curtir e o não curtir, os mesmos dos outros botões de voto do
+  coração de curtir, o não curtir e o Caos, os mesmos dos outros botões de voto do
   SIREN (Músicas Curtidas/Não Curtidas + voto pro ECHO; o não curtir pula
   pra próxima, como no player do Modo Completo).
 
@@ -166,13 +166,7 @@ class _ListaFila(QWidget):
             self.atualizar()
 
     def _tocar(self, item):
-        faixas = self._ctrl.fila.listar()
-        indice = item.data(Qt.UserRole)
-        if 0 <= indice < len(faixas):
-            faixa = faixas[indice]
-            self._ctrl.fila.remover(indice)
-            self._ctrl.fila_mudou.emit()
-            self._ctrl.tocar_faixa(faixa["titulo"], faixa["artista"], origem=faixa.get("origem", "fila"))
+        self._ctrl.tocar_da_fila(item.data(Qt.UserRole))
 
     def _abrir_menu(self, posicao):
         item = self._lista.itemAt(posicao)
@@ -350,7 +344,10 @@ class MainWindow(QWidget):
         self._botao_nao_curtir.clicked.connect(self._ao_clicar_nao_curtir)
         linha_info = QHBoxLayout()
         linha_info.setSpacing(2)
+        self._botao_caos = _botao("dado", "Caos", 36, 19)
+        self._botao_caos.clicked.connect(self._ctrl.alternar_caos)
         linha_info.addLayout(textos, stretch=1)
+        linha_info.addWidget(self._botao_caos, alignment=Qt.AlignVCenter)
         linha_info.addWidget(self._botao_nao_curtir, alignment=Qt.AlignVCenter)
         linha_info.addWidget(self._botao_curtir, alignment=Qt.AlignVCenter)
 
@@ -376,6 +373,7 @@ class MainWindow(QWidget):
 
         self._conectar()
         self._atualizar_modos()
+        self._atualizar_caos(self._ctrl.caos_ativo)
         self._atualizar_play(False)
         self._miniatura = BotoesMiniatura(self, self._ctrl)
         self._ctrl.retomar_sessao()
@@ -391,6 +389,7 @@ class MainWindow(QWidget):
         ctrl.capa_mudou.connect(self._ao_mudar_capa)
         ctrl.mensagem.connect(self._artista.setText)
         ctrl.modos_mudaram.connect(lambda *_: self._atualizar_modos())
+        ctrl.caos_mudou.connect(self._atualizar_caos)
         ctrl.troca_concluida.connect(self.close)
         ctrl.fila_mudou.connect(self._atualizar_fila)
         ctrl.faixa_mudou.connect(lambda _faixa: self._atualizar_fila())
@@ -406,7 +405,7 @@ class MainWindow(QWidget):
 
     def _elidir(self, rotulo, texto):
         rotulo.setToolTip(texto)
-        rotulo.setText(rotulo.fontMetrics().elidedText(texto, Qt.ElideRight, max(60, self.width() - 80)))
+        rotulo.setText(rotulo.fontMetrics().elidedText(texto, Qt.ElideRight, max(60, self.width() - 142)))
 
     def _ao_mudar_faixa(self, faixa):
         if not faixa:
@@ -452,6 +451,10 @@ class MainWindow(QWidget):
         self._botao_repetir.setIcon(icones.icone("repetir_um" if repetir == "faixa" else "repetir",
                                                  styles.COR_ACCENT_CLARO if repetir != "desligado" else "#ffffff", 18))
         self._botao_repetir.setToolTip({"desligado": "Repetir: desligado", "fila": "Repetir: fila", "faixa": "Repetir: esta música"}[repetir])
+
+    def _atualizar_caos(self, ativo):
+        self._botao_caos.setIcon(icones.icone("dado", styles.COR_ACCENT_CLARO if ativo else "#ffffff", 19))
+        self._botao_caos.setToolTip("Caos: ligado (só músicas sem voto)" if ativo else "Caos: desligado")
 
     # ---------------- volume ----------------
 

@@ -15,7 +15,8 @@ O `historico_local.json` antigo é convertido na primeira leitura e fica
 guardado como `historico_local.json.migrado`."""
 import json
 import os
-from datetime import datetime
+import random
+from datetime import date, datetime, timedelta
 
 from siren.core.arquivos import gravar_texto
 
@@ -24,6 +25,8 @@ ARQUIVO_LEGADO = "data/historico_local.json"
 # A Retrospectiva precisa do ano inteiro. 60 mil entradas são uns três anos
 # de escuta, perto de 8 MB.
 LIMITE_PADRAO = 60000
+DIAS_ESQUECIDA = 60
+CURTIDAS_NOVAS = 20
 
 _contagem = None  # linhas no arquivo, para cortar sem reler tudo a cada faixa
 
@@ -126,6 +129,32 @@ def registrar_segundos(titulo, artista, segundos):
 
 def obter_recentes(limite=20):
     return list(reversed(carregar()))[:limite]
+
+
+def recentes_distintas(limite=20, historico=None):
+    """As últimas faixas ouvidas, sem repetir, da mais recente para a mais antiga."""
+    vistas, recentes = set(), []
+    for entrada in reversed(carregar() if historico is None else historico):
+        chave = (entrada["artista"].strip().lower(), entrada["titulo"].strip().lower())
+        if chave not in vistas:
+            vistas.add(chave)
+            recentes.append({"titulo": entrada["titulo"], "artista": entrada["artista"]})
+            if len(recentes) >= limite:
+                break
+    return recentes
+
+
+def curtidas_esquecidas(curtidas, historico, hoje=None, limite=20):
+    """Curtidas que não tocam há `DIAS_ESQUECIDA` dias ou mais. O sorteio
+    muda uma vez por dia. As últimas curtidas da lista ficam de fora: podem
+    ter sido votadas agora, sem tocar aqui."""
+    hoje = hoje or date.today()
+    corte = (hoje - timedelta(days=DIAS_ESQUECIDA)).isoformat()
+    ouvidas = {(e["artista"].strip().lower(), e["titulo"].strip().lower())
+               for e in historico if e.get("tocado_em", "") >= corte}
+    esquecidas = [f for f in curtidas[:-CURTIDAS_NOVAS]
+                  if (f["artista"].strip().lower(), f["titulo"].strip().lower()) not in ouvidas]
+    return random.Random(hoje.toordinal()).sample(esquecidas, min(limite, len(esquecidas)))
 
 
 def obter_artistas_mais_tocados(top_n=10):

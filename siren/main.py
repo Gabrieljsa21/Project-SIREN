@@ -9,6 +9,8 @@ mudar a configuração salva:
   lado com jogo/programa pesado sem competir por CPU/GPU.
 - Completo: biblioteca/playlists/fila/favoritos, vidro fosco tipo Argus."""
 import argparse
+import logging
+import multiprocessing
 import os
 import sys
 
@@ -16,6 +18,7 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
+from siren.core import cache_faixas  # noqa: E402
 from siren.core import config as config_mod  # noqa: E402
 from siren.core import registro  # noqa: E402
 
@@ -49,6 +52,23 @@ def _definir_app_user_model_id():
         pass
 
 
+def _encerrar_processo(codigo):
+    """Sai sem desmontar o interpretador. A janela já salvou a sessão e
+    desligou o MPV; o que sobra são threads presas na rede (capas, busca,
+    votos), e o Python destruindo objetos do Qt com elas vivas derrubava o
+    processo ao fechar (2026-12-24)."""
+    cache_faixas.descarregar()
+    for processo in multiprocessing.active_children():  # o resolver do yt-dlp
+        processo.terminate()
+    logging.shutdown()
+    if sys.platform == "win32":
+        # O `os._exit` ainda avisa cada DLL (Qt, MPV), que cai com threads vivas.
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        kernel.TerminateProcess(ctypes.c_void_p(-1), codigo)  # -1: o próprio processo
+    os._exit(codigo)
+
+
 def main():
     registro.configurar("SIREN")
     _definir_app_user_model_id()
@@ -67,7 +87,7 @@ def main():
         app.setWindowIcon(icone)
         janela.setWindowIcon(icone)
     janela.show()
-    sys.exit(app.exec())
+    _encerrar_processo(app.exec())
 
 
 if __name__ == "__main__":

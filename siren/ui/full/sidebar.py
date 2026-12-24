@@ -179,7 +179,7 @@ class Sidebar(PainelVidro):
         logo.setObjectName("logoSiren")
         equalizador = QLabel()
         equalizador.setPixmap(icones.pixmap("equalizador", styles.COR_ACCENT_CLARO, 24, espessura=2.4))
-        botao_modo_leve = botao_icone("lua", "botaoPequeno", 30, 16, dica="Trocar para o Modo Leve")
+        botao_modo_leve = botao_icone("miniplayer", "botaoPequeno", 30, 16, dica="Miniplayer")
         botao_modo_leve.clicked.connect(ao_trocar_pro_leve)
         linha_logo.addWidget(logo)
         linha_logo.addSpacing(8)

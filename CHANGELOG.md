@@ -4,6 +4,33 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
+### Adicionado
+
+- **Botão Caos no player** - ao lado do não curtir, nos dois modos. Ligado, mantém a música atual e troca a fila por músicas sem voto; desligado, devolve a fila de antes.
+- **Play sempre toca algo** - sem música e sem fila, o play liga o Caos. Com o ECHO fora do ar, tocam as curtidas em ordem sorteada ou, sem curtidas, o histórico.
+- **Player expandido** - clicar na capa ou em Letras abre capa grande, letra e fila na mesma tela. Clicar numa linha da letra leva a música até ela, e Esc fecha.
+- **Painel Som** - saída de áudio e equalizador de seis faixas, com ajustes prontos.
+- **Ouvidas recentemente** e **Vale ouvir de novo** no Início, a segunda com curtidas que não tocam há mais de dois meses, mesmo sem o ECHO.
+- **Abas na Busca** - Músicas, Artistas e Álbuns.
+- **Filtros em Músicas Curtidas** - por gênero e por década. O play leva só o que está filtrado.
+- **Retrospectiva por mês** - um seletor troca entre o ano todo e cada mês com música.
+
+### Mudado
+
+- **Seus mixes virou carrossel** - gira sozinho a cada 9 segundos, para com o mouse em cima, tem setas e começa num mix diferente a cada abertura.
+- **Histórico por dia** - Hoje, Ontem e as datas, com busca e sem o limite de 50 músicas: mais linhas entram ao rolar.
+- **Botão do Modo Leve** - a lua, que lembrava modo escuro, deu lugar a um ícone de miniplayer.
+- As fileiras de cartões não têm mais barra de rolagem: mostram os que cabem e andam pelas setas.
+- Com uma playlist aberta, o cabeçalho geral de Playlists some e sobra mais espaço para as faixas.
+
+### Corrigido
+
+- **SIREN caía ao fechar** - com capas ou buscas ainda baixando, o processo terminava com erro e podia deixar um processo auxiliar aberto. Agora sai direto depois de salvar a sessão.
+- **Música começando sozinha na abertura** - se o áudio da última faixa, ainda pausada, falhava duas vezes, outra começava a tocar.
+- **Janela estreita** - as tabelas não pedem mais rolagem para o lado nas colunas padrão, o título não encosta no coração e as setas da Retrospectiva não ficam sobre o texto.
+
 ## [0.21.0] - 2026-12-24
 
 ### Adicionado
