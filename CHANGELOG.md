@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-24
+
+### Mudado
+
+- **O Histórico toca como playlist:** ao tocar uma música dele, a fila segue a lista da tela, da linha escolhida para baixo, sem repetir música e sem as não curtidas. Pular ou não curtir vai para a próxima do Histórico; não curtir pela própria linha também, se for a que está tocando.
+- **Caos com o Histórico:** ligado, a próxima é a primeira do Histórico ainda sem voto, e quando a lista acaba ele continua com as sugestões do ECHO. Ligar ou desligar o Caos no meio não troca a fila. Pedido do usuário: "é como se o historico fosse uma playlist, e se o modo caos ta ativo, vai p proxima sem voto".
+
 ## [0.26.0] - 2026-12-24
 
 ### Adicionado

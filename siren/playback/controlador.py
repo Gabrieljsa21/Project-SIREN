@@ -66,6 +66,7 @@ LIMITE_TROCA_DE_MODO = 30  # s esperando a outra janela assumir antes de desisti
 LIMITE_SEM_TOCAR = 20  # s com o MPV sem tocar depois de recriar a saída de áudio: resolve a faixa de novo
 MAXIMO_FALHAS_SEGUIDAS = 5  # faixas seguidas sem resolver (sem internet?): para de tentar a próxima
 MAXIMO_PRE_RESOLVIDAS = 3
+ORIGEM_HISTORICO = "historico"  # a fila do Histórico, que toca como playlist
 ESPERA_REENVIO_VOTOS_MS = 3000  # depois de abrir, manda ao ECHO os votos que ficaram pendentes
 # Resolver no processo auxiliar. Os testes desligam (conftest): trocam o
 # `orquestrador.resolver_faixa` por funções locais, que outro processo não vê.
@@ -550,7 +551,8 @@ class ControladorReproducao(QObject):
         será a próxima."""
         if self.aleatorio or self._encerrado:
             return
-        proxima = next((f for f in self.fila.listar() if f.get("voto") != "negativo"), None)
+        pular = self._filtro_do_historico()
+        proxima = next((f for f in self.fila.listar() if f.get("voto") != "negativo" and not pular(f)), None)
         if proxima is None:
             return
         chave = id_faixa(proxima["titulo"], proxima["artista"])
@@ -611,17 +613,36 @@ class ControladorReproducao(QObject):
 
     def tocar_lista(self, faixas, origem):
         """Toca a 1ª faixa e põe o resto na fila, substituindo o que já
-        estava enfileirado (playlists, populares do artista)."""
+        estava enfileirado (playlists, populares do artista). O Histórico
+        toca como playlist sem desligar o Caos, que ali só pula as faixas
+        que já têm voto."""
         if not faixas:
             return
         self._geracao_caos += 1
         self.aguardando_caos = False
-        self._definir_caos(False)
+        self._definir_caos(self.caos_ativo and origem == ORIGEM_HISTORICO)
         self.fila.limpar()
         for faixa in faixas[1:]:
             self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=origem)
         self.fila_mudou.emit()
         self.tocar_faixa(faixas[0]["titulo"], faixas[0]["artista"], origem=origem, ao_falhar=self._tocar_proxima_da_fila)
+
+    def _filtro_do_historico(self):
+        """Quem sai da vez na fila do Histórico: as não curtidas e, com o
+        Caos ligado, toda faixa com voto. Olha o voto de agora, porque ele
+        pode mudar depois de a fila ser montada."""
+        votos = playlists_mod.votos_locais()
+
+        def pular(item):
+            if item.get("origem") != ORIGEM_HISTORICO:
+                return False
+            voto = playlists_mod.voto_local(item["titulo"], item["artista"], votos)
+            return voto is not None if self.caos_ativo else voto == "negativo"
+
+        return pular
+
+    def _historico_na_fila(self):
+        return any(f.get("origem") == ORIGEM_HISTORICO for f in self.fila.listar())
 
     def enfileirar(self, faixa, origem):
         self.fila.adicionar(faixa["titulo"], faixa["artista"], origem=origem)
@@ -653,7 +674,7 @@ class ControladorReproducao(QObject):
         (2026-10-06: antes o 👎/pular parava na falha e a música atual
         seguia tocando, parecendo que o botão não funcionou). Fila vazia:
         continua pelo Caos."""
-        proxima = self.fila.proxima(aleatorio=self.aleatorio)
+        proxima = self.fila.proxima(aleatorio=self.aleatorio, pular=self._filtro_do_historico())
         if proxima is None:
             mix = self._mix_da_origem((self.faixa_atual or {}).get("origem", ""))
             if mix:
@@ -861,6 +882,14 @@ class ControladorReproducao(QObject):
         self.votar_faixa(self.faixa_atual, False)
         self.proxima(reciclar=False)
 
+    def votar_e_pular(self, faixa, positivo):
+        """Voto numa linha do Histórico: não curtir a que está tocando também
+        passa para a próxima, como no player."""
+        self.votar_faixa(faixa, positivo)
+        atual = self.faixa_atual
+        if positivo is False and atual and id_faixa(faixa["titulo"], faixa["artista"]) == id_faixa(atual["titulo"], atual["artista"]):
+            self.proxima(reciclar=False)
+
     # ---------------- aleatório e repetir ----------------
 
     def alternar_aleatorio(self):
@@ -925,7 +954,14 @@ class ControladorReproducao(QObject):
 
     def alternar_caos(self):
         """Botão Caos do player. Ligar mantém a música atual e troca a fila
-        por faixas sem voto; desligar devolve a fila de antes."""
+        por faixas sem voto; desligar devolve a fila de antes. Com o
+        Histórico tocando, a fila fica: muda só quem é pulado."""
+        if self._historico_na_fila():
+            self._cancelar_pedido_ao_echo()
+            self.aguardando_caos = False
+            self._definir_caos(not self.caos_ativo)
+            self._pre_resolver_proxima()
+            return
         if self.caos_ativo:
             anterior = self._fila_antes_do_caos
             aguardando_troca = self._trocar_fila_no_caos
@@ -979,7 +1015,8 @@ class ControladorReproducao(QObject):
 
     def _garantir_fila_da_origem(self, origem):
         if self.caos_ativo:
-            self._garantir_fila_caos()
+            if not self._historico_na_fila():
+                self._garantir_fila_caos()
         elif origem.startswith(PREFIXO_RADIO):
             self._garantir_fila_radio(origem[len(PREFIXO_RADIO):])
 
@@ -1061,13 +1098,14 @@ class ControladorReproducao(QObject):
         faixas = playlists_mod.obter_faixas(playlists_mod.NOME_PLAYLIST_CURTIDAS)
         origem = f"playlist:{playlists_mod.NOME_PLAYLIST_CURTIDAS}"
         if not faixas:
-            faixas, origem = historico_local_mod.recentes_distintas(FAIXAS_SEM_ECHO), "historico"
+            faixas, origem = historico_local_mod.recentes_distintas(FAIXAS_SEM_ECHO), ORIGEM_HISTORICO
         if not faixas:
             self._definir_caos(False)
             self._definir_tocando(False)
             self.mensagem.emit("ECHO indisponível e nenhuma música sua ainda")
             return
         registrar("Caos sem ECHO: tocando músicas do próprio SIREN")
+        self._definir_caos(False)
         self.tocar_lista(random.sample(faixas, min(FAIXAS_SEM_ECHO, len(faixas))), origem)
 
     def _finalizar_worker_caos(self, worker):

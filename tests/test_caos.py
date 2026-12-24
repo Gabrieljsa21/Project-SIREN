@@ -113,3 +113,57 @@ def test_faixa_pausada_que_falha_nao_faz_outra_tocar(ctrl):
     ctrl._recuperou_faixa = True
     ctrl._ao_erro_do_player()
     assert ctrl.faixa_atual["titulo"] == "A" and not ctrl.tocando and _titulos(ctrl) == ["B", "C"]
+
+
+HISTORICO = [{"titulo": t, "artista": "X"} for t in ("A", "Curtida", "B", "Ruim", "C")]
+
+
+@pytest.fixture
+def historico(ctrl):
+    playlists_mod.registrar_voto("Curtida", "X", positivo=True)
+    playlists_mod.registrar_voto("Ruim", "X", positivo=False)
+    return ctrl
+
+
+def test_historico_segue_a_lista_sem_as_nao_curtidas(historico):
+    ctrl = historico
+    ctrl.tocar_lista(HISTORICO, "historico")
+    tocadas = [ctrl.faixa_atual["titulo"]]
+    ctrl.nao_curtir()
+    tocadas.append(ctrl.faixa_atual["titulo"])
+    for _ in range(2):
+        ctrl.proxima()
+        tocadas.append(ctrl.faixa_atual["titulo"])
+    assert tocadas == ["A", "Curtida", "B", "C"]
+
+
+def test_historico_com_caos_toca_so_as_sem_voto_e_depois_segue_no_echo(historico):
+    ctrl = historico
+    ctrl.iniciar_caos()
+    pedidos = len(ctrl.pedidos)
+    ctrl.tocar_lista(HISTORICO, "historico")
+    assert ctrl.caos_ativo and len(ctrl.pedidos) == pedidos
+    ctrl.proxima()
+    assert ctrl.faixa_atual["titulo"] == "B"
+    ctrl.proxima()
+    assert ctrl.faixa_atual["titulo"] == "C" and ctrl.caos_ativo
+    assert len(ctrl.pedidos) == pedidos + 1  # o Histórico acabou: o Caos já prepara a continuação
+
+
+def test_botao_caos_no_historico_nao_troca_a_fila(historico):
+    ctrl = historico
+    ctrl.tocar_lista(HISTORICO, "historico")
+    ctrl.alternar_caos()
+    assert ctrl.caos_ativo and ctrl.pedidos == [] and _titulos(ctrl) == ["Curtida", "B", "Ruim", "C"]
+    ctrl.alternar_caos()
+    ctrl.proxima()
+    assert not ctrl.caos_ativo and ctrl.faixa_atual["titulo"] == "Curtida"
+
+
+def test_voto_dado_depois_vale_na_fila_do_historico(historico):
+    ctrl = historico
+    ctrl.tocar_lista(HISTORICO, "historico")
+    ctrl.votar_e_pular(HISTORICO[1], False)
+    assert ctrl.faixa_atual["titulo"] == "A"  # não curtir outra linha não troca a música
+    ctrl.votar_e_pular(HISTORICO[0], False)
+    assert ctrl.faixa_atual["titulo"] == "B"

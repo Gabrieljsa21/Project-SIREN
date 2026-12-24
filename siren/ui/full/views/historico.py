@@ -51,11 +51,12 @@ def separar_por_dia(faixas, hoje=None):
 
 
 class ViewHistorico(QWidget):
-    def __init__(self, ao_tocar, fila=None, ao_abrir_artista=None, ao_votar=None):
-        """`ao_votar(faixa, positivo)`: mesmo caminho dos votos da Fila;
+    def __init__(self, ao_tocar_lista, fila=None, ao_abrir_artista=None, ao_votar=None):
+        """`ao_tocar_lista(faixas, origem)`: toca a 1ª e põe o resto na fila.
+        `ao_votar(faixa, positivo)`: mesmo caminho dos votos da Fila;
         `positivo=None` tira o voto."""
         super().__init__()
-        self._ao_tocar = ao_tocar
+        self._ao_tocar_lista = ao_tocar_lista
         self._historico = []
         self._achadas = []
         self._mostradas = 0
@@ -96,10 +97,18 @@ class ViewHistorico(QWidget):
         layout.addLayout(cabecalho)
         layout.addWidget(self._tabela, stretch=1)
         layout.addWidget(self._vazio, stretch=1)
-        layout.addWidget(PainelAcoesFaixa(self._tabela, fila=fila, origem_padrao="historico"))
+        layout.addWidget(PainelAcoesFaixa(self._tabela, fila=fila))
 
-    def _tocar_linha(self, _linha, faixa):
-        self._ao_tocar(faixa["titulo"], faixa["artista"], origem="historico")
+    def _tocar_linha(self, linha, _faixa):
+        """Toca o Histórico como playlist, da linha clicada para baixo na
+        ordem da tela, sem repetir música."""
+        vistas, faixas = set(), []
+        for faixa in self._tabela.faixas()[linha:] + self._achadas[self._mostradas:]:
+            chave = tabela_mod.chave_faixa(faixa)
+            if "separador" not in faixa and chave not in vistas:
+                vistas.add(chave)
+                faixas.append(faixa)
+        self._ao_tocar_lista(faixas, "historico")
 
     def atualizar(self):
         self._historico = historico_mod.obter_recentes(limite=None)
