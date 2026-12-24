@@ -21,7 +21,7 @@ from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.core import retrospectiva as retro_mod
 from siren.integrations import capas, echo_client
-from siren.ui.full import arte, icones, neon, styles
+from siren.ui.full import arte, icones, neon, styles, tema
 from siren.ui.full import tabela_faixas as tabela_mod
 from siren.ui.full.carrossel import Carrossel
 from siren.ui.full.faixas import RotuloElidido
@@ -195,13 +195,13 @@ class CartaoPlaylist(_Clicavel):
         capa = self._foto if not self._foto.isNull() else arte.capa(self._tema, 420, 170, self._nome)
         _desenhar_capa_cortada(pintor, capa, retangulo)
         sombra = QLinearGradient(0, retangulo.height() * 0.35, 0, retangulo.height())
-        sombra.setColorAt(0, QColor(4, 8, 20, 0))
-        sombra.setColorAt(1, QColor(4, 8, 20, 215))
+        sombra.setColorAt(0, tema.cor(4, 8, 20, 0))
+        sombra.setColorAt(1, tema.cor(4, 8, 20, 215))
         pintor.fillRect(retangulo, sombra)
         if self._hover:
             pintor.fillRect(retangulo, QColor(255, 255, 255, 14))
         pintor.setClipping(False)
-        pintor.setPen(QPen(QColor(styles.COR_BIOLUM) if self._hover else QColor(150, 180, 255, 40), 1))
+        pintor.setPen(QPen(QColor(styles.COR_BIOLUM) if self._hover else tema.cor(150, 180, 255, 40), 1))
         pintor.setBrush(Qt.NoBrush)
         pintor.drawPath(caminho)
 
@@ -352,7 +352,7 @@ class _MosaicoCapas(QWidget):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
         pintor.setRenderHint(QPainter.SmoothPixmapTransform)
-        for indice, (deslocamento, escala, angulo, tema) in enumerate(self.CARTAS):
+        for indice, (deslocamento, escala, angulo, arte_carta) in enumerate(self.CARTAS):
             lado = self.LADO * escala
             pintor.save()
             pintor.translate(self.width() / 2 + deslocamento, self.height() / 2)
@@ -361,12 +361,12 @@ class _MosaicoCapas(QWidget):
             caminho = QPainterPath()
             caminho.addRoundedRect(alvo, 6, 6)
             pintor.setClipPath(caminho)
-            base = arte.capa(tema, self.LADO, self.LADO, f"mosaico{indice}")
+            base = arte.capa(arte_carta, self.LADO, self.LADO, f"mosaico{indice}")
             pintor.drawPixmap(alvo, base, QRectF(base.rect()))
             if escala < 1:
-                pintor.fillRect(alvo, QColor(6, 11, 24, int(300 * (1 - escala))))
+                pintor.fillRect(alvo, tema.cor(6, 11, 24, int(300 * (1 - escala))))
             pintor.setClipping(False)
-            pintor.setPen(QPen(QColor(200, 220, 255, 90 if escala == 1 else 45), 1))
+            pintor.setPen(QPen(tema.cor(200, 220, 255, 90 if escala == 1 else 45), 1))
             pintor.setBrush(Qt.NoBrush)
             pintor.drawPath(caminho)
             pintor.restore()
@@ -449,7 +449,10 @@ class BotaoCaos(QPushButton):
 class _CorpoHome(QWidget):
     """Pinta a paisagem (colinas + mar) atrás do conteúdo da Home e o
     reflexo da lua na água. Quem anima o reflexo é o relógio único de
-    efeitos da janela (`avancar`), que repinta só a coluna do reflexo."""
+    efeitos da janela (`avancar`), que repinta só a coluna do reflexo.
+    Tema de época não tem paisagem: o fundo dele é o da janela."""
+
+    COM_PAISAGEM = tema.ATUAL == tema.NORMAL
 
     def _retangulo_paisagem(self):
         altura = min(self.height() * 0.5, 360)
@@ -462,7 +465,7 @@ class _CorpoHome(QWidget):
         return float(self.mapFrom(janela, janela.posicao_lua().toPoint()).x())
 
     def avancar(self):
-        if not self.isVisible():
+        if not self.isVisible() or not self.COM_PAISAGEM:
             return
         self.update(arte.retangulo_reflexo_lua(self._retangulo_paisagem(), self._x_lua()))
 
@@ -471,6 +474,8 @@ class _CorpoHome(QWidget):
         opcao.initFrom(self)
         pintor = QPainter(self)
         self.style().drawPrimitive(QStyle.PE_Widget, opcao, pintor, self)
+        if not self.COM_PAISAGEM:
+            return
         retangulo = self._retangulo_paisagem()
         arte.pintar_paisagem(pintor, retangulo)
         luar = getattr(self.window(), "_intensidade_luar", 0.0)

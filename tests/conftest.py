@@ -35,6 +35,11 @@ from siren.core import votos_pendentes as votos_pendentes_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
 from siren.playback import resolver as resolver_mod
+from siren.ui.full import tema as tema_mod
+
+# As cores são decididas ao importar `styles`: sem isto, os testes rodariam
+# com o tema da época do dia.
+tema_mod.ATUAL = tema_mod.NORMAL
 
 
 @pytest.fixture(autouse=True)

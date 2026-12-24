@@ -36,7 +36,7 @@ from siren.core import seguidos as seguidos_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
 from siren.integrations import spotify_publico
-from siren.ui.full import arte, icones, styles
+from siren.ui.full import arte, icones, styles, tema
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import tabela_faixas as tabela_mod
 
@@ -162,9 +162,9 @@ class _Banner(QWidget):
             origem = QRectF((alvo.width() - largura) / 2, (alvo.height() - altura) * 0.3, largura, altura)
             pintor.drawPixmap(origem, self._foto, QRectF(self._foto.rect()))
         sombra = QLinearGradient(0, 0, 0, alvo.height())
-        sombra.setColorAt(0, QColor(6, 11, 24, 40))
-        sombra.setColorAt(0.55, QColor(6, 11, 24, 90))
-        sombra.setColorAt(1, QColor(6, 11, 24, 235))
+        sombra.setColorAt(0, tema.cor(6, 11, 24, 40))
+        sombra.setColorAt(0.55, tema.cor(6, 11, 24, 90))
+        sombra.setColorAt(1, tema.cor(6, 11, 24, 235))
         pintor.fillRect(alvo, sombra)
         pintor.end()
 

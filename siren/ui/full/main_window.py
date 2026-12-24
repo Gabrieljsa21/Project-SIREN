@@ -13,10 +13,11 @@ A sidebar (`sidebar.py`) e a barra do player (`barra_player.py`) moram em
 arquivos próprios desde 2026-12-08; aqui ficam a moldura, a navegação entre
 telas, os efeitos de água e o redimensionamento."""
 import time
+from datetime import date
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QLinearGradient, QPainter, QRadialGradient
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QInputDialog, QLineEdit, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QCursor, QLinearGradient, QPainter, QPixmap, QRadialGradient
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QInputDialog, QLineEdit, QMenu, QStackedWidget, QVBoxLayout, QWidget
 
 from siren.core import config as config_mod
 from siren.core import favoritos as favoritos_mod
@@ -30,7 +31,7 @@ from siren.ui import chrome
 from siren.ui import dica
 from siren.ui import mode_switch
 from siren.ui.botoes_miniatura import BotoesMiniatura
-from siren.ui.full import icones, styles
+from siren.ui.full import icones, styles, tema
 from siren.ui.full.barra_player import BarraPlayer
 from siren.ui.full.import_worker import AtualizadorMixes, EchoStatusWorker, ImportEchoVotesWorker
 from siren.ui.full.ondas import CamadaOndas
@@ -77,6 +78,8 @@ INTERVALO_SYNC_PERIODICO_MS = 3 * 60 * 1000
 INTERVALO_MINIMO_SYNC_FOCO_S = 20
 LIMITE_SIDEBAR_COMPACTA = 1120  # largura da janela abaixo da qual a sidebar vira só ícones
 LIMITE_PLAYER_COMPACTO = 1060
+OPCOES_TEMA = {tema.AUTOMATICO: "Automático", tema.NORMAL: "Normal", **{c: t.nome for c, t in tema.TEMAS.items()}}
+INFO_TEMA = "# Tema\nNo Automático, o SIREN muda sozinho no Halloween, no Natal e no Ano Novo. Trocar reabre a janela sem parar a música."
 INTERVALO_SONAR = 0.8  # s entre pulsos enquanto o ECHO está sendo consultado
 # Raios reduzidos em 2026-09-26 (eram 70 e 48 - "estão muito grandes"): o
 # sonar agora fica em volta do pontinho do indicador do ECHO.
@@ -94,6 +97,10 @@ class FullWindow(QWidget):
         self.setMinimumSize(*TAMANHO_MINIMO)
         self._maximizar_ao_mostrar = False
         self._cursor_borda = None
+        caminho_fundo = tema.imagem_de_fundo()
+        fundo = QPixmap(caminho_fundo) if caminho_fundo else QPixmap()
+        self._fundo_tema = None if fundo.isNull() else fundo
+        self._fundo_pronto = None  # (tamanho, imagem já no tamanho da janela)
         self._encerrado = False
         geometria = sessao_mod.carregar_janela()
         telas = [t.availableGeometry().getRect() for t in QApplication.screens()]
@@ -217,35 +224,51 @@ class FullWindow(QWidget):
     def paintEvent(self, evento):
         """Fundo da janela inteira: azul marinho e uma lua cheia difusa no canto superior
         direito, atrás do vidro - a lua da logo do SIREN. O luar fica mais
-        forte enquanto a música toca e esmaece no pause."""
+        forte enquanto a música toca e esmaece no pause. Tema de época com
+        imagem (`tema.py`) mostra a imagem no lugar."""
         pintor = QPainter(self)
+        if self._fundo_tema is not None:
+            self._pintar_fundo_do_tema(pintor)
+            return
         pintor.setRenderHint(QPainter.Antialiasing)
         altura = self.height()
         # Janela opaca (padrão): fundo 100% opaco. Translúcida: deixa o
         # Acrylic "respirar" um pouco por trás.
         opaco = not self._translucida
         base = QLinearGradient(0, 0, 0, altura)
-        base.setColorAt(0, QColor(10, 20, 48, 255 if opaco else 246))
-        base.setColorAt(0.5, QColor(6, 12, 30, 255 if opaco else 248))
-        base.setColorAt(1, QColor(4, 8, 20, 255 if opaco else 250))
+        base.setColorAt(0, tema.cor(10, 20, 48, 255 if opaco else 246))
+        base.setColorAt(0.5, tema.cor(6, 12, 30, 255 if opaco else 248))
+        base.setColorAt(1, tema.cor(4, 8, 20, 255 if opaco else 250))
         pintor.fillRect(self.rect(), base)
 
         intensidade = 0.55 + 0.45 * self._intensidade_luar
         centro = self.posicao_lua()
         raio = self.width() * RAIO_LUAR
         luar = QRadialGradient(centro, raio)
-        luar.setColorAt(0, QColor(190, 212, 255, int(95 * intensidade)))
-        luar.setColorAt(0.25, QColor(96, 140, 230, int(50 * intensidade)))
-        luar.setColorAt(1, QColor(59, 100, 200, 0))
+        luar.setColorAt(0, tema.cor(190, 212, 255, int(95 * intensidade)))
+        luar.setColorAt(0.25, tema.cor(96, 140, 230, int(50 * intensidade)))
+        luar.setColorAt(1, tema.cor(59, 100, 200, 0))
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(luar)
         pintor.drawEllipse(centro, raio, raio)
         disco = QRadialGradient(centro, 36)
-        disco.setColorAt(0, QColor(240, 244, 255, int(150 * intensidade)))
-        disco.setColorAt(0.8, QColor(225, 234, 255, int(120 * intensidade)))
-        disco.setColorAt(1, QColor(225, 234, 255, 0))
+        disco.setColorAt(0, tema.cor(240, 244, 255, int(150 * intensidade)))
+        disco.setColorAt(0.8, tema.cor(225, 234, 255, int(120 * intensidade)))
+        disco.setColorAt(1, tema.cor(225, 234, 255, 0))
         pintor.setBrush(disco)
         pintor.drawEllipse(centro, 36, 36)
+
+    def _pintar_fundo_do_tema(self, pintor):
+        """A imagem cobre a janela sem distorcer, presa no topo. A versão no
+        tamanho da janela fica guardada: os efeitos repintam o tempo todo."""
+        escala = self.devicePixelRatioF()
+        tamanho = self.size() * escala
+        if self._fundo_pronto is None or self._fundo_pronto[0] != tamanho:
+            imagem = self._fundo_tema.scaled(tamanho, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            imagem = imagem.copy((imagem.width() - tamanho.width()) // 2, 0, tamanho.width(), tamanho.height())
+            imagem.setDevicePixelRatio(escala)
+            self._fundo_pronto = (tamanho, imagem)
+        pintor.drawPixmap(0, 0, self._fundo_pronto[1])
 
     def posicao_lua(self):
         """Onde a lua fica, em coordenadas da janela - a Home usa pra alinhar
@@ -443,6 +466,9 @@ class FullWindow(QWidget):
         layout.addWidget(botao_inicio)
         layout.addWidget(self._campo_busca, stretch=1)
         layout.addStretch()
+        self._botao_tema = botao_icone("paleta", "botaoCircular", 44, 19, dica=INFO_TEMA)
+        self._botao_tema.clicked.connect(self._abrir_temas)
+        layout.addWidget(self._botao_tema)
         return topo
 
     def _buscar(self):
@@ -555,6 +581,26 @@ class FullWindow(QWidget):
         """Cartão da Retrospectiva na tela Início."""
         self._views["retrospectiva"].definir_ano(ano)
         self._mudar_view("retrospectiva")
+
+    def _menu_de_temas(self):
+        menu = QMenu(self)
+        atual = config_mod.obter("tema")
+        for chave, nome in OPCOES_TEMA.items():
+            acao = menu.addAction(nome)
+            acao.setCheckable(True)
+            acao.setChecked(chave == atual)
+            acao.triggered.connect(lambda _=False, c=chave: self._escolher_tema(c))
+        return menu
+
+    def _abrir_temas(self):
+        self._menu_de_temas().exec(self._botao_tema.mapToGlobal(QPoint(0, self._botao_tema.height() + 6)))
+
+    def _escolher_tema(self, chave):
+        """As cores são lidas ao abrir: tema diferente reabre o Modo Completo,
+        sem parar a música (a mesma troca do Modo Leve)."""
+        config_mod.definir("tema", chave)
+        if tema.escolhido(chave, date.today()) != tema.ATUAL:
+            mode_switch.trocar_modo(QApplication.instance(), self, "full")
 
     def _trocar_pro_leve(self):
         mode_switch.trocar_modo(QApplication.instance(), self, "lite")

@@ -19,6 +19,7 @@ data/*.json
 data/*.jsonl
 data/*.migrado
 data/capas/
+data/temas/
 data/*.json.bak
 data/*.json.tmp
 data/*.tmp

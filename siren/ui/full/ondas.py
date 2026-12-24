@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QRegion
 from PySide6.QtWidgets import QWidget
 
-from siren.ui.full import styles
+from siren.ui.full import styles, tema
 
 
 def _suavizar(progresso):
@@ -42,7 +42,7 @@ class _Onda:
 
 # tipo -> (meia espessura do anel em px, cor, alpha inicial)
 _ESTILOS = {
-    "gota": (1.6, QColor(170, 230, 255), 170),
+    "gota": (1.6, tema.cor(170, 230, 255), 170),
     "sonar": (1.4, QColor(styles.COR_BIOLUM), 170),
 }
 
