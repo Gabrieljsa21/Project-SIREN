@@ -18,9 +18,10 @@ INFO_TEMA = "# Tema\nO visual do ano todo. Cada tema guarda as próprias cores e
 INFO_DESTAQUE = "# Destaque\nBotões, barras e item selecionado. Clique na cor para trocar."
 INFO_FUNDO = "# Fundo\nTom dos painéis e da janela. Ele fica sempre escuro, para os textos continuarem legíveis."
 INFO_IMAGEM = "# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre do SIREN."
-INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Carnaval: da sexta à terça\n"
+INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Carnaval: da sexta à terça\n- São Patrício: 17 de março\n"
                 "- Páscoa: do Domingo de Ramos ao de Páscoa\n- Namorados: 5 a 12 de junho\n"
-                "- Festa Junina: 13 a 30 de junho\n- Halloween: 24 a 31 de outubro\n"
+                "- Festa Junina: 13 a 30 de junho\n- Dia do Rock: 13 de julho\n"
+                "- Primavera: 22 a 30 de setembro\n- Halloween: 24 a 31 de outubro\n"
                 "- Natal: 1 a 26 de dezembro\n- Ano Novo: 27 de dezembro a 2 de janeiro")
 LARGURA = 380
 INTERVALO_COR_MS = 120
@@ -182,8 +183,13 @@ class PainelAparencia(PainelFlutuante):
         titulo.setStyleSheet("font-size: 14px; font-weight: 700;")
 
         self._tema = QComboBox()
+        anterior = None
         for chave, nome in tema.nomes().items():
+            grupo = "normal" if chave == tema.NORMAL else "ano todo" if tema.TEMAS[chave].inicio is None else "época"
+            if anterior not in (None, grupo):
+                self._tema.insertSeparator(self._tema.count())
             self._tema.addItem(nome, chave)
+            anterior = grupo
         self._tema.activated.connect(lambda _i: self._mudar(tema=self._tema.currentData()))
         self._imagem = QComboBox()
         self._imagem.activated.connect(lambda _i: self._ajustar("imagem", self._imagem.currentData()))

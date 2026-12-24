@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-24
+
+### Adicionado
+
+- **Mais 16 temas no painel Aparência.** Sem data: Aniversário, Aurora, Chuva, Constelações, Cyberpunk, Fantasia, Fundo do mar, GAIA, Gatos, Japão, Pixel art, Synthwave e Vinil. De época: São Patrício (17 de março), Dia do Rock (13 de julho) e Primavera (22 a 30 de setembro).
+
+### Mudado
+
+- **Fundos mais leves:** Carnaval, Páscoa, Namorados, Festa Junina, Cerejeira, Floresta e Ano Novo ganharam arte nova, só no topo e nos cantos, e cores que combinam com ela. Pedido do usuário: "é p ser algo leve, principalmente no topo e bordas".
+- **Lista de temas** separada em três grupos: Normal, sem data e de época.
+
 ## [0.30.0] - 2026-12-24
 
 ### Adicionado
