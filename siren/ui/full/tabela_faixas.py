@@ -61,7 +61,7 @@ APERTO_MAXIMO = 0.7
 ALTURA_SEPARADOR = 46
 YOUTUBE_PARALELAS = 4
 LADO_BOTAO = 34
-DICA_COLUNAS = "Colunas (também no clique direito do cabeçalho)"
+DICA_COLUNAS = "Colunas\nEscolhe o que a tabela mostra. O clique direito no cabeçalho abre a mesma lista."
 ALTURA_BOTAO_COLUNAS = 26
 LARGURA_CANTO = 112  # a última coluna sempre cabe o botão Colunas do cabeçalho
 

@@ -58,7 +58,7 @@ QWidget {{
     font-size: 13px;
     background: rgba(0, 0, 0, 0.004);
 }}
-QToolTip {{ background: #111c38; color: {COR_TEXTO}; border: 1px solid {COR_BORDA_FORTE}; padding: 4px 8px; }}
+QToolTip {{ background: #28282c; color: {COR_TEXTO}; border: 1px solid #44444b; padding: 6px 8px; }}
 
 #barraTitulo {{ background: rgba(0, 0, 0, 0.004); }}
 #barraTituloTexto {{ font-weight: 600; color: {COR_TEXTO_FRACO}; font-size: 12px; }}

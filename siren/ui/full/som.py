@@ -8,8 +8,8 @@ from siren.core import config as config_mod
 from siren.playback.player import BANDAS_EQUALIZADOR
 from siren.ui.full import styles
 
-INFO_SAIDA = "Onde o SIREN toca. Se o aparelho escolhido não estiver ligado, vale o padrão do Windows."
-INFO_EQUALIZADOR = "Arraste para reforçar ou baixar cada faixa. Reforçar uma delas abaixa um pouco o volume geral, para o som não distorcer."
+INFO_SAIDA = "# Saída\nOnde o SIREN toca. Com o aparelho escolhido desligado, vale o padrão do Windows."
+INFO_EQUALIZADOR = "# Equalizador\nArraste para reforçar ou baixar cada faixa. Reforçar abaixa um pouco o volume geral, para não distorcer."
 GANHO_MAXIMO = 12  # dB
 DESLIGADO, PERSONALIZADO = "Desligado", "Personalizado"
 AJUSTES = {

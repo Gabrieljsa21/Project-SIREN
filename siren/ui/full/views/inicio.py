@@ -263,7 +263,7 @@ class CartaoFaixa(_Clicavel):
         super().__init__(lambda: ao_tocar(faixa), parent)
         semente = f"{faixa['artista']}::{faixa['titulo']}"
         self.setFixedWidth(self.LADO + 16)
-        self.setToolTip(f"{faixa['titulo']} · {faixa['artista']}")
+        self.setToolTip(f"# {faixa['titulo']}\n{faixa['artista']}")
 
         capa = QLabel()
         capa.setFixedSize(self.LADO, self.LADO)

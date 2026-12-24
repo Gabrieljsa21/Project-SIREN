@@ -21,14 +21,14 @@ LARGURA_TEXTO_COMPACTO = 120
 LARGURA_MIN_CENTRO_COMPACTO = 235
 DICA_REPETIR = {
     "desligado": "Repetir: desligado",
-    "fila": "Repetir: fila (cada música que termina volta para o fim da fila)",
+    "fila": "Repetir: fila\nCada música que termina volta para o fim da fila.",
     "faixa": "Repetir: esta música",
 }
 
 
 DICA_CAOS = {
-    True: "Caos: ligado (só músicas sem voto)",
-    False: "Caos: desligado",
+    True: "Caos: ligado\nSó músicas em que você ainda não votou.",
+    False: "Caos: desligado\nLigado, troca a fila por músicas em que você ainda não votou.",
 }
 
 

@@ -27,6 +27,7 @@ from siren.core import votos_pendentes as votos_pendentes_mod
 from siren.core.log_player import registrar
 from siren.playback.controlador import ControladorReproducao
 from siren.ui import chrome
+from siren.ui import dica
 from siren.ui import mode_switch
 from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import icones, styles
@@ -720,5 +721,6 @@ class FullWindow(QWidget):
 
 def criar_aplicacao():
     app = QApplication.instance() or QApplication([])
+    dica.instalar()
     janela = FullWindow()
     return app, janela
