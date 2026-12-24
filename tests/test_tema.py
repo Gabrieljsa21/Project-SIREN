@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QWidget
 
 from siren.core import config as config_mod
@@ -50,7 +50,7 @@ def test_epocas_nao_se_encontram():
 
 
 def _visual(chave, **ajuste):
-    return tema.visual({"tema_ajustes": {chave: ajuste}}, chave)
+    return tema.visual({"meus_temas": {"meu_1": {"nome": "x", "base": chave, **ajuste}}}, "meu_1")
 
 
 def test_normal_nao_muda_nenhuma_cor():
@@ -84,9 +84,50 @@ def test_destaque_extremo_nao_some(codigo):
     assert 90 < tema.cor(59, 130, 246, visual=_visual("normal", destaque=codigo)).lightness() < 175
 
 
-@pytest.mark.parametrize("ajustes", [None, [], {"normal": 3}, {"normal": {"destaque": "azul", "fundo": 7, "imagem": "sumiu"}}])
-def test_ajuste_estragado_vale_o_do_tema(ajustes):
-    assert tema.visual({"tema_ajustes": ajustes}, "normal") == tema.Visual(None, None, 1.0, tema.LUAR)
+@pytest.mark.parametrize("salvos", [None, [], {"meu_1": 3}, {"meu_1": {"base": "natal"}}])
+def test_tema_do_usuario_estragado_vale_o_normal(salvos):
+    config = {"tema": "meu_1", "tema_sazonal": False, "meus_temas": salvos}
+    assert tema.em_uso(config, date(2027, 1, 10)) == "normal"
+    assert tema.visual(config, "normal") == tema.Visual(None, None, 1.0, tema.LUAR)
+
+
+def test_ajuste_invalido_vale_o_da_base():
+    assert _visual("normal", destaque="azul", fundo=7, imagem="sumiu") == tema.Visual(None, None, 1.0, tema.LUAR)
+
+
+def test_sazonal_so_manda_durante_a_data():
+    config = {"tema": "meu_1", "tema_sazonal": True, "meus_temas": {"meu_1": {"nome": "Praia", "base": "gaia"}}}
+    assert [tema.em_uso(config, date(*d)) for d in ((2026, 12, 24), (2027, 1, 10))] == ["natal", "meu_1"]
+    assert tema.proxima_epoca(date(2027, 1, 10)) == ("Carnaval", "5/2")
+    assert tema.proxima_epoca(date(2026, 11, 1)) == ("Natal", "1/12")
+
+
+def test_cores_mudadas_em_tema_pronto_viram_tema_do_usuario():
+    config = {"tema": "gaia", "tema_sazonal": True, "tema_ajustes": {"gaia": {"destaque": "#ff6a2b"}, "natal": {"fundo": "#7a1040"}, "x": {}}}
+    assert tema.converter_ajustes(config)
+    assert config["tema"] == "meu_1" and config["tema_sazonal"] is True and "tema_ajustes" not in config
+    assert config["meus_temas"] == {
+        "meu_1": {"destaque": "#ff6a2b", "base": "gaia", "nome": "GAIA personalizado"},
+        "meu_2": {"fundo": "#7a1040", "base": "natal", "nome": "Natal personalizado"}}
+    assert not tema.converter_ajustes(config) and not tema.converter_ajustes({"tema": "gaia", "tema_ajustes": {}})
+
+
+def test_importar_escurece_foto_clara_e_poupa_arte_escura(tmp_path):
+    pasta = tmp_path / "fora"
+    pasta.mkdir()
+    for nome, cor in (("Praia de dia.jpg", "#d0e0f0"), ("noite.png", "#0a0f18")):
+        foto = QImage(2400, 1200, QImage.Format_RGB32)
+        foto.fill(QColor(cor))
+        assert foto.save(str(pasta / nome))
+    (pasta / "nota.png").write_text("não é imagem")
+    praia, noite = (tema.importar_imagem(str(pasta / n)) for n in ("Praia de dia.jpg", "noite.png"))
+    clara, escura = (QImage(tema.imagem_de_fundo(_visual("normal", imagem=c))) for c in (praia, noite))
+    assert clara.width() == 1920 and clara.pixelColor(9, 9).lightness() <= tema.MEDIA_MAXIMA + 1
+    assert escura.pixelColor(9, 9).name() == "#0a0f18"
+    assert tema.imagens()[praia] == "Praia de dia"
+    assert tema.importar_imagem(str(pasta / "nota.png")) is None and tema.importar_imagem(str(pasta / "sumiu.png")) is None
+    tema.limpar_importadas({"meus_temas": {"meu_1": {"nome": "x", "base": "normal", "imagem": praia}}})
+    assert praia in tema.imagens() and noite not in tema.imagens()
 
 
 def test_imagem_de_fundo_e_opcional(monkeypatch, tmp_path):
@@ -127,12 +168,25 @@ def _escolher(combo, dado):
     combo.activated.emit(combo.currentIndex())
 
 
+def _itens(combo):
+    return " ".join(combo.itemData(i) or "|" for i in range(combo.count())).split(" | ")  # separador não tem dado
+
+
+def _criar(painel, nome, **partes):
+    painel._mais.click()
+    painel._nome.setText(nome)
+    painel._nome.textEdited.emit(nome)
+    for parte, valor in partes.items():
+        painel._ajustar(parte, valor)
+    painel._botao_salvar.click()
+
+
 def test_lista_separa_os_temas_de_epoca(painel):
-    combo = painel._tema
-    itens = [combo.itemData(i) for i in range(combo.count())]  # separador não tem dado
-    normal, ano_todo, epoca = " ".join(i or "|" for i in itens).split(" | ")
+    normal, ano_todo, epoca = _itens(painel._tema)
     assert normal == "normal"
     assert all(tema.TEMAS[c].inicio is None for c in ano_todo.split()) and all(tema.TEMAS[c].inicio is not None for c in epoca.split())
+    _criar(painel, "Praia")
+    assert _itens(painel._tema)[1] == "meu_1"
 
 
 def test_painel_troca_e_salva_na_hora(painel):
@@ -140,30 +194,90 @@ def test_painel_troca_e_salva_na_hora(painel):
     assert config_mod.obter("tema") == "halloween" and painel.trocas == ["halloween"]
 
 
-def test_painel_sazonal_manda_no_tema_durante_a_epoca(painel):
+def test_painel_abre_so_com_o_essencial(painel):
+    assert painel._edicao.isHidden() and painel._lapis.isHidden() and not painel._mais.isHidden()
+
+
+def test_sazonal_nao_trava_nem_troca_o_tema_padrao(painel):
     painel._sazonal.setChecked(True)
-    assert painel._tema.currentData() == "natal" and not painel._tema.isEnabled() and "26/12" in painel._status.text()
-    assert tema.ATUAL == "natal"
+    assert tema.ATUAL == "natal" and painel._tema.currentData() == "normal" and painel._tema.isEnabled()
+    assert painel._status.text() == "Natal na tela até 26/12."
+    _escolher(painel._tema, "gaia")
+    assert config_mod.obter("tema") == "gaia" and tema.ATUAL == "natal"
     painel._sazonal.setChecked(False)
-    assert painel._tema.currentData() == "normal" and painel._tema.isEnabled() and tema.ATUAL == "normal"
+    assert tema.ATUAL == "gaia" and painel._status.isHidden()
 
 
-def test_painel_guarda_as_cores_por_tema(painel):
+def test_criar_tema_mostra_a_previa_e_so_vale_ao_salvar(painel):
+    painel._sazonal.setChecked(True)
+    painel._mais.click()
     painel._ajustar("destaque", "#ff6a2b")
-    _escolher(painel._tema, "natal")
-    assert not painel._redefinir["destaque"].isEnabled()
-    _escolher(painel._tema, "normal")
-    assert config_mod.obter("tema_ajustes") == {"normal": {"destaque": "#ff6a2b"}}
-    painel._redefinir["destaque"].click()
-    assert config_mod.obter("tema_ajustes") == {}
+    assert tema.ATUAL == aparencia.PREVIA and config_mod.obter("meus_temas") == {} and painel._mais.isHidden()
+    painel._botao_salvar.click()
+    assert config_mod.obter("meus_temas") == {"meu_1": {"base": "normal", "nome": "Meu tema", "destaque": "#ff6a2b"}}
+    assert config_mod.obter("tema") == "meu_1" and tema.ATUAL == "natal" and painel._edicao.isHidden() and not painel._lapis.isHidden()
+
+
+def test_cancelar_e_trocar_de_tema_descartam(painel):
+    painel._mais.click()
+    painel._ajustar("fundo", "#7a1040")
+    painel._cancelar.click()
+    assert tema.ATUAL == "normal" and config_mod.obter("meus_temas") == {}
+    painel._mais.click()
+    _escolher(painel._tema, "gaia")
+    assert tema.ATUAL == "gaia" and painel._edicao.isHidden() and config_mod.obter("meus_temas") == {}
+
+
+def test_fechar_o_painel_guarda_o_rascunho(painel):
+    painel.show()
+    painel._mais.click()
+    painel._ajustar("destaque", "#ff6a2b")
+    painel.hide()
+    assert tema.ATUAL == "normal"
+    painel.carregar()
+    painel._reabrir(painel.pos())
+    assert tema.ATUAL == aparencia.PREVIA and painel._rascunho["destaque"] == "#ff6a2b"
+
+
+def test_editar_excluir_e_nome_repetido(painel):
+    _criar(painel, "Praia", destaque="#22b8cf")
+    _criar(painel, "praia")
+    assert [m["nome"] for m in config_mod.obter("meus_temas").values()] == ["Praia", "praia 2"]
+    _escolher(painel._tema, "meu_1")
+    painel._lapis.click()
+    assert painel._nome.text() == "Praia" and not painel._excluir.isHidden()
+    painel._ajustar("destaque", "#ff6a2b")
+    painel._botao_salvar.click()
+    assert config_mod.obter("meus_temas")["meu_1"] == {"nome": "Praia", "base": "normal", "destaque": "#ff6a2b"}
+    painel._lapis.click()
+    painel._excluir.click()
+    assert list(config_mod.obter("meus_temas")) == ["meu_2"] and config_mod.obter("tema") == "normal"
+
+
+def test_importar_pelo_painel(painel, monkeypatch, tmp_path):
+    foto = QImage(80, 50, QImage.Format_RGB32)
+    foto.fill(QColor("#101820"))
+    foto.save(str(tmp_path / "ferias.png"))
+    (tmp_path / "nota.txt").write_text("x")
+    escolhido = {}
+    monkeypatch.setattr(aparencia.QFileDialog, "getOpenFileName", lambda *_a: (escolhido["arquivo"], ""))
+    painel._mais.click()
+    for arquivo, status in ((tmp_path / "ferias.png", ""), (tmp_path / "nota.txt", "Esse arquivo não abriu como imagem."), ("", "")):
+        escolhido["arquivo"] = str(arquivo)
+        painel._importar.click()
+        assert painel._imagem.currentText() == "ferias" and painel._status.text() == status
+    painel._cancelar.click()
+    assert "ferias" not in tema.imagens().values()
 
 
 def test_arrastar_na_paleta_troca_uma_vez_so(painel):
+    painel._mais.click()
+    painel.trocas.clear()
     for codigo in ("#ff0000", "#00ff00", "#ff6a2b"):
         painel._seletor.escolhida.emit(codigo)
     assert painel.trocas == [] and painel._espera.isActive()
-    painel._valer()
-    assert painel.trocas == ["normal"] and config_mod.obter("tema_ajustes") == {"normal": {"destaque": "#ff6a2b"}}
+    painel._pintar_janela()
+    assert painel.trocas == [aparencia.PREVIA] and painel._rascunho["destaque"] == "#ff6a2b"
 
 
 def test_painel_nao_troca_se_a_tela_nao_muda(painel):
@@ -172,20 +286,24 @@ def test_painel_nao_troca_se_a_tela_nao_muda(painel):
 
 
 def test_paleta_aceita_codigo_com_e_sem_cerquilha(painel):
+    painel._mais.click()
     seletor, cores = painel._seletor, []
     seletor.escolhida.connect(cores.append)
     for texto in ("FF6A2B", "#22b8cf", "#12", "azul"):
         seletor._digitar(texto)
-    assert cores == ["#ff6a2b", "#22b8cf"]
-    assert painel._config["tema_ajustes"] == {"normal": {"destaque": "#22b8cf"}}
+    assert cores == ["#ff6a2b", "#22b8cf"] and painel._rascunho["destaque"] == "#22b8cf"
 
 
-def test_painel_e_paleta_desenham(painel):
-    painel.adjustSize()
+def test_painel_e_paleta_desenham_sem_cortar(painel):
+    _criar(painel, "W" * 24)
+    painel._lapis.click()
+    painel.show()
     painel._abrir_paleta("fundo")
     for janela in (painel, painel._seletor):
         imagem = janela.grab().toImage()  # o painel Som já abriu sem fundo
         assert imagem.pixelColor(6, imagem.height() // 2).alpha() == 255
+    for botao in (painel._excluir, painel._cancelar, painel._botao_salvar, painel._importar):
+        assert botao.mapTo(painel, botao.rect().topRight()).x() < painel.width() - 17
     painel._seletor.close()
 
 
@@ -246,7 +364,7 @@ def test_troca_na_hora_deixa_tudo_como_se_aberto_no_tema():
     nascida = QWidget()
     try:
         assert estado() == montar(nascida)() and estado() != normal
-        troca_tema.aplicar(aberta, {**sazonal, "tema": "normal", "tema_ajustes": {"normal": {"fundo": "#7a1040"}}})
+        troca_tema.aplicar(aberta, {**sazonal, "tema": "meu_1", "meus_temas": {"meu_1": {"nome": "x", "base": "normal", "fundo": "#7a1040"}}})
     finally:
         troca_tema.aplicar(aberta, {**sazonal, "tema": "normal"})
     assert estado() == normal
