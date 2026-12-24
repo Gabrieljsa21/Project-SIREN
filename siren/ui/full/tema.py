@@ -10,7 +10,7 @@ import colorsys
 import os
 import re
 from collections import namedtuple
-from datetime import date
+from datetime import date, timedelta
 
 from PySide6.QtGui import QColor
 
@@ -23,32 +23,60 @@ NORMAL, LUAR = "normal", "luar"
 LUZ_DO_AZUL, LUZ_MINIMA, LUZ_MAXIMA = 0.598, 0.65, 1.1
 
 # `fundo` e `destaque`: matiz (0 a 360) e saturação (0 a 1). `luz`: quanto do
-# brilho do azul original o destaque mantém. `inicio` e `fim`: mês e dia.
-Tema = namedtuple("Tema", "nome fundo destaque luz inicio fim")
+# brilho do azul original o destaque mantém. `inicio` e `fim`: mês e dia, ou
+# dias contados da Páscoa nas festas móveis; sem eles, o tema não tem época.
+Tema = namedtuple("Tema", "nome fundo destaque luz inicio fim", defaults=(None, None))
 # O que está na tela: `fundo` e `destaque` em `None` mantêm os azuis originais.
 Visual = namedtuple("Visual", "fundo destaque luz imagem")
 TEMAS = {
+    "espaco": Tema("Espaço", (240, 0.20), (252, 0.72), 1.0),
+    "floresta": Tema("Floresta", (155, 0.16), (146, 0.40), 0.84),
+    "cerejeira": Tema("Cerejeira", (214, 0.30), (334, 0.62), 1.0),
+    "carnaval": Tema("Carnaval", (276, 0.24), (292, 0.62), 0.94, -51, -47),
+    "pascoa": Tema("Páscoa", (165, 0.18), (174, 0.52), 0.80, -7, 0),
+    "namorados": Tema("Namorados", (322, 0.22), (347, 0.74), 0.94, (6, 5), (6, 12)),
+    "junina": Tema("Festa Junina", (218, 0.26), (32, 0.86), 0.80, (6, 13), (6, 30)),
+    "halloween": Tema("Halloween", (240, 0.10), (14, 1.0), 0.86, (10, 24), (10, 31)),
     "natal": Tema("Natal", (207, 0.40), (200, 0.36), 0.92, (12, 1), (12, 26)),
     "ano_novo": Tema("Ano Novo", (228, 0.22), (42, 0.62), 0.86, (12, 27), (1, 2)),
-    "halloween": Tema("Halloween", (240, 0.10), (14, 1.0), 0.86, (10, 24), (10, 31)),
 }
 
 
+def pascoa(ano):
+    """Domingo de Páscoa (algoritmo de Meeus, Jones e Butcher)."""
+    a, (b, c) = ano % 19, divmod(ano, 100)
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    i = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    mes, dia = divmod(h + i - 7 * ((a + 11 * h + 22 * i) // 451) + 114, 31)
+    return date(ano, mes, dia + 1)
+
+
+def periodo(chave, ano):
+    """Primeiro e último dia da época que começa em `ano`; `None` no tema sem época."""
+    tema = TEMAS[chave]
+    if tema.inicio is None:
+        return None
+    inicio, fim = (pascoa(ano) + timedelta(m) if isinstance(m, int) else date(ano, *m) for m in (tema.inicio, tema.fim))
+    return inicio, fim if fim >= inicio else fim.replace(year=ano + 1)
+
+
+def _epoca(dia):
+    """Tema da época em `dia` e o último dia dela."""
+    for ano in (dia.year, dia.year - 1):  # o Ano Novo atravessa a virada
+        for chave in TEMAS:
+            datas = periodo(chave, ano)
+            if datas and datas[0] <= dia <= datas[1]:
+                return chave, datas[1]
+    return NORMAL, None
+
+
 def da_epoca(dia):
-    for chave, tema in TEMAS.items():
-        hoje = (dia.month, dia.day)
-        if tema.inicio <= tema.fim:
-            dentro = tema.inicio <= hoje <= tema.fim
-        else:  # atravessa a virada do ano
-            dentro = hoje >= tema.inicio or hoje <= tema.fim
-        if dentro:
-            return chave
-    return NORMAL
+    return _epoca(dia)[0]
 
 
-def fim_da_epoca(chave):
-    mes, dia = TEMAS[chave].fim
-    return f"{dia}/{mes}"
+def fim_da_epoca(dia):
+    fim = _epoca(dia)[1]
+    return f"{fim.day}/{fim.month}"
 
 
 def nomes():

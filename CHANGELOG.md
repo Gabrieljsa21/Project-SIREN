@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-24
+
+### Adicionado
+
+- **Sete temas novos no painel Aparência**, cada um com cores e imagem de fundo próprias. Espaço, Floresta e Cerejeira valem quando escolhidos. Carnaval, Páscoa, Namorados e Festa Junina também entram sozinhos na data, com os **Temas sazonais** ligados; as datas do Carnaval e da Páscoa são calculadas a cada ano.
+
 ## [0.29.1] - 2026-12-24
 
 ### Corrigido
