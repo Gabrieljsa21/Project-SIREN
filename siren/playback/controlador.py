@@ -551,7 +551,7 @@ class ControladorReproducao(QObject):
         será a próxima."""
         if self.aleatorio or self._encerrado:
             return
-        pular = self._filtro_do_historico()
+        pular = self._filtro_por_voto()
         proxima = next((f for f in self.fila.listar() if f.get("voto") != "negativo" and not pular(f)), None)
         if proxima is None:
             return
@@ -627,17 +627,22 @@ class ControladorReproducao(QObject):
         self.fila_mudou.emit()
         self.tocar_faixa(faixas[0]["titulo"], faixas[0]["artista"], origem=origem, ao_falhar=self._tocar_proxima_da_fila)
 
-    def _filtro_do_historico(self):
-        """Quem sai da vez na fila do Histórico: as não curtidas e, com o
-        Caos ligado, toda faixa com voto. Olha o voto de agora, porque ele
-        pode mudar depois de a fila ser montada."""
+    def _filtro_por_voto(self):
+        """Quem sai da vez pelo voto de agora, que pode ter mudado depois de
+        a fila ser montada. Histórico: as não curtidas e, com o Caos ligado,
+        toda faixa com voto. Sugestão do Caos ou da rádio de um mix: toda
+        faixa com voto, menos a que você curtiu na própria Fila."""
         votos = playlists_mod.votos_locais()
 
         def pular(item):
-            if item.get("origem") != ORIGEM_HISTORICO:
+            origem = item.get("origem") or ""
+            do_caos = origem == "caos" or origem.startswith(PREFIXO_RADIO)
+            if not do_caos and origem != ORIGEM_HISTORICO:
                 return False
             voto = playlists_mod.voto_local(item["titulo"], item["artista"], votos)
-            return voto is not None if self.caos_ativo else voto == "negativo"
+            if voto == "positivo" and do_caos and item.get("voto") == "positivo":
+                return False
+            return voto is not None if do_caos or self.caos_ativo else voto == "negativo"
 
         return pular
 
@@ -674,7 +679,7 @@ class ControladorReproducao(QObject):
         (2026-10-06: antes o 👎/pular parava na falha e a música atual
         seguia tocando, parecendo que o botão não funcionou). Fila vazia:
         continua pelo Caos."""
-        proxima = self.fila.proxima(aleatorio=self.aleatorio, pular=self._filtro_do_historico())
+        proxima = self.fila.proxima(aleatorio=self.aleatorio, pular=self._filtro_por_voto())
         if proxima is None:
             mix = self._mix_da_origem((self.faixa_atual or {}).get("origem", ""))
             if mix:

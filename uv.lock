@@ -348,7 +348,7 @@ wheels = [
 
 [[package]]
 name = "siren"
-version = "0.27.0"
+version = "0.27.1"
 source = { editable = "." }
 dependencies = [
     { name = "pyside6" },
