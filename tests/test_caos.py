@@ -167,3 +167,18 @@ def test_voto_dado_depois_vale_na_fila_do_historico(historico):
     assert ctrl.faixa_atual["titulo"] == "A"  # não curtir outra linha não troca a música
     ctrl.votar_e_pular(HISTORICO[0], False)
     assert ctrl.faixa_atual["titulo"] == "B"
+
+
+def test_caos_pula_o_que_ganhou_voto_depois_de_entrar_na_fila(ctrl):
+    ctrl.iniciar_caos()
+    for titulo in ("N1", "Ruim", "Boa", "Curtida na fila", "N2"):
+        _chega(ctrl, titulo)
+    playlists_mod.registrar_voto("Ruim", "Y", positivo=False)
+    playlists_mod.registrar_voto("Boa", "Y", positivo=True)
+    playlists_mod.registrar_voto("Curtida na fila", "Y", positivo=True)
+    ctrl.fila.definir_voto(2, "positivo")
+    tocadas = []
+    for _ in range(2):
+        ctrl.proxima()
+        tocadas.append(ctrl.faixa_atual["titulo"])
+    assert tocadas == ["Curtida na fila", "N2"]

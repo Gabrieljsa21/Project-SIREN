@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-24
+
+### Corrigido
+
+- **Caos tocava música já votada** quando o voto vinha depois de ela entrar na fila, por exemplo pelo Histórico. Agora ela é pulada quando chega a vez. A que você curte na própria Fila continua nela.
+
 ## [0.27.0] - 2026-12-24
 
 ### Mudado
