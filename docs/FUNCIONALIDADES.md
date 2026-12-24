@@ -17,6 +17,7 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 - Aleatório e Repetir (desligado, fila ou a mesma música).
 - Curtir (coração) e Não curtir, que também pula a faixa.
 - Teclas multimídia do teclado e painel de mídia do Windows, com título, artista e capa.
+- Prévia da barra de tarefas com Curtir, Anterior, Tocar ou Pausar e Próxima, nos dois modos. Curtir de novo tira a curtida; sem música, os botões ficam apagados.
 - Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho. Se o primeiro vídeo achado não toca (restrição de idade, por exemplo), o player tenta os próximos resultados da busca e do YouTube Music, sem repetir o que falhou.
 - O yt-dlp roda num processo à parte, então a janela não engasga enquanto a próxima faixa carrega.
 
@@ -39,7 +40,7 @@ Barra lateral: Início, Descoberta, Histórico, Artistas, Álbuns, Retrospectiva
 - **Fila:** arrastar para mudar a ordem; a origem do rádio de um mix aparece como "Rádio · Mix X". Vazia, sugere tocar uma playlist ou pedir Caos.
 - **Letras:** letra sincronizada do LRCLIB, que acompanha a música. O botão "Traduzir" só aparece se a tradução estiver ligada na configuração.
 - **Retrospectiva:** telas em sequência, no molde do Wrapped do Spotify (2025 e 2026): abertura, minutos ouvidos, dias marcantes (os 5 dias com mais música e a mais tocada em cada), artista do ano com foto, cartão de fã do artista (faixas, dias, primeira vez, favorita), quiz da música do ano, músicas com capa, álbuns do ano e era musical (década mais ouvida, pelo ano de lançamento no Deezer), mês e horário de pico, gênero do ano quando o ECHO responde, você e o Spotify (paradas do Brasil e do mundo e ouvintes mensais), gêmeo de áudio (playlist pública do Deezer e uma sugestão), perfil de escuta (agora também Exigente e Repetidor), ano em livro e lugar de escuta (pela GAIA), recibo de escuta, Time Machine (com dois anos de histórico) e resumo. A era musical mostra a idade musical e pergunta o ano de nascimento uma vez, com navegação por clique nas metades da tela ou setas. Botões trocam o ano quando o histórico cobre mais de um. O resumo traz "Tocar top 50", "Salvar playlist" e "Compartilhar" (imagem salva em Imagens e copiada). Canais de AMV não entram no ranking de artistas, e os rankings só contam faixas escolhidas (fora do Caos) ou curtidas. O gráfico do ritmo mostra só os meses com música e, em janela larga, também as horas do dia.
-- Um indicador mostra se o ECHO está disponível.
+- Um indicador mostra se o ECHO está disponível. Com ele no ar e sem sugestão nova, a seção "Feito para você" do Início não aparece.
 - Efeitos visuais (gota d'água no clique, reflexo da lua e cáusticas) podem ser desligados na configuração.
 
 ## Integração com o ECHO

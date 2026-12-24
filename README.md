@@ -15,6 +15,7 @@ Player de música para desktop com dois modos de interface, biblioteca, playlist
 - modo Completo com biblioteca, fila, artistas e controles extras;
 - troca entre os modos sem parar a música, e a última faixa volta pausada ao reabrir;
 - teclas multimídia do teclado e painel de mídia do Windows (título, artista e capa);
+- botões de curtir, anterior, tocar/pausar e próxima na prévia da barra de tarefas;
 - favoritos, playlists, fila e histórico locais;
 - Retrospectiva do ano, no estilo da do Spotify (minutos, dias marcantes, artistas com foto, cartão de fã, quiz, músicas e álbuns com capa, era musical, gênero, mês e horário, perfil, recibo de escuta, comparação com o Spotify, gêmeo de áudio, ano como livro e Time Machine), com o top 50 para tocar ou salvar como playlist e uma imagem para compartilhar;
 - letras sincronizadas e download para uso offline.

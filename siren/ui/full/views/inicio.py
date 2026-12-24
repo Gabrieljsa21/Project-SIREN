@@ -27,10 +27,13 @@ LARGURA_CARTAO_MIX = 260
 
 
 class _CarregarInicioWorker(QThread):
-    concluido = Signal(list, list)
+    concluido = Signal(bool, list, list)  # ECHO respondeu, em alta, redescobertas
 
     def run(self):
-        self.concluido.emit(echo_client.obter_em_alta(), echo_client.obter_redescobertas())
+        em_alta, redescobertas = echo_client.obter_em_alta(), echo_client.obter_redescobertas()
+        # Lista vazia não diz se o ECHO está fora ou só sem novidade.
+        respondeu = bool(em_alta or redescobertas) or echo_client.esta_disponivel()
+        self.concluido.emit(respondeu, em_alta, redescobertas)
 
 
 def _rotulo(texto, nome_objeto, parent=None):
@@ -91,6 +94,23 @@ class _RotuloElidido(QLabel):
         self.setText(self.fontMetrics().elidedText(self._completo, Qt.ElideRight, self.width()))
 
 
+class _TituloCartao(_RotuloElidido):
+    """Título de cartão em até duas linhas; só o que passa disso vira "…"."""
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self.setText(self._em_duas_linhas(self.width()))
+
+    def _em_duas_linhas(self, largura):
+        medida = self.fontMetrics()
+        palavras = self._completo.split()
+        primeira = ""
+        while palavras and medida.horizontalAdvance(f"{primeira} {palavras[0]}".strip()) <= largura:
+            primeira = f"{primeira} {palavras.pop(0)}".strip()
+        resto = medida.elidedText(" ".join(palavras), Qt.ElideRight, largura)
+        return "\n".join(linha for linha in (primeira, resto) if linha)
+
+
 class _Clicavel(QFrame):
     """Base dos cartões: cursor de mão, realce no hover e callback no clique."""
 
@@ -132,7 +152,7 @@ class CartaoPlaylist(_Clicavel):
         self.setFixedHeight(156)
         self.setMinimumWidth(220)
 
-        titulo = _RotuloElidido(rotulo, "tituloCartao")
+        titulo = _TituloCartao(rotulo, "tituloCartao")
         titulo.setStyleSheet("font-size: 16px; font-weight: 700;")
         self.setToolTip(rotulo)
         contagem = _rotulo(f"{quantidade} músicas", "legendaCartao")
@@ -450,6 +470,7 @@ class ViewInicio(QWidget):
         self._ao_tocar_playlist = ao_tocar_playlist
         self._worker = None
         self._carregado = False
+        self._sem_echo = False
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -578,8 +599,12 @@ class ViewInicio(QWidget):
         return rolagem
 
     def _mostrar_feito(self, faixas):
+        # ECHO no ar e sem sugestão nova: a seção some, em vez de dizer que ele caiu.
+        self._secao_feito.setVisible(bool(faixas) or self._sem_echo)
         if faixas:
             self._secao_feito.definir("Selecionadas pelo ECHO a partir do que você curte.", self._grade_faixas(faixas))
+            return
+        if not self._sem_echo:
             return
         self._secao_feito.definir(
             "O ECHO está offline, mas suas playlists continuam disponíveis.",
@@ -614,6 +639,9 @@ class ViewInicio(QWidget):
         self._preencher_retrospectiva()
         self._preencher_atalhos()
         self.atualizar_mixes()
+        self._consultar_echo()
+
+    def _consultar_echo(self):
         if self._worker is not None and self._worker.isRunning():
             return
         if self._carregado:
@@ -621,7 +649,8 @@ class ViewInicio(QWidget):
         self._secao_feito.definir("Consultando o ECHO…", CartaoVazio("Buscando novidades no ECHO…", "", icone="descoberta"))
         self._secao_voltar.definir("Revisitando seu histórico…", CartaoVazio("Revisitando seu histórico…", ""))
         worker = _CarregarInicioWorker(self)
-        worker.concluido.connect(lambda em_alta, antigas, w=worker: self._concluir(w, em_alta, antigas))
+        worker.concluido.connect(
+            lambda respondeu, em_alta, antigas, w=worker: self._concluir(w, respondeu, em_alta, antigas))
         worker.finished.connect(lambda w=worker: self._finalizar(w))
         self._worker = worker
         worker.start()
@@ -637,10 +666,20 @@ class ViewInicio(QWidget):
         """Atualiza apenas os atalhos locais, sem refazer chamadas ao ECHO."""
         self._preencher_atalhos()
 
-    def _concluir(self, worker, em_alta, redescobertas):
+    def sem_echo(self):
+        """A última consulta encontrou o ECHO fora do ar?"""
+        return self._sem_echo
+
+    def echo_respondeu(self):
+        """O indicador da sidebar achou o ECHO: refaz a consulta que falhou."""
+        if self._sem_echo:
+            self._consultar_echo()
+
+    def _concluir(self, worker, respondeu, em_alta, redescobertas):
         if worker is not self._worker:
             return
-        self._carregado = True
+        self._carregado = respondeu
+        self._sem_echo = not respondeu
         self._mostrar_feito(em_alta)
         self._mostrar_redescobertas(redescobertas)
 

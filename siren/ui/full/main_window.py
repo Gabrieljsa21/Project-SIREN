@@ -28,6 +28,7 @@ from siren.core.log_player import registrar
 from siren.playback.controlador import ControladorReproducao
 from siren.ui import chrome
 from siren.ui import mode_switch
+from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import icones, styles
 from siren.ui.full.barra_player import BarraPlayer
 from siren.ui.full.import_worker import AtualizadorMixes, EchoStatusWorker, ImportEchoVotesWorker
@@ -171,6 +172,7 @@ class FullWindow(QWidget):
         self._atualizar_sidebar_playlists()
         self._mudar_view("home")
         self._sync_votos_ativa = False
+        self._echo_conectado = False  # o que o indicador da sidebar mostra
         self._ultima_sync_votos = 0.0
         self._sincronizar_votos_echo()
         self._timer_sync_votos = QTimer(self)
@@ -185,6 +187,7 @@ class FullWindow(QWidget):
         self._timer_mixes.timeout.connect(self._mixes.iniciar)
         self._timer_mixes.start(ATRASO_MIXES_MS)
         self._conectar_controlador()
+        self._miniatura = BotoesMiniatura(self, self._ctrl)
         self._ctrl.retomar_sessao()
 
         self._intensidade_luar = 0.0
@@ -493,6 +496,8 @@ class FullWindow(QWidget):
             if tentativa < TENTATIVAS_SYNC_VOTOS:
                 QTimer.singleShot(INTERVALO_SYNC_VOTOS_MS, lambda: self._sincronizar_votos_echo(tentativa + 1))
             return
+        if not self._echo_conectado or self._views["home"].sem_echo():
+            self._atualizar_pill_echo()  # o ECHO voltou: indicador e Início mudam juntos
         aprovadas, desaprovadas, pendentes_antes = votos
         mudaram = playlists_mod.aplicar_votos_echo(
             aprovadas, desaprovadas, pendentes_antes | votos_pendentes_mod.ids_pendentes(), remover_ausentes=True)
@@ -618,8 +623,10 @@ class FullWindow(QWidget):
         worker.start()
 
     def _mostrar_status_echo(self, conectado):
+        self._echo_conectado = conectado
         if conectado:
             self._sidebar.definir_echo(styles.COR_ONLINE, "ECHO conectado")
+            self._views["home"].echo_respondeu()
         else:
             self._sidebar.definir_echo(styles.COR_OFFLINE, "ECHO offline, tocando sem ele")
 
@@ -676,6 +683,7 @@ class FullWindow(QWidget):
         self._mixes.parar()
         self._views["playlists"].parar_buscas()
         self._views["albuns"].parar()
+        self._miniatura.encerrar()
         self._ctrl.encerrar()
         super().closeEvent(event)
 
