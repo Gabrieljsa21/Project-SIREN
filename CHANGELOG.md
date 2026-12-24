@@ -4,6 +4,13 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-24
+
+### Corrigido
+
+- **Músicas puladas por "erro do MPV":** desde 17 de dezembro, cerca de 3 em cada 10 endereços de áudio do YouTube só liberam o começo do arquivo. O SIREN agora testa o endereço antes de tocar e pede outro quando ele vem com defeito, até 3 por música.
+- **Bloqueio do YouTube:** quando ele pede para confirmar que você não é um robô, o SIREN para de tentar outros vídeos e espera 1 minuto antes de um novo pedido. Antes, uma música só podia disparar mais de dez pedidos seguidos.
+
 ## [0.25.1] - 2026-12-24
 
 ### Corrigido

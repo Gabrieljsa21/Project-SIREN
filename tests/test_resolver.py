@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 import time
+import urllib.error
+from contextlib import nullcontext
+
+import pytest
 
 from siren.playback import resolver
 
@@ -70,3 +74,87 @@ def test_extrair_detalhes_video_usa_upload_date_sem_timestamp():
 def test_buscar_faixas_vazia_nao_abre_youtube(monkeypatch):
     monkeypatch.setattr(resolver.yt_dlp, "YoutubeDL", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError))
     assert resolver.buscar_faixas("   ") == []
+
+
+RUIM = "https://rr1---sn-x.googlevideo.com/ruim"
+BOM = "https://rr1---sn-x.googlevideo.com/bom"
+
+
+@pytest.fixture
+def youtube(monkeypatch):
+    """YouTube falso: `respostas` são os endereços (ou erros) devolvidos, na
+    ordem; `pedidos` guarda o que foi aberto. `ruim` responde 403."""
+    class Falso:
+        respostas, pedidos = [], []
+
+    class Ydl:
+        def __init__(self, _opcoes):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_erro):
+            return False
+
+        def extract_info(self, alvo, download):
+            Falso.pedidos.append(alvo)
+            resposta = Falso.respostas.pop(0)
+            if isinstance(resposta, Exception):
+                raise resposta
+            video = {"id": "abcdefghijk", "url": resposta}
+            return video if "watch?v=" in alvo else {"entries": [video]}
+
+    def abrir(pedido, timeout):
+        assert pedido.get_header("Range") == "bytes=0-"
+        if pedido.full_url == RUIM:
+            raise urllib.error.HTTPError(RUIM, 403, "Forbidden", {}, None)
+        return nullcontext()
+
+    Falso.respostas, Falso.pedidos = [], []
+    monkeypatch.setattr(resolver.yt_dlp, "YoutubeDL", Ydl)
+    monkeypatch.setattr(resolver.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(resolver, "_bloqueado_ate", 0.0)
+    return Falso
+
+
+def test_endereco_bom_nao_gera_pedido_extra(youtube):
+    youtube.respostas = [BOM]
+    assert resolver.resolver_stream("Musica", "Banda").url == BOM
+    assert len(youtube.pedidos) == 1
+
+
+def test_endereco_recusado_pede_outro_do_mesmo_video(youtube):
+    youtube.respostas = [RUIM, RUIM, BOM]
+    assert resolver.resolver_stream("Musica", "Banda").url == BOM
+    video = "https://www.youtube.com/watch?v=abcdefghijk"
+    assert youtube.pedidos == ["Banda Musica", video, video]
+
+
+def test_tres_enderecos_recusados_desiste_sem_plano_b(youtube):
+    youtube.respostas = [RUIM] * 9
+    assert resolver.resolver_stream("Musica", "Banda", url="abcdefghijk") is None
+    assert len(youtube.pedidos) == 3
+
+
+def test_falha_de_rede_no_teste_nao_reprova(monkeypatch):
+    def sem_rede(*_args, **_kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(resolver.urllib.request, "urlopen", sem_rede)
+    assert resolver.endereco_liberado({"url": BOM}) is True
+
+
+def test_bloqueio_do_youtube_nao_insiste(youtube, monkeypatch):
+    youtube.respostas = [Exception("ERROR: [youtube] abcdefghijk: Sign in to confirm you’re not a bot."), BOM]
+    assert resolver.resolver_stream("Musica", "Banda") is None
+    assert resolver.resolver_stream("Outra", "Banda") is None
+    assert len(youtube.pedidos) == 1
+    monkeypatch.setattr(resolver, "_bloqueado_ate", time.monotonic() - 1)
+    assert resolver.resolver_stream("Outra", "Banda").url == BOM
+
+
+def test_restricao_de_idade_nao_conta_como_bloqueio(youtube):
+    idade = Exception("ERROR: [youtube] abcdefghijk: Sign in to confirm your age.")
+    youtube.respostas = [idade, BOM]
+    assert resolver.resolver_stream("Musica", "Banda", url="abcdefghijk").url == BOM

@@ -21,7 +21,7 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 - **Som** (Completo): saída de áudio e equalizador de seis faixas, com ajustes prontos. Se a saída escolhida sumir, o som volta para a padrão do Windows.
 - Teclas multimídia do teclado e painel de mídia do Windows, com título, artista e capa.
 - Prévia da barra de tarefas com Curtir, Anterior, Tocar ou Pausar e Próxima, nos dois modos. Curtir de novo tira a curtida; sem música, só o Tocar fica aceso.
-- Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho. Se o primeiro vídeo achado não toca (restrição de idade, por exemplo), o player tenta os próximos resultados da busca e do YouTube Music, sem repetir o que falhou.
+- Se uma faixa falha ou o áudio trava, o player tenta se recuperar sozinho. O endereço de áudio é testado antes de tocar e trocado quando vem com defeito. Se o primeiro vídeo achado não toca (restrição de idade, por exemplo), o player tenta os próximos resultados da busca e do YouTube Music, sem repetir o que falhou.
 - O yt-dlp roda num processo à parte, então a janela não engasga enquanto a próxima faixa carrega.
 
 ## Modo Completo
