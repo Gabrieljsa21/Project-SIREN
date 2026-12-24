@@ -182,7 +182,7 @@ Do fundo escolhido entram só o matiz e a saturação. O destaque também muda o
 
 Em `TEMAS`, `inicio` e `fim` são mês e dia, ou dias contados da Páscoa no Carnaval e na própria Páscoa (`pascoa(ano)` calcula o domingo). Tema sem as duas datas vale só quando escolhido. As épocas não podem se encontrar, e um teste confere isso até 2049.
 
-As imagens ficam em `data/temas/<tema>.png`, com a chave de `TEMAS` no nome, fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema fica com a lua no fundo e a imagem some da lista.
+As imagens ficam em `data/temas/<tema>.png`, com a chave de `TEMAS` no nome, fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema fica com a lua no fundo e a imagem some da lista. Foto clara ou cheia de detalhes é escurecida antes de ir para a pasta, porque os textos pequenos ficam direto sobre ela. O Espaço veio do Wallpaper Engine; Carnaval, Páscoa, Namorados, Festa Junina, Floresta e Cerejeira são fotos do Unsplash (Pablo Heimplatz, Annie Spratt, Element5 Digital, Oleg Moroz, Roksolana Zasiadko e Takashi Miyazaki, nessa ordem).
 
 Painel que abre por um botão herda de `paineis.PainelFlutuante`, que pinta o próprio fundo: janela translúcida não pinta o fundo do QSS sozinha, e o painel Som abriu transparente até a 0.28.0. O interruptor vem de `ui/kit_qt.py`, cópia do componente `kit-qt` da GAIA (não editar aqui).
 
