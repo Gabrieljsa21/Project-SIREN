@@ -76,7 +76,7 @@ def test_historico_tem_dias_busca_e_carrega_ao_rolar(monkeypatch):
     monkeypatch.setattr(view_historico, "POR_VEZ", 3)
     for titulo in ("Coração", "B", "C", "D", "E"):
         historico_mod.registrar(titulo, "X")
-    view = view_historico.ViewHistorico(ao_tocar=lambda *a, **k: None)
+    view = view_historico.ViewHistorico(ao_tocar_lista=lambda *a, **k: None)
     view.resize(900, 600)
     view.atualizar()
     tabela = view._tabela
@@ -87,6 +87,19 @@ def test_historico_tem_dias_busca_e_carrega_ao_rolar(monkeypatch):
     assert [f["titulo"] for f in tabela.faixas() if "separador" not in f] == ["Coração"]
     view._busca.setText("nada disso")
     assert view._vazio.text() == "Nada encontrado."
+    view.deleteLater()
+    _APP.processEvents()
+
+
+def test_historico_toca_da_linha_para_baixo_sem_repetir(monkeypatch):
+    monkeypatch.setattr(view_historico, "POR_VEZ", 3)
+    for titulo in ("D", "C", "A", "B", "A", "E"):  # na tela: E, A, B, A, C, D
+        historico_mod.registrar(titulo, "X")
+    tocadas = []
+    view = view_historico.ViewHistorico(ao_tocar_lista=lambda faixas, origem: tocadas.append((origem, [f["titulo"] for f in faixas])))
+    view.atualizar()
+    view._tocar_linha(2, view._tabela.faixa(2))
+    assert tocadas == [("historico", ["A", "B", "C", "D"])]
     view.deleteLater()
     _APP.processEvents()
 
@@ -104,7 +117,7 @@ def test_historico_vota_e_marca_as_repetidas():
             playlists_mod.registrar_voto(faixa["titulo"], faixa["artista"], positivo=positivo)
         view.atualizar_votos()
 
-    view = view_historico.ViewHistorico(ao_tocar=lambda *a, **k: None, ao_votar=votar)
+    view = view_historico.ViewHistorico(ao_tocar_lista=lambda *a, **k: None, ao_votar=votar)
     view.resize(900, 600)
     view.show()
     view.atualizar()

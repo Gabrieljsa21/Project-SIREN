@@ -67,6 +67,8 @@ Nenhum recurso pesado (Acrylic, biblioteca, fila, letras sincronizadas) entra no
 
 Caos pelo botão do player (0.22.0): `alternar_caos` guarda a fila, mantém a música atual e troca o resto por faixas sem voto; desligar devolve a fila guardada. O ECHO já evita as votadas, e o `_CaosWorker` confere de novo pela chave que ignora grafia, porque a mesma música pode ter sido votada com outro título. `alternar_play_pause` sem faixa segue a fila e, com ela vazia, o Caos; se o ECHO não responde, `_tocar_sem_echo` sorteia as curtidas ou usa o histórico, sem imitar recomendação.
 
+Histórico como playlist (0.27.0): a fila inteira nasce de `tocar_lista(faixas, "historico")`, e quem sai da vez é decidido na hora de tocar (`_filtro_do_historico`), pelo voto daquele momento: sempre as não curtidas e, com o Caos ligado, toda faixa votada. Por isso o Caos liga e desliga sem trocar essa fila, e votos dados na tela com a música tocando já valem. Com faixa do Histórico na fila, nenhum pedido vai ao ECHO. "Tocar a seguir" e "Adicionar à fila" entram como escolha sua (`fila`) e nunca são puladas pelo Caos.
+
 Som (0.22.0): `player.definir_saida` e `definir_equalizador` mexem só no MPV (`audio-device` e um filtro `lavfi`). O equalizador reduz o volume pelo maior ganho antes de aplicar as faixas, para não distorcer, e zerado sai da cadeia de áudio.
 
 ## Encerramento

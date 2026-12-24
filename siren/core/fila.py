@@ -58,7 +58,7 @@ class Fila:
         if 0 <= indice < len(self._itens):
             self._itens[indice]["voto"] = voto
 
-    def proxima(self, aleatorio=False):
+    def proxima(self, aleatorio=False, pular=None):
         """Remove e devolve o primeiro item que não levou voto negativo -
         os que levaram saem da fila ao serem alcançados, sem tocar. `None`
         se não sobrar nada (quem chama decide o fallback, ex.: pedir mais
@@ -66,16 +66,21 @@ class Fila:
 
         `aleatorio` (botão Aleatório, 2026-09-26): sorteia entre os itens
         sem voto negativo em vez de pegar o primeiro - no Caos, entre as
-        faixas já enfileiradas."""
+        faixas já enfileiradas.
+
+        `pular(item)`: outras regras de quem controla a fila (Histórico)."""
+        def fora(item):
+            return item.get("voto") == "negativo" or (pular is not None and pular(item))
+
         if aleatorio:
-            candidatos = [i for i, item in enumerate(self._itens) if item.get("voto") != "negativo"]
+            candidatos = [i for i, item in enumerate(self._itens) if not fora(item)]
             if not candidatos:
                 self._itens = []  # só sobraram não curtidas: todas seriam puladas
                 return None
             return self._itens.pop(random.choice(candidatos))
         while self._itens:
             item = self._itens.pop(0)
-            if item.get("voto") != "negativo":
+            if not fora(item):
                 return item
         return None
 

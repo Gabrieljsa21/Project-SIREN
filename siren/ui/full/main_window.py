@@ -644,8 +644,8 @@ class FullWindow(QWidget):
             "albuns": ViewAlbuns(ao_abrir_album=self._abrir_album),
             "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa, ao_abrir_artista=self._abrir_artista),
             "historico": ViewHistorico(
-                ao_tocar=self._tocar_faixa, fila=self._fila, ao_abrir_artista=self._abrir_artista,
-                ao_votar=self._votar_faixa_da_fila,
+                ao_tocar_lista=self._tocar_lista, fila=self._fila, ao_abrir_artista=self._abrir_artista,
+                ao_votar=self._ctrl.votar_e_pular,
             ),
             "retrospectiva": ViewRetrospectiva(
                 ao_tocar=self._tocar_faixa, ao_tocar_lista=self._tocar_lista,
