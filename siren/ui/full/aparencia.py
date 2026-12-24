@@ -6,7 +6,7 @@ from datetime import date
 
 from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QStyledItemDelegate, QVBoxLayout, QWidget
 
 from siren.core import config as config_mod
 from siren.ui.full import styles, tema
@@ -167,6 +167,21 @@ class SeletorCor(PainelFlutuante):
             self.escolhida.emit(codigo)
 
 
+class _Itens(QStyledItemDelegate):
+    """Linhas da lista aberta; o separador, que não tem dado, é um risco fraco."""
+
+    def sizeHint(self, opcao, indice):
+        tamanho = super().sizeHint(opcao, indice)
+        tamanho.setHeight(26 if indice.data(Qt.UserRole) else 9)
+        return tamanho
+
+    def paint(self, pintor, opcao, indice):
+        if indice.data(Qt.UserRole):
+            return super().paint(pintor, opcao, indice)
+        area = opcao.rect
+        pintor.fillRect(area.left() + 8, area.center().y(), area.width() - 16, 1, QColor(255, 255, 255, 40))
+
+
 class PainelAparencia(PainelFlutuante):
     def __init__(self, aplicar, parent=None):
         """`aplicar(config)`: muda o visual da janela que está aberta."""
@@ -190,8 +205,14 @@ class PainelAparencia(PainelFlutuante):
                 self._tema.insertSeparator(self._tema.count())
             self._tema.addItem(nome, chave)
             anterior = grupo
+        self._tema.setMaxVisibleItems(16)
+        self._tema.setItemDelegate(_Itens(self._tema))
+        self._tema.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._tema.activated.connect(lambda _i: self._mudar(tema=self._tema.currentData()))
         self._imagem = QComboBox()
+        self._imagem.setMaxVisibleItems(16)
+        self._imagem.setItemDelegate(_Itens(self._imagem))
+        self._imagem.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self._imagem.activated.connect(lambda _i: self._ajustar("imagem", self._imagem.currentData()))
         self._sazonal = Switch("", "", cor=styles.COR_ACCENT, cor_bolinha_ligado="#ffffff")
         self._sazonal.toggled.connect(lambda ligado: self._mudar(tema_sazonal=ligado))

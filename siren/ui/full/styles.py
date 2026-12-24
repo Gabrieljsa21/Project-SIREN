@@ -213,6 +213,7 @@ QSlider::handle:vertical {{
 QComboBox {{
     background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA_FORTE}; border-radius: 10px;
     padding: 6px 12px; color: {COR_TEXTO}; min-height: 22px;
+    combobox-popup: 0;  /* sem isso, o Windows desenha faixas brancas na lista aberta */
 }}
 QComboBox:hover {{ background: rgba(255, 255, 255, 0.09); }}
 QComboBox::drop-down {{ border: none; width: 26px; }}

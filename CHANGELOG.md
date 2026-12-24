@@ -15,6 +15,10 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 - **Fundos mais leves:** Carnaval, Páscoa, Namorados, Festa Junina, Cerejeira, Floresta e Ano Novo ganharam arte nova, só no topo e nos cantos, e cores que combinam com ela. Pedido do usuário: "é p ser algo leve, principalmente no topo e bordas".
 - **Lista de temas** separada em três grupos: Normal, sem data e de época.
 
+### Corrigido
+
+- **Faixa branca** em cima e embaixo das listas abertas nos painéis Aparência e Som.
+
 ## [0.30.0] - 2026-12-24
 
 ### Adicionado
