@@ -3,7 +3,7 @@
 barra do player: o painel de vidro e os botões de ícone."""
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QConicalGradient, QPainter, QPen, QRegion
-from PySide6.QtWidgets import QFrame, QPushButton
+from PySide6.QtWidgets import QFrame, QPushButton, QStyle, QStyleOption
 
 from siren.ui.full import icones, styles, tema
 
@@ -59,3 +59,21 @@ def botao_texto_icone(texto, nome_icone, nome_objeto, cor_icone=styles.COR_TEXTO
     botao.setIconSize(QSize(tamanho_icone, tamanho_icone))
     botao.setCursor(Qt.PointingHandCursor)
     return botao
+
+
+class PainelFlutuante(QFrame):
+    """Janelinha que abre por um botão e fecha ao clicar fora (Som,
+    Aparência)."""
+
+    def __init__(self, largura, parent=None):
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setObjectName("painelFlutuante")
+        self.setStyleSheet(styles.QSS)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setFixedWidth(largura)
+
+    def paintEvent(self, _evento):
+        # Janela translúcida não pinta sozinha o fundo do QSS.
+        opcao = QStyleOption()
+        opcao.initFrom(self)
+        self.style().drawPrimitive(QStyle.PE_Widget, opcao, QPainter(self), self)

@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-24
+
+### Adicionado
+
+- **Painel Aparência**, no botão de paleta, no molde do Wallpaper Engine: tema e imagem de fundo em listas, cores de destaque e de fundo numa paleta (cores prontas, quadro de tons ou código) e o interruptor **Temas sazonais**. Uma prévia mostra o resultado, e nada muda até **Aplicar**, que reabre a janela sem parar a música. Cada tema guarda as próprias cores. Quem estava no Automático fica com os sazonais ligados. Pedido do usuário: "faz igual o wallpaper engine, coloca uma config q permite escolher o layout pelos dropdowns, personalizar com as cores p paleta e a opcao de Usar temas sazonais automaticamente".
+
+### Corrigido
+
+- **Nomes de mix cortados no Início:** o nome em duas linhas perdia a segunda quando os mixes eram atualizados com a tela aberta.
+- **Painel Som sem fundo:** abria transparente, com a tela aparecendo atrás das opções.
+
 ## [0.27.1] - 2026-12-24
 
 ### Corrigido

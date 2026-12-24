@@ -162,11 +162,21 @@ Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem
 
 Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 90 dias o que já mostrou, e fica vazia com o ECHO funcionando. O worker do Início confere `/status` quando nada vem. Se o ECHO estava fora, a leitura de votos seguinte (a cada 15 s na abertura, depois a cada 3 min) atualiza o indicador da sidebar, que manda o Início consultar de novo.
 
-## Temas de época
+## Aparência e temas
 
-`ui/full/tema.py` (0.25.0) decide o tema uma vez, ao abrir, e troca só os azuis: escuros viram a cor de fundo do tema e vivos viram o destaque. `styles.py` guarda as cores normais e passa tudo por `tema.recolorir` no fim do arquivo; cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`. Trocar de tema reabre o modo Completo pela mesma passagem do modo Leve (`mode_switch`), porque as cores são constantes lidas ao importar.
+`ui/full/tema.py` decide o visual uma vez, ao abrir (`ATUAL`, a chave do tema, e `VISUAL`, as cores e a imagem já com os ajustes do usuário), e troca só os azuis: escuros viram a cor de fundo e vivos viram o destaque. `styles.py` guarda as cores normais e passa tudo por `tema.recolorir` no fim do arquivo; cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`. Mudar o visual reabre o modo Completo pela mesma passagem do modo Leve (`mode_switch`), porque as cores são constantes lidas ao importar.
 
-As imagens ficam em `data/temas/<tema>.png` (`natal`, `ano_novo`, `halloween`), fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema vale só com as cores, com a lua no fundo.
+O painel é o `ui/full/aparencia.py` (0.28.0). Ele trabalha num rascunho e só grava no Aplicar, em três chaves do `config.json`:
+
+- `tema`: `normal` ou um de `TEMAS`. O `automatico` de antes da 0.28.0 continua lido como normal com sazonais.
+- `tema_sazonal`: `null` até a primeira escolha, quando segue o `tema` salvo.
+- `tema_ajustes`: por tema, `destaque` e `fundo` (`#rrggbb`) e `imagem`. Valor inválido é ignorado e vale o do tema.
+
+Do fundo escolhido entram só o matiz e a saturação. O destaque também muda o brilho, entre `LUZ_MINIMA` e `LUZ_MAXIMA`, porque o texto dos botões é branco.
+
+As imagens ficam em `data/temas/<tema>.png` (`natal`, `ano_novo`, `halloween`), fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema fica com a lua no fundo e a imagem some da lista.
+
+Painel que abre por um botão herda de `paineis.PainelFlutuante`, que pinta o próprio fundo: janela translúcida não pinta o fundo do QSS sozinha, e o painel Som abriu transparente até a 0.28.0. O interruptor vem de `ui/kit_qt.py`, cópia do componente `kit-qt` da GAIA (não editar aqui).
 
 ## Atalhos do Início
 

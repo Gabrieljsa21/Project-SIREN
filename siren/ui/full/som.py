@@ -2,11 +2,12 @@
 """Painel Som, aberto pelo botão ao lado do volume: aparelho de saída e
 equalizador, com as seis faixas e os ajustes prontos do Spotify."""
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSlider, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from siren.core import config as config_mod
 from siren.playback.player import BANDAS_EQUALIZADOR
 from siren.ui.full import styles
+from siren.ui.full.paineis import PainelFlutuante
 
 INFO_SAIDA = "# Saída\nOnde o SIREN toca. Com o aparelho escolhido desligado, vale o padrão do Windows."
 INFO_EQUALIZADOR = "# Equalizador\nArraste para reforçar ou baixar cada faixa. Reforçar abaixa um pouco o volume geral, para não distorcer."
@@ -39,15 +40,10 @@ def criar_info(texto):
     return info
 
 
-class PainelSom(QFrame):
+class PainelSom(PainelFlutuante):
     def __init__(self, ctrl, parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        super().__init__(LARGURA, parent)
         self._ctrl = ctrl
-        self.setObjectName("painelSom")
-        self.setStyleSheet(styles.QSS)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAttribute(Qt.WA_StyledBackground)
-        self.setFixedWidth(LARGURA)
 
         titulo = QLabel("SOM")
         titulo.setStyleSheet("font-size: 14px; font-weight: 700;")

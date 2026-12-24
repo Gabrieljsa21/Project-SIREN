@@ -13,11 +13,10 @@ A sidebar (`sidebar.py`) e a barra do player (`barra_player.py`) moram em
 arquivos próprios desde 2026-12-08; aqui ficam a moldura, a navegação entre
 telas, os efeitos de água e o redimensionamento."""
 import time
-from datetime import date
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QCursor, QLinearGradient, QPainter, QPixmap, QRadialGradient
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QInputDialog, QLineEdit, QMenu, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QInputDialog, QLineEdit, QStackedWidget, QVBoxLayout, QWidget
 
 from siren.core import config as config_mod
 from siren.core import favoritos as favoritos_mod
@@ -32,6 +31,7 @@ from siren.ui import dica
 from siren.ui import mode_switch
 from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import icones, styles, tema
+from siren.ui.full.aparencia import PainelAparencia
 from siren.ui.full.barra_player import BarraPlayer
 from siren.ui.full.import_worker import AtualizadorMixes, EchoStatusWorker, ImportEchoVotesWorker
 from siren.ui.full.ondas import CamadaOndas
@@ -78,8 +78,7 @@ INTERVALO_SYNC_PERIODICO_MS = 3 * 60 * 1000
 INTERVALO_MINIMO_SYNC_FOCO_S = 20
 LIMITE_SIDEBAR_COMPACTA = 1120  # largura da janela abaixo da qual a sidebar vira só ícones
 LIMITE_PLAYER_COMPACTO = 1060
-OPCOES_TEMA = {tema.AUTOMATICO: "Automático", tema.NORMAL: "Normal", **{c: t.nome for c, t in tema.TEMAS.items()}}
-INFO_TEMA = "# Tema\nNo Automático, o SIREN muda sozinho no Halloween, no Natal e no Ano Novo. Trocar reabre a janela sem parar a música."
+INFO_APARENCIA = "# Aparência\nTema, cores, imagem de fundo e temas sazonais."
 INTERVALO_SONAR = 0.8  # s entre pulsos enquanto o ECHO está sendo consultado
 # Raios reduzidos em 2026-09-26 (eram 70 e 48 - "estão muito grandes"): o
 # sonar agora fica em volta do pontinho do indicador do ECHO.
@@ -466,8 +465,9 @@ class FullWindow(QWidget):
         layout.addWidget(botao_inicio)
         layout.addWidget(self._campo_busca, stretch=1)
         layout.addStretch()
-        self._botao_tema = botao_icone("paleta", "botaoCircular", 44, 19, dica=INFO_TEMA)
-        self._botao_tema.clicked.connect(self._abrir_temas)
+        self._botao_tema = botao_icone("paleta", "botaoCircular", 44, 19, dica=INFO_APARENCIA)
+        self._painel_aparencia = PainelAparencia(self._reabrir, self)
+        self._botao_tema.clicked.connect(lambda: self._painel_aparencia.abrir(self._botao_tema))
         layout.addWidget(self._botao_tema)
         return topo
 
@@ -582,25 +582,10 @@ class FullWindow(QWidget):
         self._views["retrospectiva"].definir_ano(ano)
         self._mudar_view("retrospectiva")
 
-    def _menu_de_temas(self):
-        menu = QMenu(self)
-        atual = config_mod.obter("tema")
-        for chave, nome in OPCOES_TEMA.items():
-            acao = menu.addAction(nome)
-            acao.setCheckable(True)
-            acao.setChecked(chave == atual)
-            acao.triggered.connect(lambda _=False, c=chave: self._escolher_tema(c))
-        return menu
-
-    def _abrir_temas(self):
-        self._menu_de_temas().exec(self._botao_tema.mapToGlobal(QPoint(0, self._botao_tema.height() + 6)))
-
-    def _escolher_tema(self, chave):
-        """As cores são lidas ao abrir: tema diferente reabre o Modo Completo,
+    def _reabrir(self):
+        """As cores são lidas ao abrir: visual novo reabre o Modo Completo,
         sem parar a música (a mesma troca do Modo Leve)."""
-        config_mod.definir("tema", chave)
-        if tema.escolhido(chave, date.today()) != tema.ATUAL:
-            mode_switch.trocar_modo(QApplication.instance(), self, "full")
+        mode_switch.trocar_modo(QApplication.instance(), self, "full")
 
     def _trocar_pro_leve(self):
         mode_switch.trocar_modo(QApplication.instance(), self, "lite")
