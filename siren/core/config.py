@@ -28,6 +28,9 @@ PADRAO = {
     # continua nos painéis translúcidos sobre o fundo. `acrylic_ativado` só
     # tem efeito com esta chave ligada.
     "janela_translucida": False,
+    # Tema do Modo Completo: "automatico" (o da época, pela data), "normal"
+    # ou um de `ui/full/tema.TEMAS`.
+    "tema": "automatico",
     # Colunas opcionais da tela Fila (menu "Colunas", 2026-09-26):
     # "album", "origem", "adicionada_em", "duracao".
     "fila_colunas": ["album", "duracao", "origem"],

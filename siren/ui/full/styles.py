@@ -8,6 +8,8 @@ pra deixar o gradiente da janela aparecer por trás."""
 
 import os
 
+from siren.ui.full import tema
+
 # O QSS só aceita a seta do QComboBox como arquivo.
 SETA_BAIXO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chevron_baixo.svg").replace("\\", "/")
 
@@ -286,3 +288,8 @@ QScrollBar::handle:horizontal:hover {{ background: rgba(255, 255, 255, 0.26); }}
 #tituloView {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 24px; font-weight: 700; }}
 #legendaView {{ color: {COR_TEXTO_FRACO}; font-size: 12px; }}
 """
+
+# Tema de época: as cores acima são as normais, trocadas aqui de uma vez.
+QSS = tema.recolorir(QSS)
+for _nome in [n for n in globals() if n.startswith("COR_")]:
+    globals()[_nome] = tema.recolorir(globals()[_nome])

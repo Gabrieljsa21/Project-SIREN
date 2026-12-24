@@ -2,10 +2,10 @@
 """Peças da moldura do Modo Completo usadas pela janela, pela sidebar e pela
 barra do player: o painel de vidro e os botões de ícone."""
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QConicalGradient, QPainter, QPen, QRegion
+from PySide6.QtGui import QConicalGradient, QPainter, QPen, QRegion
 from PySide6.QtWidgets import QFrame, QPushButton
 
-from siren.ui.full import icones, styles
+from siren.ui.full import icones, styles, tema
 
 
 class PainelVidro(QFrame):
@@ -32,7 +32,7 @@ class PainelVidro(QFrame):
         super().paintEvent(evento)
         gradiente = QConicalGradient(QPointF(self.rect().center()), self._angulo)
         for posicao, alpha in ((0, 150), (0.1, 18), (0.27, 95), (0.4, 14), (0.58, 125), (0.74, 20), (0.88, 80), (1, 150)):
-            gradiente.setColorAt(posicao, QColor(150, 225, 255, alpha))
+            gradiente.setColorAt(posicao, tema.cor(150, 225, 255, alpha))
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
         pintor.setPen(QPen(gradiente, 1.3))

@@ -158,6 +158,12 @@ Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem
 
 Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 90 dias o que já mostrou, e fica vazia com o ECHO funcionando. O worker do Início confere `/status` quando nada vem. Se o ECHO estava fora, a leitura de votos seguinte (a cada 15 s na abertura, depois a cada 3 min) atualiza o indicador da sidebar, que manda o Início consultar de novo.
 
+## Temas de época
+
+`ui/full/tema.py` (0.25.0) decide o tema uma vez, ao abrir, e troca só os azuis: escuros viram a cor de fundo do tema e vivos viram o destaque. `styles.py` guarda as cores normais e passa tudo por `tema.recolorir` no fim do arquivo; cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`. Trocar de tema reabre o modo Completo pela mesma passagem do modo Leve (`mode_switch`), porque as cores são constantes lidas ao importar.
+
+As imagens ficam em `data/temas/<tema>.png` (`natal`, `ano_novo`, `halloween`), fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema vale só com as cores, com a lua no fundo.
+
 ## Atalhos do Início
 
 `LinhaAtalho` (0.24.0) desenha o fundo só com branco translúcido, sem cor própria, para combinar com qualquer tema de época. As capas vêm das 12 faixas mais novas da playlist, na ordem dela, sem repetir álbum: quatro formam o mosaico e, com menos de quatro, aparece uma só. Playlist sem capa no Deezer (vídeos) mostra o ícone de nota.

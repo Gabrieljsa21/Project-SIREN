@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Adicionado
+
+- **Temas de época no modo Completo:** Natal, Ano Novo e Halloween, com imagem de fundo na janela inteira e cores próprias, no estilo dos temas de estação do Wallpaper Engine. No **Automático**, que vem ligado, o SIREN muda sozinho pela data; o botão de paleta, no topo, fixa um tema ou volta ao Normal. Escolha do usuário no Catálogo de design (peça `temas-epoca`, opção 4).
+
 ## [0.24.0] - 2026-12-24
 
 ### Mudado
