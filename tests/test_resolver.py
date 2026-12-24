@@ -124,11 +124,16 @@ def test_endereco_bom_nao_gera_pedido_extra(youtube):
     assert len(youtube.pedidos) == 1
 
 
-def test_endereco_recusado_pede_outro_do_mesmo_video(youtube):
+def test_endereco_recusado_repete_a_busca(youtube):
     youtube.respostas = [RUIM, RUIM, BOM]
     assert resolver.resolver_stream("Musica", "Banda").url == BOM
-    video = "https://www.youtube.com/watch?v=abcdefghijk"
-    assert youtube.pedidos == ["Banda Musica", video, video]
+    assert youtube.pedidos == ["Banda Musica"] * 3
+
+
+def test_video_barrado_como_robo_ainda_tenta_a_busca(youtube):
+    youtube.respostas = [Exception("Sign in to confirm you’re not a bot."), BOM]
+    assert resolver.resolver_stream("Musica", "Banda", url="abcdefghijk").url == BOM
+    assert youtube.pedidos[1] == "Banda Musica"
 
 
 def test_tres_enderecos_recusados_desiste_sem_plano_b(youtube):

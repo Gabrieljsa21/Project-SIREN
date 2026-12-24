@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-24
+
+### Adicionado
+
+- **Curtir e não curtir no Histórico**, em cada música que já tocou. O voto marca todas as vezes que a mesma música aparece, e clicar de novo tira. Pedido do usuário: "quero poder ver as ultimas musicas tocadas tbm [...] P mim sair pondo deslike nelas".
+
+### Corrigido
+
+- **Troca de endereço com defeito (0.25.2):** o segundo pedido ia direto ao vídeo, e o YouTube o barrava como robô. Agora repete a busca, que passa. Música escolhida na Busca que for barrada ainda é procurada pelo nome.
+
 ## [0.25.2] - 2026-12-24
 
 ### Corrigido

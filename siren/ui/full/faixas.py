@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
+from siren.core import playlists as playlists_mod
 from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
@@ -175,6 +176,22 @@ def botoes_voto(voto, ao_votar):
     nao_curtir.setChecked(voto == "negativo")
     nao_curtir.clicked.connect(lambda _=False: ao_votar("negativo"))
     return curtir, nao_curtir
+
+
+def botoes_voto_local(faixa, ao_votar):
+    """Curtir e não curtir pelo voto guardado, para listas em que a faixa não
+    traz o voto. `ao_votar(faixa, positivo)`; `None` tira o voto."""
+    def atual():
+        return playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
+
+    def votar(clicado):
+        novo = None if atual() == clicado else clicado  # reclicar no marcado tira o voto (mesma regra da Fila)
+        curtir.setChecked(novo == "positivo")
+        nao_curtir.setChecked(novo == "negativo")
+        ao_votar(faixa, None if novo is None else novo == "positivo")
+
+    curtir, nao_curtir = botoes_voto(atual(), votar)
+    return [curtir, nao_curtir]
 
 
 def texto_album(faixa):

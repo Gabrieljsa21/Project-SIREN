@@ -643,7 +643,10 @@ class FullWindow(QWidget):
             "artistas": ViewArtistas(ao_abrir_artista=self._abrir_artista),
             "albuns": ViewAlbuns(ao_abrir_album=self._abrir_album),
             "descoberta": ViewDescoberta(ao_tocar=self._tocar_faixa, ao_abrir_artista=self._abrir_artista),
-            "historico": ViewHistorico(ao_tocar=self._tocar_faixa, fila=self._fila, ao_abrir_artista=self._abrir_artista),
+            "historico": ViewHistorico(
+                ao_tocar=self._tocar_faixa, fila=self._fila, ao_abrir_artista=self._abrir_artista,
+                ao_votar=self._votar_faixa_da_fila,
+            ),
             "retrospectiva": ViewRetrospectiva(
                 ao_tocar=self._tocar_faixa, ao_tocar_lista=self._tocar_lista,
                 ao_playlist_criada=self._atualizar_sidebar_playlists,
@@ -720,6 +723,7 @@ class FullWindow(QWidget):
         ctrl.fila_mudou.connect(self._atualizar_view_fila)
         ctrl.votos_mudaram.connect(self._atualizar_sidebar_playlists)
         ctrl.votos_mudaram.connect(self._views["playlists"].atualizar_votos)
+        ctrl.votos_mudaram.connect(self._views["historico"].atualizar_votos)
         ctrl.votos_mudaram.connect(self._views["home"].atualizar_curtidas)
         ctrl.votos_mudaram.connect(lambda: self._timer_mixes.start(ATRASO_MIXES_MS))
         ctrl.troca_concluida.connect(self.close)

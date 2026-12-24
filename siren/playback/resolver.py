@@ -70,6 +70,10 @@ class _Desistir(Exception):
     entregou endereços com defeito."""
 
 
+class _Robo(_Desistir):
+    """O YouTube pediu para confirmar que não é um robô."""
+
+
 @dataclass
 class ResolvedStream:
     url: str
@@ -134,20 +138,20 @@ def endereco_liberado(info):
 def _extrair(alvo, opcoes):
     """`extract_info` que para tudo quando o YouTube pede para confirmar que
     não é um robô."""
-    global _bloqueado_ate
     try:
         with yt_dlp.YoutubeDL(opcoes) as ydl:
             return ydl.extract_info(alvo, download=False)
     except Exception as e:
         if "not a bot" in str(e):
-            _bloqueado_ate = time.monotonic() + PAUSA_APOS_BLOQUEIO
-            raise _Desistir(f"o YouTube pediu confirmação de robô; sem novos pedidos por {PAUSA_APOS_BLOQUEIO} s") from e
+            raise _Robo("o YouTube pediu confirmação de robô") from e
         raise
 
 
 def _abrir(alvo, opcoes, titulo, artista):
     """Resolve `alvo` (busca ou vídeo) num endereço que o MPV consegue tocar.
-    Endereço com defeito: pede outro do mesmo vídeo."""
+    Endereço com defeito: repete o mesmo pedido. A busca não vira pedido
+    direto do vídeo: com o YouTube desconfiado, a busca passou em 5 de 5 e o
+    pedido direto caiu no aviso de robô em 4 de 5 (2026-12-24)."""
     for _ in range(TENTATIVAS_DE_ENDERECO):
         info = _extrair(alvo, opcoes)
         resolvido = extrair_resolved_stream(info, titulo, artista)
@@ -158,8 +162,6 @@ def _abrir(alvo, opcoes, titulo, artista):
         if endereco_liberado(info):
             return resolvido
         registrar(f"ENDEREÇO recusado pelo YouTube (403), pedindo outro: {artista} - {titulo}")
-        if info.get("id"):
-            alvo = url_do_video(info["id"])
     raise _Desistir(f"{TENTATIVAS_DE_ENDERECO} endereços recusados")
 
 
@@ -171,11 +173,14 @@ def resolver_stream(titulo, artista, url=None):
     `url`: vídeo exato (resultado clicado na tela Busca). Antes o clique
     mandava só título e canal, e uma nova pesquisa por texto podia tocar
     outro vídeo. Se esse vídeo não tocar, cai na pesquisa por texto."""
+    global _bloqueado_ate
     if time.monotonic() < _bloqueado_ate:
         return None
     try:
         return _resolver(titulo, artista, url)
     except _Desistir as e:
+        if isinstance(e, _Robo):
+            _bloqueado_ate = time.monotonic() + PAUSA_APOS_BLOQUEIO
         registrar(f"DESISTIU de \"{artista} - {titulo}\": {e}")
         return None
 
@@ -186,6 +191,8 @@ def _resolver(titulo, artista, url):
     if url:
         try:
             resolvido = _abrir(url_do_video(url), opcoes, titulo, artista)
+        except _Robo:
+            resolvido = None  # a busca por texto costuma passar
         except _Desistir:
             raise
         except Exception as e:

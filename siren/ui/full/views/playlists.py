@@ -272,21 +272,7 @@ class ViewPlaylists(QWidget):
         return self._genero.currentData() is not None or self._decada.currentData() is not None
 
     def _botoes_voto(self, faixa, _linha):
-        voto = playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
-        curtir, nao_curtir = faixas_ui.botoes_voto(voto, lambda novo: None)
-        for botao in (curtir, nao_curtir):
-            botao.clicked.disconnect()
-
-        def votar(clicado):
-            atual = playlists_mod.voto_local(faixa["titulo"], faixa["artista"])
-            novo = None if atual == clicado else clicado  # reclicar no marcado tira o voto (mesma regra da Fila)
-            curtir.setChecked(novo == "positivo")
-            nao_curtir.setChecked(novo == "negativo")
-            self._ao_votar(faixa, None if novo is None else novo == "positivo")
-
-        curtir.clicked.connect(lambda _=False: votar("positivo"))
-        nao_curtir.clicked.connect(lambda _=False: votar("negativo"))
-        return [curtir, nao_curtir]
+        return faixas_ui.botoes_voto_local(faixa, self._ao_votar)
 
     def atualizar_votos(self):
         """Voto dado em outro lugar (player, Fila, miniplayer) aparece na
