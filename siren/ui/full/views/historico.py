@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidg
 
 from siren.core import historico_local as historico_mod
 from siren.core.retrospectiva import MESES
+from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import icones, styles
 from siren.ui.full import tabela_faixas as tabela_mod
 from siren.ui.full.views.playlists import faixa_combina
@@ -15,6 +16,7 @@ from siren.ui.full.widgets import PainelAcoesFaixa
 
 COLUNAS_HISTORICO = ("album", "visualizacoes", "data", "curtidas", "origem", "tocada_em", "duracao")
 PADRAO_HISTORICO = ("origem", "tocada_em", "duracao")
+LARGURA_ACOES = 90
 POR_VEZ = 100
 DIAS_SEMANA = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
 
@@ -49,7 +51,9 @@ def separar_por_dia(faixas, hoje=None):
 
 
 class ViewHistorico(QWidget):
-    def __init__(self, ao_tocar, fila=None, ao_abrir_artista=None):
+    def __init__(self, ao_tocar, fila=None, ao_abrir_artista=None, ao_votar=None):
+        """`ao_votar(faixa, positivo)`: mesmo caminho dos votos da Fila;
+        `positivo=None` tira o voto."""
         super().__init__()
         self._ao_tocar = ao_tocar
         self._historico = []
@@ -70,7 +74,8 @@ class ViewHistorico(QWidget):
 
         self._tabela = tabela_mod.TabelaFaixas(
             "historico_colunas", COLUNAS_HISTORICO, PADRAO_HISTORICO, ao_tocar=self._tocar_linha,
-            ao_abrir_artista=ao_abrir_artista, ordenavel=True,
+            ao_abrir_artista=ao_abrir_artista, ordenavel=True, largura_acoes=LARGURA_ACOES,
+            acoes=(lambda faixa, _linha: faixas_ui.botoes_voto_local(faixa, ao_votar)) if ao_votar is not None else None,
         )
         self._tabela.verticalScrollBar().valueChanged.connect(self._ao_rolar)
         self._vazio = QLabel("")
@@ -99,6 +104,12 @@ class ViewHistorico(QWidget):
     def atualizar(self):
         self._historico = historico_mod.obter_recentes(limite=None)
         self._filtrar(self._busca.text())
+
+    def atualizar_votos(self):
+        """A mesma música aparece várias vezes: o voto dado numa linha (ou no
+        player) marca as outras."""
+        if self.isVisible():
+            self._tabela.recriar_widgets()
 
     def _filtrar(self, texto):
         texto = texto.strip()

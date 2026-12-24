@@ -4,10 +4,11 @@ player expandido."""
 from datetime import date
 
 import pytest
-from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QFrame, QPushButton
 
 from siren.core import config as config_mod
 from siren.core import historico_local as historico_mod
+from siren.core import playlists as playlists_mod
 from siren.core import retrospectiva as retro_mod
 from siren.integrations import capas as capas_mod
 from siren.playback import player as player_mod
@@ -86,6 +87,41 @@ def test_historico_tem_dias_busca_e_carrega_ao_rolar(monkeypatch):
     assert [f["titulo"] for f in tabela.faixas() if "separador" not in f] == ["Coração"]
     view._busca.setText("nada disso")
     assert view._vazio.text() == "Nada encontrado."
+    view.deleteLater()
+    _APP.processEvents()
+
+
+def test_historico_vota_e_marca_as_repetidas():
+    for titulo in ("A", "B", "A"):
+        historico_mod.registrar(titulo, "X")
+    votos = []
+
+    def votar(faixa, positivo):
+        votos.append((faixa["titulo"], positivo))
+        if positivo is None:
+            playlists_mod.remover_voto(faixa["titulo"], faixa["artista"])
+        else:
+            playlists_mod.registrar_voto(faixa["titulo"], faixa["artista"], positivo=positivo)
+        view.atualizar_votos()
+
+    view = view_historico.ViewHistorico(ao_tocar=lambda *a, **k: None, ao_votar=votar)
+    view.resize(900, 600)
+    view.show()
+    view.atualizar()
+    _APP.processEvents()
+
+    def nao_curtir(linha):
+        tabela = view._tabela
+        return tabela.cellWidget(linha, tabela.columnCount() - 1).findChildren(QPushButton)[1]
+
+    nao_curtir(1).click()
+    _APP.processEvents()
+    assert [nao_curtir(linha).isChecked() for linha in (1, 2, 3)] == [True, False, True]
+    nao_curtir(3).click()
+    _APP.processEvents()
+    assert not nao_curtir(1).isChecked()
+    assert votos == [("A", False), ("A", None)]
+    view.close()
     view.deleteLater()
     _APP.processEvents()
 
