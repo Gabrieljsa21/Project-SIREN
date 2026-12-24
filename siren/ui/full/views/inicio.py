@@ -52,7 +52,7 @@ def _rotulo(texto, nome_objeto, parent=None):
 
 def _rotulo_icone(nome, cor, tamanho, parent=None):
     rotulo = QLabel(parent)
-    rotulo.setPixmap(icones.pixmap(nome, cor, tamanho))
+    icones.no_rotulo(rotulo, nome, cor, tamanho)
     rotulo.setFixedSize(tamanho, tamanho)
     rotulo.setAttribute(Qt.WA_TransparentForMouseEvents, True)
     return rotulo
@@ -425,7 +425,7 @@ class CartaoVazio(QFrame):
         caixa.setObjectName("caixaIconeVazio")
         caixa.setFixedSize(56, 56)
         caixa.setAlignment(Qt.AlignCenter)
-        caixa.setPixmap(icones.pixmap(icone, styles.COR_TEXTO_FRACO, 26))
+        icones.no_rotulo(caixa, icone, styles.COR_TEXTO_FRACO, 26)
 
         textos = QVBoxLayout()
         textos.setSpacing(2)
@@ -467,8 +467,6 @@ class _CorpoHome(QWidget):
     efeitos da janela (`avancar`), que repinta só a coluna do reflexo.
     Tema de época não tem paisagem: o fundo dele é o da janela."""
 
-    COM_PAISAGEM = tema.ATUAL == tema.NORMAL and tema.VISUAL.fundo is None and tema.VISUAL.imagem == tema.LUAR
-
     def _retangulo_paisagem(self):
         altura = min(self.height() * 0.5, 360)
         return QRectF(0, self.height() - altura, self.width(), altura)
@@ -480,7 +478,7 @@ class _CorpoHome(QWidget):
         return float(self.mapFrom(janela, janela.posicao_lua().toPoint()).x())
 
     def avancar(self):
-        if not self.isVisible() or not self.COM_PAISAGEM:
+        if not self.isVisible() or not tema.tem_paisagem():
             return
         self.update(arte.retangulo_reflexo_lua(self._retangulo_paisagem(), self._x_lua()))
 
@@ -489,7 +487,7 @@ class _CorpoHome(QWidget):
         opcao.initFrom(self)
         pintor = QPainter(self)
         self.style().drawPrimitive(QStyle.PE_Widget, opcao, pintor, self)
-        if not self.COM_PAISAGEM:
+        if not tema.tem_paisagem():
             return
         retangulo = self._retangulo_paisagem()
         arte.pintar_paisagem(pintor, retangulo)

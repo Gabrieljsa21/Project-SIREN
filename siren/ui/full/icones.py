@@ -12,6 +12,8 @@ from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
+from siren.ui.full import styles
+
 # Conteúdo interno de cada SVG (viewBox 0 0 24 24). `fill` explícito só onde
 # o ícone é sólido (play/pause/anterior/próximo/coração cheio).
 _CAMINHOS = {
@@ -74,10 +76,13 @@ def _svg(nome, cor, espessura):
     ).replace("currentColor", cor)
 
 
+# Como refazer cada desenho em outra cor, pela `cacheKey` dele: o Qt mantém a
+# mesma chave na cópia que fica no botão.
+_receitas = {}
+
+
 @lru_cache(maxsize=256)
-def pixmap(nome, cor="#eef2ff", tamanho=20, espessura=1.9, escala=2.0):
-    """Renderiza em `tamanho * escala` pixels e marca o devicePixelRatio -
-    fica nítido tanto em 100% quanto em 200% de escala do Windows."""
+def _desenhar(nome, cor, _nome_da_cor, tamanho, espessura, escala):
     lado = int(tamanho * escala)
     imagem = QPixmap(lado, lado)
     imagem.fill(Qt.transparent)
@@ -90,11 +95,55 @@ def pixmap(nome, cor="#eef2ff", tamanho=20, espessura=1.9, escala=2.0):
     return imagem
 
 
+def pixmap(nome, cor="#eef2ff", tamanho=20, espessura=1.9, escala=2.0):
+    """Renderiza em `tamanho * escala` pixels e marca o devicePixelRatio -
+    fica nítido tanto em 100% quanto em 200% de escala do Windows."""
+    imagem = _desenhar(nome, styles.valor(cor), getattr(cor, "nome", None), tamanho, espessura, escala)
+    _receitas[imagem.cacheKey()] = (pixmap, (nome, cor, tamanho, espessura, escala))
+    return imagem
+
+
+def no_rotulo(rotulo, *desenho, **opcoes):
+    """Põe um ícone fixo num `QLabel`, com os argumentos de `pixmap`. O rótulo
+    guarda a receita: o `pixmap()` dele devolve uma cópia sem a mesma chave."""
+    rotulo.receita_do_icone = (desenho, opcoes)
+    rotulo.setPixmap(pixmap(*desenho, **opcoes))
+
+
+def icone_de(apagado, aceso=None):
+    """Ícone a partir dos desenhos de `pixmap`; `aceso`: botão marcado."""
+    resultado = QIcon()
+    resultado.addPixmap(apagado, QIcon.Normal, QIcon.Off)
+    if aceso is not None:
+        resultado.addPixmap(aceso, QIcon.Normal, QIcon.On)
+    _receitas[resultado.cacheKey()] = (_refazer_icone, (apagado.cacheKey(), aceso and aceso.cacheKey()))
+    return resultado
+
+
 def icone(nome, cor="#eef2ff", tamanho=20, cor_ativa=None, espessura=1.9):
     """`cor_ativa`: cor do estado marcado (`setCheckable`) - ex.: aba ativa
     da sidebar ou botão de curtir aceso."""
-    resultado = QIcon()
-    resultado.addPixmap(pixmap(nome, cor, tamanho, espessura), QIcon.Normal, QIcon.Off)
-    if cor_ativa:
-        resultado.addPixmap(pixmap(nome, cor_ativa, tamanho, espessura), QIcon.Normal, QIcon.On)
-    return resultado
+    return _icone(nome, cor, getattr(cor, "nome", None), tamanho, cor_ativa, getattr(cor_ativa, "nome", None), espessura)
+
+
+@lru_cache(maxsize=256)
+def _icone(nome, cor, _nome_da_cor, tamanho, cor_ativa, _nome_da_ativa, espessura):
+    return icone_de(pixmap(nome, cor, tamanho, espessura), pixmap(nome, cor_ativa, tamanho, espessura) if cor_ativa else None)
+
+
+def _refazer_icone(apagado, aceso):
+    return icone_de(_refazer(apagado), _refazer(aceso) if aceso else None)
+
+
+def _refazer(chave):
+    funcao, argumentos = _receitas[chave]
+    return funcao(*argumentos)
+
+
+def renovar(icone_antigo):
+    """O mesmo ícone com as cores em uso; `None` se não saiu daqui ou se nada
+    mudou."""
+    if icone_antigo.isNull() or icone_antigo.cacheKey() not in _receitas:
+        return None
+    novo = _refazer(icone_antigo.cacheKey())
+    return None if novo.cacheKey() == icone_antigo.cacheKey() else novo

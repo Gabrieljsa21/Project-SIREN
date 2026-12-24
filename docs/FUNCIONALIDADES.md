@@ -28,7 +28,7 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 
 Barra lateral: Início, Descoberta, Histórico, Artistas, Álbuns, Retrospectiva e Sua biblioteca (playlists e artistas seguidos), com botões para criar e importar playlist. A busca fica no topo ("O que você quer ouvir?") e o botão de início ao lado dela.
 
-- **Aparência:** o botão de paleta, no topo, abre o painel com prévia. Nada muda até **Aplicar**, que reabre a janela sem parar a música.
+- **Aparência:** o botão de paleta, no topo, abre o painel. Cada escolha vale na hora, sem parar a música.
   - **Tema:** Normal, Natal, Ano Novo ou Halloween, para o ano todo. Cada tema guarda as próprias cores e imagem.
   - **Destaque** e **Fundo:** cores escolhidas na paleta; **Redefinir** volta à do tema. O fundo fica sempre escuro, e o destaque tem limite de brilho, para os textos continuarem legíveis.
   - **Imagem:** Luar (a lua do SIREN) ou a imagem de qualquer tema.

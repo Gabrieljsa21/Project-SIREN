@@ -42,8 +42,8 @@ class _Onda:
 
 # tipo -> (meia espessura do anel em px, cor, alpha inicial)
 _ESTILOS = {
-    "gota": (1.6, tema.cor(170, 230, 255), 170),
-    "sonar": (1.4, QColor(styles.COR_BIOLUM), 170),
+    "gota": (1.6, lambda: tema.cor(170, 230, 255), 170),
+    "sonar": (1.4, lambda: QColor(styles.COR_BIOLUM), 170),
 }
 
 
@@ -111,13 +111,13 @@ class CamadaOndas(QWidget):
         for onda in self._ondas:
             if agora < onda.inicio:
                 continue
-            meia_espessura, cor, alpha_inicial = _ESTILOS[onda.tipo]
+            meia_espessura, cor_da_onda, alpha_inicial = _ESTILOS[onda.tipo]
             progresso = onda.progresso(agora)
             raio = onda.raio(agora)
             alpha = int(alpha_inicial * (1 - progresso) ** 1.4)
             if alpha <= 0 or raio <= 0:
                 continue
-            traco = QColor(cor)
+            traco = cor_da_onda()
             traco.setAlpha(alpha)
             pintor.setPen(QPen(traco, meia_espessura * 0.75))
             pintor.drawEllipse(onda.centro, raio, raio)

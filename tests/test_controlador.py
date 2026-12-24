@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Controlador de reprodução com um player falso - sem MPV, sem rede."""
 import os
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtWidgets import QApplication
@@ -9,6 +10,7 @@ from siren.core import playlists as playlists_mod
 from siren.core import sessao as sessao_mod
 from siren.playback import controlador as controlador_mod
 from siren.playback.resolver import ResolvedStream
+from siren.ui import mode_switch
 
 # Referência no módulo: um QApplication criado e descartado dentro do
 # fixture era destruído na hora, e os testes de interface seguintes criavam
@@ -399,6 +401,24 @@ def test_faixa_largada_por_erro_nao_conta_como_pulo(controlador):
     controlador._ao_erro_do_player()  # falhou de novo: pula para B
     assert controlador.faixa_atual["titulo"] == "B"
     assert getattr(controlador, "escutas", []) == []
+
+
+def test_troca_de_modo_assume_mesmo_com_a_faixa_recusada(controlador):
+    """Sem o aviso, a janela antiga ficava aberta ao lado da nova."""
+    controlador.faixa_atual = {"titulo": "Levels", "artista": "Avicii", "origem": "fila"}
+    controlador._retomada = {"faixa": controlador.faixa_atual, "posicao": 10.0, "pid_troca": 1234}
+    controlador._ao_resolver_retomada(None)
+    assert sessao_mod.troca_concluida_para(1234)
+
+
+def test_segundo_clique_na_troca_de_modo_nao_abre_outro_siren(controlador, monkeypatch):
+    abertos = []
+    monkeypatch.setattr(mode_switch.subprocess, "Popen", lambda comando: abertos.append(comando[-1]))
+    controlador.tocar_faixa("Levels", "Avicii")
+    janela = SimpleNamespace(_ctrl=controlador, preparar_troca_de_modo=controlador.iniciar_troca_de_modo)
+    for _ in range(3):
+        mode_switch.trocar_modo(None, janela, "lite")
+    assert abertos == ["--lite"]
 
 
 def test_retomada_que_nunca_tocou_nao_conta(controlador):

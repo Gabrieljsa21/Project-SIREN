@@ -178,7 +178,7 @@ class Sidebar(PainelVidro):
         logo = QLabel("Siren")
         logo.setObjectName("logoSiren")
         equalizador = QLabel()
-        equalizador.setPixmap(icones.pixmap("equalizador", styles.COR_ACCENT_CLARO, 24, espessura=2.4))
+        icones.no_rotulo(equalizador, "equalizador", styles.COR_ACCENT_CLARO, 24, espessura=2.4)
         botao_modo_leve = botao_icone("miniplayer", "botaoPequeno", 30, 16, dica="Miniplayer")
         botao_modo_leve.clicked.connect(ao_trocar_pro_leve)
         linha_logo.addWidget(logo)
@@ -328,4 +328,4 @@ class Sidebar(PainelVidro):
         self.atualizar()
 
     def definir_echo(self, cor_ponto, texto):
-        self.echo_pill.setText(f'<span style="color:{cor_ponto}; font-size:13px;">●</span>&nbsp; {texto}')
+        self.echo_pill.setText(f'<span style="color:{styles.valor(cor_ponto)}; font-size:13px;">●</span>&nbsp; {texto}')

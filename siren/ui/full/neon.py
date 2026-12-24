@@ -80,6 +80,6 @@ class _FiltroNeon(QObject):
 def aplicar(widget, cor=styles.COR_BIOLUM, raio=30, alpha=190):
     """Liga o brilho de hover em `widget`. Um widget só aceita UM
     `QGraphicsEffect` - não usar em quem já tem outro efeito."""
-    cor_qt = QColor(cor)
+    cor_qt = QColor(styles.valor(cor))
     cor_qt.setAlpha(alpha)
     return _FiltroNeon(widget, cor_qt, raio)

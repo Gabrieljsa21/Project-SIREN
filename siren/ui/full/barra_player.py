@@ -228,7 +228,7 @@ class BarraPlayer(PainelVidro):
         botao_som = botao_icone("equalizador", "botaoIcone", 36, 18, dica="Som")
         botao_som.clicked.connect(lambda: self._painel_som.abrir(botao_som))
         icone_volume = QLabel()
-        icone_volume.setPixmap(icones.pixmap("volume", styles.COR_TEXTO, 20))
+        icones.no_rotulo(icone_volume, "volume", styles.COR_TEXTO, 20)
 
         # Três blocos, como no Spotify: esquerda (capa, título, votos) e
         # direita (Letras, Fila, volume) encostados nas bordas e com a mesma

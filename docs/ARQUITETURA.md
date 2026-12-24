@@ -164,9 +164,15 @@ Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 9
 
 ## Aparência e temas
 
-`ui/full/tema.py` decide o visual uma vez, ao abrir (`ATUAL`, a chave do tema, e `VISUAL`, as cores e a imagem já com os ajustes do usuário), e troca só os azuis: escuros viram a cor de fundo e vivos viram o destaque. `styles.py` guarda as cores normais e passa tudo por `tema.recolorir` no fim do arquivo; cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`. Mudar o visual reabre o modo Completo pela mesma passagem do modo Leve (`mode_switch`), porque as cores são constantes lidas ao importar.
+`ui/full/tema.py` guarda o visual em uso (`ATUAL`, a chave do tema, e `VISUAL`, as cores e a imagem já com os ajustes do usuário) e troca só os azuis: escuros viram a cor de fundo e vivos viram o destaque. `styles.atualizar()` refaz as `COR_*` e o `QSS` a partir das cores normais. Cor azul nova pintada com `QPainter` usa `tema.cor(r, g, b, alfa)` no lugar de `QColor`.
 
-O painel é o `ui/full/aparencia.py` (0.28.0). Ele trabalha num rascunho e só grava no Aplicar, em três chaves do `config.json`:
+A troca acontece com a janela aberta (0.29.0), em `ui/full/troca_tema.py`: o que é pintado só repinta, e o que guarda cor é refeito de uma vez. Até a 0.28.0, trocar abria outro processo pela passagem do modo Leve; com a faixa recusada pelo YouTube, o novo demorava a assumir e os antigos ficavam abertos. Para um widget novo acompanhar a troca:
+
+- **Folha de estilo própria:** usar `{styles.COR_X}` numa f-string. A cor é um `styles.Cor`, que escreve também o próprio nome num comentário do QSS, e é por ele que a troca acha o que mudar. Fora de QSS (HTML), usar `styles.valor(cor)`.
+- **Ícone de botão ou ação:** `icones.icone` ou `icones.icone_de`, que lembram como foram feitos. Num `QLabel`, `icones.no_rotulo`.
+- **Constante de módulo ou de classe:** nunca guardar o resultado de `tema.cor`; guardar uma função.
+
+O painel é o `ui/full/aparencia.py`. Cada escolha grava e troca na hora, em três chaves do `config.json`:
 
 - `tema`: `normal` ou um de `TEMAS`. O `automatico` de antes da 0.28.0 continua lido como normal com sazonais.
 - `tema_sazonal`: `null` até a primeira escolha, quando segue o `tema` salvo.
