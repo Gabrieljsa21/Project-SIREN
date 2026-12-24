@@ -18,7 +18,9 @@ INFO_TEMA = "# Tema\nO visual do ano todo. Cada tema guarda as próprias cores e
 INFO_DESTAQUE = "# Destaque\nBotões, barras e item selecionado. Clique na cor para trocar."
 INFO_FUNDO = "# Fundo\nTom dos painéis e da janela. Ele fica sempre escuro, para os textos continuarem legíveis."
 INFO_IMAGEM = "# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre do SIREN."
-INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Halloween: 24 a 31 de outubro\n"
+INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Carnaval: da sexta à terça\n"
+                "- Páscoa: do Domingo de Ramos ao de Páscoa\n- Namorados: 5 a 12 de junho\n"
+                "- Festa Junina: 13 a 30 de junho\n- Halloween: 24 a 31 de outubro\n"
                 "- Natal: 1 a 26 de dezembro\n- Ano Novo: 27 de dezembro a 2 de janeiro")
 LARGURA = 380
 INTERVALO_COR_MS = 120
@@ -290,7 +292,7 @@ class PainelAparencia(PainelFlutuante):
         # Na época, o tema da data manda: escolher outro aqui não mudaria nada.
         da_epoca = self._config["tema_sazonal"] and tema.da_epoca(date.today()) != tema.NORMAL
         self._tema.setEnabled(not da_epoca)
-        self._status.setText(f"{tema.nomes()[chave]} até {tema.fim_da_epoca(chave)}. Para outro tema, desligue os sazonais."
+        self._status.setText(f"{tema.nomes()[chave]} até {tema.fim_da_epoca(date.today())}. Para outro tema, desligue os sazonais."
                              if da_epoca else "")
         self._status.setVisible(da_epoca)
         self._sazonal.cor = QColor(styles.valor(styles.COR_ACCENT))

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Temas: data, cores, ajustes do usuário, imagem de fundo e o painel Aparência."""
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 from PySide6.QtGui import QColor, QIcon, QPixmap
@@ -18,6 +17,10 @@ from tests.test_controlador import _APP
     ((2026, 10, 23), "normal"), ((2026, 10, 24), "halloween"), ((2026, 10, 31), "halloween"), ((2026, 11, 1), "normal"),
     ((2026, 12, 1), "natal"), ((2026, 12, 26), "natal"), ((2026, 12, 27), "ano_novo"), ((2027, 1, 2), "ano_novo"),
     ((2027, 1, 3), "normal"),
+    # Páscoa de 2027: 28 de março; de 2038: 25 de abril, a mais tardia
+    ((2027, 2, 4), "normal"), ((2027, 2, 5), "carnaval"), ((2027, 2, 9), "carnaval"), ((2027, 2, 10), "normal"),
+    ((2027, 3, 21), "pascoa"), ((2027, 3, 28), "pascoa"), ((2027, 3, 29), "normal"), ((2038, 4, 25), "pascoa"),
+    ((2027, 6, 12), "namorados"), ((2027, 6, 13), "junina"), ((2027, 6, 30), "junina"), ((2027, 7, 1), "normal"),
 ])
 def test_tema_da_epoca(dia, esperado):
     assert tema.em_uso(config_mod.PADRAO, date(*dia)) == esperado
@@ -33,6 +36,16 @@ def test_tema_da_epoca(dia, esperado):
 ])
 def test_tema_em_uso(config, esperado):
     assert tema.em_uso(config, date(2026, 12, 24)) == esperado
+
+
+def test_fim_da_epoca_acompanha_a_data():
+    assert [tema.fim_da_epoca(date(*d)) for d in ((2027, 2, 6), (2028, 2, 26), (2026, 12, 30))] == ["9/2", "29/2", "2/1"]
+
+
+def test_epocas_nao_se_encontram():
+    for ano in range(2026, 2050):
+        datas = sorted(p for p in (tema.periodo(c, ano) for c in tema.TEMAS) if p)
+        assert all(antes[1] < depois[0] for antes, depois in zip(datas, datas[1:]))
 
 
 def _visual(chave, **ajuste):
@@ -87,8 +100,9 @@ def test_imagem_de_fundo_e_opcional(monkeypatch, tmp_path):
 @pytest.fixture
 def painel(monkeypatch):
     """Painel aberto em 24 de dezembro, com o SIREN no visual normal."""
-    monkeypatch.setattr(aparencia, "date", SimpleNamespace(today=lambda: date(2026, 12, 24)))
-    monkeypatch.setattr(tema, "date", SimpleNamespace(today=lambda: date(2026, 12, 24)))
+    vespera = type("Vespera", (date,), {"today": staticmethod(lambda: date(2026, 12, 24))})
+    monkeypatch.setattr(aparencia, "date", vespera)
+    monkeypatch.setattr(tema, "date", vespera)
     config_mod.definir("tema", "normal")
     for nome in ("ATUAL", "VISUAL"):
         monkeypatch.setattr(tema, nome, getattr(tema, nome))  # volta sozinho no fim
