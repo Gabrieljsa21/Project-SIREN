@@ -4,11 +4,13 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QWidget
 
 from siren.core import config as config_mod
 from siren.ui.full import main_window as janela_mod
-from siren.ui.full import aparencia, styles, tema
+from siren.ui.full import aparencia, icones, neon, styles, tema, troca_tema
+from siren.ui.full.paineis import botao_icone
 from tests.test_controlador import _APP
 
 
@@ -86,11 +88,19 @@ def test_imagem_de_fundo_e_opcional(monkeypatch, tmp_path):
 def painel(monkeypatch):
     """Painel aberto em 24 de dezembro, com o SIREN no visual normal."""
     monkeypatch.setattr(aparencia, "date", SimpleNamespace(today=lambda: date(2026, 12, 24)))
+    monkeypatch.setattr(tema, "date", SimpleNamespace(today=lambda: date(2026, 12, 24)))
     config_mod.definir("tema", "normal")
-    reaberturas = []
+    for nome in ("ATUAL", "VISUAL"):
+        monkeypatch.setattr(tema, nome, getattr(tema, nome))  # volta sozinho no fim
+    trocas = []
+
+    def aplicar(config):
+        trocas.append(config["tema"])
+        tema.definir(config)
+
     dono = aparencia.QWidget()
-    painel = aparencia.PainelAparencia(lambda: reaberturas.append(1), dono)
-    painel.reaberturas = reaberturas
+    painel = aparencia.PainelAparencia(aplicar, dono)
+    painel.trocas = trocas
     painel.carregar()
     yield painel
     dono.deleteLater()
@@ -102,19 +112,17 @@ def _escolher(combo, dado):
     combo.activated.emit(combo.currentIndex())
 
 
-def test_painel_so_salva_e_reabre_no_aplicar(painel):
-    assert not painel._aplicar.isEnabled()
+def test_painel_troca_e_salva_na_hora(painel):
     _escolher(painel._tema, "halloween")
-    assert painel._aplicar.isEnabled() and config_mod.obter("tema") == "normal" and painel.reaberturas == []
-    painel._aplicar.click()
-    assert config_mod.obter("tema") == "halloween" and painel.reaberturas == [1]
+    assert config_mod.obter("tema") == "halloween" and painel.trocas == ["halloween"]
 
 
 def test_painel_sazonal_manda_no_tema_durante_a_epoca(painel):
     painel._sazonal.setChecked(True)
     assert painel._tema.currentData() == "natal" and not painel._tema.isEnabled() and "26/12" in painel._status.text()
+    assert tema.ATUAL == "natal"
     painel._sazonal.setChecked(False)
-    assert painel._tema.currentData() == "normal" and painel._tema.isEnabled() and not painel._aplicar.isEnabled()
+    assert painel._tema.currentData() == "normal" and painel._tema.isEnabled() and tema.ATUAL == "normal"
 
 
 def test_painel_guarda_as_cores_por_tema(painel):
@@ -122,22 +130,22 @@ def test_painel_guarda_as_cores_por_tema(painel):
     _escolher(painel._tema, "natal")
     assert not painel._redefinir["destaque"].isEnabled()
     _escolher(painel._tema, "normal")
-    painel._aplicar.click()
-    assert config_mod.obter("tema_ajustes") == {"normal": {"destaque": "#ff6a2b"}} and painel.reaberturas == [1]
-    painel.carregar()
+    assert config_mod.obter("tema_ajustes") == {"normal": {"destaque": "#ff6a2b"}}
     painel._redefinir["destaque"].click()
-    painel._aplicar.click()
     assert config_mod.obter("tema_ajustes") == {}
 
 
-def test_painel_nao_reabre_se_a_tela_nao_muda(painel):
-    config_mod.definir("tema_ajustes", {"natal": {"destaque": "#ff6a2b"}})
-    painel.carregar()
-    _escolher(painel._tema, "natal")
-    painel._redefinir["destaque"].click()
+def test_arrastar_na_paleta_troca_uma_vez_so(painel):
+    for codigo in ("#ff0000", "#00ff00", "#ff6a2b"):
+        painel._seletor.escolhida.emit(codigo)
+    assert painel.trocas == [] and painel._espera.isActive()
+    painel._valer()
+    assert painel.trocas == ["normal"] and config_mod.obter("tema_ajustes") == {"normal": {"destaque": "#ff6a2b"}}
+
+
+def test_painel_nao_troca_se_a_tela_nao_muda(painel):
     _escolher(painel._tema, "normal")
-    painel._aplicar.click()
-    assert painel.reaberturas == [] and config_mod.obter("tema_ajustes") == {}
+    assert painel.trocas == []
 
 
 def test_paleta_aceita_codigo_com_e_sem_cerquilha(painel):
@@ -182,3 +190,43 @@ def test_leque_de_capas_desenha():
     Qt só mostra o erro ao pintar."""
     from siren.ui.full.views import inicio
     inicio._MosaicoCapas().paintEvent(None)
+
+
+def test_troca_na_hora_deixa_tudo_como_se_aberto_no_tema():
+    """Estilo próprio, ícone, rótulo, brilho e item de tabela guardam a cor de
+    quando nasceram: todos têm de acompanhar, na ida e na volta."""
+    def montar(pai):
+        rotulo = QLabel("x", pai)
+        rotulo.setStyleSheet(f"color: {styles.COR_TEXTO_FRACO}; font-size: 12px;")
+        botao = botao_icone("fila", "", 30, 16, cor=styles.COR_TEXTO_FRACO, cor_ativa=styles.COR_ACCENT_CLARO)
+        botao.setParent(pai)
+        neon.aplicar(botao)
+        imagem = QLabel(pai)
+        icones.no_rotulo(imagem, "volume", styles.COR_ACCENT_CLARO, 20)
+        tabela = QTableWidget(1, 1, pai)
+        item = QTableWidgetItem("x")
+        item.setForeground(QColor(styles.COR_TEXTO_FRACO))
+        tabela.setItem(0, 0, item)
+        pai.setStyleSheet(styles.QSS)
+
+        def estado():
+            icone = botao.icon()
+            return (rotulo.styleSheet(), pai.styleSheet(), botao.graphicsEffect().color().name(), item.foreground().color().name(),
+                    imagem.pixmap().toImage(), icone.pixmap(16, 16).toImage(), icone.pixmap(16, 16, QIcon.Normal, QIcon.On).toImage())
+        return estado
+
+    sazonal = {"tema_sazonal": False}
+    aberta = QWidget()
+    estado = montar(aberta)
+    normal = estado()
+    troca_tema.aplicar(aberta, {**sazonal, "tema": "halloween"})
+    nascida = QWidget()
+    try:
+        assert estado() == montar(nascida)() and estado() != normal
+        troca_tema.aplicar(aberta, {**sazonal, "tema": "normal", "tema_ajustes": {"normal": {"fundo": "#7a1040"}}})
+    finally:
+        troca_tema.aplicar(aberta, {**sazonal, "tema": "normal"})
+    assert estado() == normal
+    for janela in (aberta, nascida):
+        janela.deleteLater()
+    _APP.processEvents()

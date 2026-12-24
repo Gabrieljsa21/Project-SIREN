@@ -30,7 +30,7 @@ from siren.ui import chrome
 from siren.ui import dica
 from siren.ui import mode_switch
 from siren.ui.botoes_miniatura import BotoesMiniatura
-from siren.ui.full import icones, styles, tema
+from siren.ui.full import icones, styles, tema, troca_tema
 from siren.ui.full.aparencia import PainelAparencia
 from siren.ui.full.barra_player import BarraPlayer
 from siren.ui.full.import_worker import AtualizadorMixes, EchoStatusWorker, ImportEchoVotesWorker
@@ -96,10 +96,7 @@ class FullWindow(QWidget):
         self.setMinimumSize(*TAMANHO_MINIMO)
         self._maximizar_ao_mostrar = False
         self._cursor_borda = None
-        caminho_fundo = tema.imagem_de_fundo()
-        fundo = QPixmap(caminho_fundo) if caminho_fundo else QPixmap()
-        self._fundo_tema = None if fundo.isNull() else fundo
-        self._fundo_pronto = None  # (tamanho, imagem já no tamanho da janela)
+        self._carregar_fundo()
         self._encerrado = False
         geometria = sessao_mod.carregar_janela()
         telas = [t.availableGeometry().getRect() for t in QApplication.screens()]
@@ -219,6 +216,20 @@ class FullWindow(QWidget):
         # nível da aplicação enxerga todos (gota d'água e redimensionar pela borda).
         QApplication.instance().installEventFilter(self)
         self._aplicar_layout_responsivo()
+
+    def _carregar_fundo(self):
+        caminho = tema.imagem_de_fundo()
+        fundo = QPixmap(caminho) if caminho else QPixmap()
+        self._fundo_tema = None if fundo.isNull() else fundo
+        self._fundo_pronto = None  # (tamanho, imagem já no tamanho da janela)
+
+    def _trocar_tema(self, config):
+        app = QApplication.instance()
+        app.removeEventFilter(self)  # a troca gera milhares de eventos: passar por aqui custa ~0,1 s
+        troca_tema.aplicar(self, config)
+        app.installEventFilter(self)
+        self._carregar_fundo()
+        self.update()
 
     def paintEvent(self, evento):
         """Fundo da janela inteira: azul marinho e uma lua cheia difusa no canto superior
@@ -466,7 +477,7 @@ class FullWindow(QWidget):
         layout.addWidget(self._campo_busca, stretch=1)
         layout.addStretch()
         self._botao_tema = botao_icone("paleta", "botaoCircular", 44, 19, dica=INFO_APARENCIA)
-        self._painel_aparencia = PainelAparencia(self._reabrir, self)
+        self._painel_aparencia = PainelAparencia(self._trocar_tema, self)
         self._botao_tema.clicked.connect(lambda: self._painel_aparencia.abrir(self._botao_tema))
         layout.addWidget(self._botao_tema)
         return topo
@@ -581,11 +592,6 @@ class FullWindow(QWidget):
         """Cartão da Retrospectiva na tela Início."""
         self._views["retrospectiva"].definir_ano(ano)
         self._mudar_view("retrospectiva")
-
-    def _reabrir(self):
-        """As cores são lidas ao abrir: visual novo reabre o Modo Completo,
-        sem parar a música (a mesma troca do Modo Leve)."""
-        mode_switch.trocar_modo(QApplication.instance(), self, "full")
 
     def _trocar_pro_leve(self):
         mode_switch.trocar_modo(QApplication.instance(), self, "lite")

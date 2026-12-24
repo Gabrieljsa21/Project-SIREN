@@ -2,8 +2,7 @@
 """Temas do Modo Completo: imagem de fundo na janela inteira e os azuis do
 SIREN trocados pelas cores do tema, como na Aparência do Wallpaper Engine.
 Cada tema aceita ajustes do usuário (destaque, fundo e imagem), feitos em
-`aparencia.py`. O visual é decidido uma vez, ao abrir (as cores vão para
-constantes de `styles`); mudar algo reabre o SIREN.
+`aparencia.py`; `troca_tema.py` muda o que já está na tela.
 
 As imagens ficam em `data/temas/`, fora do repositório: são artes de
 terceiros. Sem o arquivo, o tema vale só com as cores."""
@@ -120,9 +119,20 @@ def visual(config, chave):
     return Visual(fundo, destaque, luz, imagem if imagem in imagens() else imagem_do_tema(chave))
 
 
-_config = config_mod.carregar()
-ATUAL = em_uso(_config, date.today())
-VISUAL = visual(_config, ATUAL)
+def definir(config):
+    """Passa a valer o visual de `config`. Quem já está na tela só muda por
+    `troca_tema.aplicar`."""
+    global ATUAL, VISUAL
+    ATUAL = em_uso(config, date.today())
+    VISUAL = visual(config, ATUAL)
+
+
+definir(config_mod.carregar())
+
+
+def tem_paisagem():
+    """O mar da Home é azul: só combina com o visual de sempre."""
+    return ATUAL == NORMAL and VISUAL.fundo is None and VISUAL.imagem == LUAR
 
 
 def _trocar(r, g, b, visual):

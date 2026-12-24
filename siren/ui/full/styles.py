@@ -295,7 +295,36 @@ QScrollBar::handle:horizontal:hover {{ background: rgba(255, 255, 255, 0.26); }}
 #legendaView {{ color: {COR_TEXTO_FRACO}; font-size: 12px; }}
 """
 
-# Tema de época: as cores acima são as normais, trocadas aqui de uma vez.
-QSS = tema.recolorir(QSS)
-for _nome in [n for n in globals() if n.startswith("COR_")]:
-    globals()[_nome] = tema.recolorir(globals()[_nome])
+
+class Cor(str):
+    """Cor da paleta, que sabe o próprio nome. Dentro de um QSS sai com o
+    valor em uso e o nome num comentário (`#9aa6c4/*COR_TEXTO_FRACO*/`), que é
+    como `troca_tema` acha o que trocar. Fora de QSS (HTML, SVG), usar
+    `valor(cor)`."""
+
+    def __new__(cls, texto, nome):
+        cor = super().__new__(cls, texto)
+        cor.nome = nome
+        return cor
+
+    def __format__(self, _formato):
+        return f"{valor(self)}/*{self.nome}*/"
+
+
+# As cores acima são as normais; o que o app usa sai daqui, com o tema.
+_NORMAIS = {nome: texto for nome, texto in globals().items() if nome.startswith("COR_")}
+_QSS_NORMAL = QSS
+
+
+def atualizar():
+    """Refaz a paleta e o QSS com o visual em uso em `tema`."""
+    globals().update({nome: Cor(tema.recolorir(texto), nome) for nome, texto in _NORMAIS.items()},
+                     QSS=tema.recolorir(_QSS_NORMAL))
+
+
+def valor(cor):
+    """O valor em uso de uma cor da paleta; cor avulsa volta como veio."""
+    return str(globals()[cor.nome]) if isinstance(cor, Cor) else cor
+
+
+atualizar()

@@ -19,6 +19,8 @@ from siren.core import config as config_mod
 def trocar_modo(app, janela, novo_modo):
     """`novo_modo`: "lite" ou "full". A sessão é gravada ANTES de abrir o
     processo novo, pra ele já ler a faixa e o `continuar` certos."""
+    if janela._ctrl.trocando_de_modo:
+        return  # segundo clique com a troca em andamento: abriria mais um SIREN
     config_mod.definir("modo_ui", novo_modo)
     continuar = janela.preparar_troca_de_modo() if hasattr(janela, "preparar_troca_de_modo") else False
     subprocess.Popen([sys.executable, "-m", "siren.main", f"--{novo_modo}"])

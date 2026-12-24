@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """Painel Aparência, aberto pelo botão de paleta: tema, cor de destaque, cor e
 imagem de fundo e temas sazonais, no molde da Aparência do Wallpaper Engine.
-Nada muda até Aplicar; a prévia mostra o resultado antes."""
-import copy
+Cada escolha vale na hora, na própria janela."""
 from datetime import date
 
-from PySide6.QtCore import QPoint, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from siren.core import config as config_mod
@@ -22,78 +21,8 @@ INFO_IMAGEM = "# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre
 INFO_SAZONAL = ("# Temas sazonais\nUsa sozinho o tema da época:\n- Halloween: 24 a 31 de outubro\n"
                 "- Natal: 1 a 26 de dezembro\n- Ano Novo: 27 de dezembro a 2 de janeiro")
 LARGURA = 380
+INTERVALO_COR_MS = 120
 CORES_PRONTAS = ("#3b82f6", "#22b8cf", "#2fbf71", "#dcb14c", "#ff6a2b", "#ef4444", "#ec4899", "#8b5cf6")
-
-
-class _Previa(QWidget):
-    """Miniatura da janela com o visual ainda não aplicado."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(150)
-        self._visual = None
-        self._imagens = {}
-
-    def mostrar(self, visual):
-        self._visual = visual
-        self.update()
-
-    def _imagem(self):
-        caminho = tema.imagem_de_fundo(self._visual)
-        if caminho and caminho not in self._imagens:
-            self._imagens[caminho] = QPixmap(caminho).scaledToWidth(self.width() * 2, Qt.SmoothTransformation)
-        return self._imagens.get(caminho)
-
-    def paintEvent(self, _evento):
-        if self._visual is None:
-            return
-
-        def cor(*rgba):
-            return tema.cor(*rgba, visual=self._visual)
-
-        def bloco(x, y, largura, altura, tinta, raio=4.0):
-            pintor.setBrush(tinta)
-            pintor.drawRoundedRect(QRectF(x, y, largura, altura), raio, raio)
-
-        pintor = QPainter(self)
-        pintor.setRenderHint(QPainter.Antialiasing)
-        largura, altura = self.width(), self.height()
-        contorno = QPainterPath()
-        contorno.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
-        pintor.setClipPath(contorno)
-        base = QLinearGradient(0, 0, 0, altura)
-        base.setColorAt(0, cor(10, 20, 48))
-        base.setColorAt(1, cor(4, 8, 20))
-        pintor.fillRect(self.rect(), base)
-        pintor.setPen(Qt.NoPen)
-        imagem = self._imagem()
-        if imagem is not None and not imagem.isNull():
-            pintor.drawPixmap(QRectF(0, 0, largura, largura * imagem.height() / imagem.width()), imagem, QRectF(imagem.rect()))
-        else:
-            bloco(largura * 0.84, 6, 18, 18, cor(225, 234, 255, 150), 9)
-        destaque, claro, texto = cor(59, 130, 246), cor(96, 165, 250), QColor(238, 242, 255)
-        pintor.setPen(QPen(cor(130, 160, 255, 60), 1))
-        for x, y, l, a in ((8, 10, 76, 100), (90, 10, largura - 98, 100), (8, 116, largura - 16, 26)):
-            bloco(x, y, l, a, cor(10, 18, 38, 128), 7)
-        pintor.setPen(Qt.NoPen)
-        selecionado = QColor(destaque)
-        selecionado.setAlpha(110)
-        bloco(14, 18, 64, 14, selecionado)
-        for i in range(4):
-            bloco(20, 23 + i * 18, (34, 42, 30, 38)[i], 4, texto if i == 0 else cor(154, 166, 196), 2)
-        bloco(100, 20, 74, 7, texto, 3)
-        bloco(100, 32, 110, 4, cor(143, 180, 255), 2)
-        espaco = (largura - 118 - 8 * 3) / 4
-        for i in range(4):
-            bloco(100 + i * (espaco + 8), 46, espaco, 42, cor(28, 42, 78, 190), 5)
-            bloco(100 + i * (espaco + 8), 94, espaco * 0.7, 4, cor(154, 166, 196), 2)
-        bloco(largura / 2 - 70, 128, 140, 3, QColor(255, 255, 255, 45), 1.5)
-        bloco(largura / 2 - 70, 128, 62, 3, claro, 1.5)
-        bloco(18, 121, 16, 16, destaque, 8)
-        pintor.setClipping(False)
-        pintor.setPen(QPen(cor(130, 160, 255, 90), 1))
-        pintor.setBrush(Qt.NoBrush)
-        pintor.drawPath(contorno)
 
 
 class _Quadro(QWidget):
@@ -236,15 +165,19 @@ class SeletorCor(PainelFlutuante):
 
 
 class PainelAparencia(PainelFlutuante):
-    def __init__(self, ao_mudar_visual, parent=None):
-        """`ao_mudar_visual`: chamada depois de salvar, só quando o que está na
-        tela muda (as cores são lidas ao abrir, então o SIREN reabre)."""
+    def __init__(self, aplicar, parent=None):
+        """`aplicar(config)`: muda o visual da janela que está aberta."""
         super().__init__(LARGURA, parent)
-        self._ao_mudar_visual = ao_mudar_visual
+        self._aplicar = aplicar
+        # Arrastar na paleta gera uma cor por movimento, e a troca leva mais
+        # que isso: a janela muda quando o mouse para.
+        self._espera = QTimer(self)
+        self._espera.setSingleShot(True)
+        self._espera.setInterval(INTERVALO_COR_MS)
+        self._espera.timeout.connect(self._valer)
         self._config = {}
         titulo = QLabel("APARÊNCIA")
         titulo.setStyleSheet("font-size: 14px; font-weight: 700;")
-        self._previa = _Previa()
 
         self._tema = QComboBox()
         for chave, nome in tema.nomes().items():
@@ -271,7 +204,7 @@ class PainelAparencia(PainelFlutuante):
             linhas_cor[parte].addStretch()
             self._cores[parte], self._redefinir[parte] = amostra, redefinir
         self._seletor = SeletorCor(self)
-        self._seletor.escolhida.connect(lambda codigo: self._ajustar(self._parte, codigo))
+        self._seletor.escolhida.connect(lambda codigo: self._ajustar(self._parte, codigo, esperar=True))
         self._parte = "destaque"
 
         opcoes = QGridLayout()
@@ -290,22 +223,13 @@ class PainelAparencia(PainelFlutuante):
         self._status = QLabel()
         self._status.setObjectName("legendaView")
         self._status.setWordWrap(True)
-        self._aplicar = QPushButton("Aplicar")
-        self._aplicar.setObjectName("botaoAccent")
-        self._aplicar.setCursor(Qt.PointingHandCursor)
-        self._aplicar.clicked.connect(self._salvar)
-        rodape = QHBoxLayout()
-        rodape.setSpacing(12)
-        rodape.addWidget(self._status, stretch=1)
-        rodape.addWidget(self._aplicar)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(14)
         layout.addWidget(titulo)
-        layout.addWidget(self._previa)
         layout.addLayout(opcoes)
-        layout.addLayout(rodape)
+        layout.addWidget(self._status)
 
     def abrir(self, botao):
         """Abaixo do botão, com a borda direita alinhada à dele."""
@@ -318,18 +242,17 @@ class PainelAparencia(PainelFlutuante):
     def carregar(self):
         salva = config_mod.carregar()
         self._config = {"tema": tema.fixo(salva), "tema_sazonal": tema.sazonal_ligado(salva),
-                        "tema_ajustes": copy.deepcopy(tema.ajustes(salva))}
-        self._salva = copy.deepcopy(self._config)
-        self._atualizar()
+                        "tema_ajustes": tema.ajustes(salva)}
+        self._mostrar()
 
     def _chave(self):
         return tema.em_uso(self._config, date.today())
 
     def _mudar(self, **valores):
         self._config.update(valores)
-        self._atualizar()
+        self._valer()
 
-    def _ajustar(self, parte, valor):
+    def _ajustar(self, parte, valor, esperar=False):
         """Guarda o ajuste no tema em uso; igual ao do tema, some."""
         chave = self._chave()
         ajustes = self._config["tema_ajustes"]
@@ -340,13 +263,26 @@ class PainelAparencia(PainelFlutuante):
             do_tema[parte] = valor
         if not do_tema:
             del ajustes[chave]
-        self._atualizar()
+        if not esperar:
+            self._valer()
+        else:
+            self._mostrar()
+            self._espera.start()
 
-    def _atualizar(self):
+    def _valer(self):
+        """Salva e muda a janela aberta."""
+        self._espera.stop()
+        config = config_mod.carregar()
+        config.update(self._config)
+        config_mod.salvar(config)
+        if tema.visual(config, self._chave()) != tema.VISUAL or self._chave() != tema.ATUAL:
+            self._aplicar(config)
+        self._mostrar()
+
+    def _mostrar(self):
         chave = self._chave()
         visual = tema.visual(self._config, chave)
         ajustes = self._config["tema_ajustes"].get(chave, {})
-        self._previa.mostrar(visual)
         self._tema.setCurrentIndex(self._tema.findData(chave))
         self._sazonal.blockSignals(True)
         self._sazonal.setChecked(self._config["tema_sazonal"])
@@ -356,6 +292,9 @@ class PainelAparencia(PainelFlutuante):
         self._tema.setEnabled(not da_epoca)
         self._status.setText(f"{tema.nomes()[chave]} até {tema.fim_da_epoca(chave)}. Para outro tema, desligue os sazonais."
                              if da_epoca else "")
+        self._status.setVisible(da_epoca)
+        self._sazonal.cor = QColor(styles.valor(styles.COR_ACCENT))
+        self._sazonal.update()
         self._imagem.clear()
         for imagem, nome in tema.imagens().items():
             self._imagem.addItem(nome, imagem)
@@ -363,7 +302,7 @@ class PainelAparencia(PainelFlutuante):
         for parte, amostra in self._cores.items():
             amostra.setStyleSheet(f"background: {self.cor_atual(parte)}; border: 1px solid {styles.COR_BORDA_FORTE}; border-radius: 8px;")
             self._redefinir[parte].setEnabled(parte in ajustes)
-        self._aplicar.setEnabled(self._config != self._salva)
+        self.adjustSize()
 
     def cor_atual(self, parte):
         """A cor como fica na tela, já com o limite de brilho."""
@@ -378,11 +317,3 @@ class PainelAparencia(PainelFlutuante):
         amostra = self._cores[parte]
         _caber_na_tela(self._seletor, amostra.mapToGlobal(QPoint(0, amostra.height() + 6)))
         self._seletor.show()
-
-    def _salvar(self):
-        config = config_mod.carregar()
-        config.update(self._config)
-        config_mod.salvar(config)
-        self.close()
-        if tema.visual(config, tema.em_uso(config, date.today())) != tema.VISUAL:
-            self._ao_mudar_visual()

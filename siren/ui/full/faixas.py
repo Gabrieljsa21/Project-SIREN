@@ -5,7 +5,7 @@ dados do YouTube."""
 import time
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
@@ -42,17 +42,21 @@ class RotuloLink(QLabel):
 
     def __init__(self, texto, cor=styles.COR_TEXTO_FRACO, tamanho=12):
         super().__init__(texto)
-        self._estilo = f"font-size: {tamanho}px; color: {cor};"
-        self.setStyleSheet(self._estilo)
+        self._cor, self._tamanho = cor, tamanho
+        self._estilizar(cor)
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
 
+    def _estilizar(self, cor, extra=""):
+        self.setStyleSheet(f"font-size: {self._tamanho}px; color: {cor};{extra}")
+
     def enterEvent(self, evento):
-        self.setStyleSheet(self._estilo.replace(f"color: {styles.COR_TEXTO_FRACO}", f"color: {styles.COR_TEXTO}") + " text-decoration: underline;")
+        apagado = getattr(self._cor, "nome", None) == "COR_TEXTO_FRACO"
+        self._estilizar(styles.COR_TEXTO if apagado else self._cor, " text-decoration: underline;")
         super().enterEvent(evento)
 
     def leaveEvent(self, evento):
-        self.setStyleSheet(self._estilo)
+        self._estilizar(self._cor)
         super().leaveEvent(evento)
 
     def mousePressEvent(self, evento):
@@ -131,10 +135,7 @@ def botao_acao(nome_icone, dica, cor=styles.COR_TEXTO_FRACO, icone_ativo=None):
     botao.setCursor(Qt.PointingHandCursor)
     botao.setToolTip(dica)
     if icone_ativo is not None:
-        icone = QIcon()
-        icone.addPixmap(icones.pixmap(nome_icone, cor, 16), QIcon.Normal, QIcon.Off)
-        icone.addPixmap(icone_ativo, QIcon.Normal, QIcon.On)
-        botao.setIcon(icone)
+        botao.setIcon(icones.icone_de(icones.pixmap(nome_icone, cor, 16), icone_ativo))
         botao.setCheckable(True)
     else:
         botao.setIcon(icones.icone(nome_icone, cor, 16))
@@ -147,20 +148,15 @@ def icone_curtir(tamanho=16, cor_contorno=styles.COR_TEXTO_FRACO):
     contorno quando não curtido, cheio e rosa (`COR_LIKE`) quando curtido
     (estado `checked` do botão). Todos chamam o mesmo voto no controlador
     (`curtir`/`votar_faixa`)."""
-    icone = QIcon()
-    icone.addPixmap(icones.pixmap("coracao", cor_contorno, tamanho), QIcon.Normal, QIcon.Off)
-    icone.addPixmap(icones.pixmap("coracao_cheio", styles.COR_LIKE, tamanho), QIcon.Normal, QIcon.On)
-    return icone
+    return icones.icone_de(icones.pixmap("coracao", cor_contorno, tamanho),
+                           icones.pixmap("coracao_cheio", styles.COR_LIKE, tamanho))
 
 
 def icone_nao_curtir(tamanho=16, cor_contorno=styles.COR_TEXTO_FRACO):
     """O MESMO polegar pra baixo em todo botão de não curtir (mesma ideia de
     `icone_curtir`): cor normal quando não votado, `COR_DISLIKE` quando
     marcado."""
-    icone = QIcon()
-    icone.addPixmap(icones.pixmap("dislike", cor_contorno, tamanho), QIcon.Normal, QIcon.Off)
-    icone.addPixmap(icones.pixmap("dislike", styles.COR_DISLIKE, tamanho), QIcon.Normal, QIcon.On)
-    return icone
+    return icones.icone_de(icones.pixmap("dislike", cor_contorno, tamanho), icones.pixmap("dislike", styles.COR_DISLIKE, tamanho))
 
 
 def botoes_voto(voto, ao_votar):

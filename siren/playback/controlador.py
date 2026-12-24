@@ -1173,6 +1173,10 @@ class ControladorReproducao(QObject):
         if retomada is None or retomada["faixa"] is not self.faixa_atual:
             return  # outra faixa começou a tocar enquanto esta resolvia
         self._retomada = None
+        if retomada.get("pid_troca") and resolvido is None:
+            # O YouTube recusou a faixa: assume mesmo assim, ou ficariam dois
+            # SIREN abertos.
+            sessao_mod.sinalizar_troca_concluida(retomada["pid_troca"])
         if resolvido is None:
             self.mensagem.emit("Não consegui carregar a última faixa")
             return
@@ -1205,6 +1209,10 @@ class ControladorReproducao(QObject):
         self._garantir_fila_da_origem(faixa.get("origem", "fila"))
 
     # ---------------- troca de modo sem parar a música ----------------
+
+    @property
+    def trocando_de_modo(self):
+        return self._troca_iniciada_em is not None
 
     def iniciar_troca_de_modo(self):
         """Chamado antes de abrir a janela do outro modo. Tocando: continua

@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-24
+
+### Mudado
+
+- **Tema, cores e imagem trocam na hora**, na própria janela e com a música tocando. O painel Aparência perdeu a prévia e o botão **Aplicar**: cada escolha já aparece e fica salva. Ao arrastar na paleta, a janela muda quando o mouse para. Pedido do usuário: "essa mudança tem q ser mais instantanea".
+
+### Corrigido
+
+- **Vários SIREN abertos ao trocar o tema:** cada Aplicar abria outro SIREN, e o anterior só fechava quando o novo começava a tocar. Com a faixa recusada pelo YouTube, eles se acumulavam. A troca de tema não abre mais outro SIREN.
+- **Miniplayer e modo Completo abertos juntos:** clicar de novo durante a troca de modo não abre mais um terceiro, e o modo antigo fecha mesmo quando o YouTube recusa a faixa.
+
 ## [0.28.0] - 2026-12-24
 
 ### Adicionado
