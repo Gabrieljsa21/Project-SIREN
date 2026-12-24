@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Home do SIREN: descoberta e biblioteca em uma única superfície.
 
-Visual "noturno azul" (2026-09-25): cartões de playlist com capa
-procedural (`ui/full/arte.py`), cartão de destaque quando o ECHO não traz
+Visual "noturno azul" (2026-09-25): atalhos com as capas das músicas
+(0.24.0), mixes com a foto do artista, cartão de destaque quando o ECHO não traz
 sugestões e estados vazios com ícone, em vez das prateleiras de texto puro
 (`QListWidget` em grade) da primeira versão."""
 import random
@@ -27,7 +27,8 @@ from siren.ui.full.carrossel import Carrossel
 from siren.ui.full.faixas import RotuloElidido
 from siren.ui.full.paineis import botao_icone
 
-LIMITE_CARTOES_PLAYLIST = 6
+LIMITE_ATALHOS = 6
+LARGURA_ATALHO = 300  # abaixo disso o nome da playlist some: menos colunas
 LIMITE_CARTOES_FAIXA = 20
 LARGURA_CARTAO_MIX = 230
 
@@ -143,7 +144,6 @@ class _Clicavel(QFrame):
 
 
 class CartaoPlaylist(_Clicavel):
-    ICONE_POR_TEMA = {"curtidas": "coracao_cheio", "nao_curtidas": "coracao_partido"}
     RAIO = 14
 
     def __init__(self, nome, rotulo, quantidade, ao_abrir, ao_tocar, parent=None, foto=None):
@@ -174,7 +174,7 @@ class CartaoPlaylist(_Clicavel):
 
         rodape = QHBoxLayout()
         rodape.setSpacing(12)
-        rodape.addWidget(_rotulo_icone(self.ICONE_POR_TEMA.get(self._tema, "nota"), "#ffffff", 22))
+        rodape.addWidget(_rotulo_icone("nota", "#ffffff", 22))
         rodape.addLayout(textos, stretch=1)
         rodape.addWidget(botao)
 
@@ -206,53 +206,83 @@ class CartaoPlaylist(_Clicavel):
         pintor.drawPath(caminho)
 
 
-class CartaoRetrospectiva(_Clicavel):
-    """Chamada da Retrospectiva no topo da Início em dezembro e janeiro,
-    como o banner da retrospectiva do Spotify."""
-    RAIO = 16
+class LinhaAtalho(_Clicavel):
+    """Atalho do topo do Início, no molde do Spotify: mosaico com as capas
+    das últimas faixas da playlist, nome e play. Com `icone` (Retrospectiva),
+    ou enquanto não houver capa (playlist de vídeos), mostra o ícone."""
 
-    def __init__(self, ano, ao_abrir, parent=None):
-        super().__init__(lambda: ao_abrir(ano), parent)
-        self.setFixedHeight(104)
+    ALTURA = 72
+    RAIO = 8
+    # Faixa sem capa no Deezer é comum: pede algumas a mais para achar quatro.
+    CAPAS_PEDIDAS = 12
+
+    def __init__(self, titulo, legenda, ao_abrir, ao_tocar=None, faixas=(), icone=None, parent=None):
+        super().__init__(ao_abrir, parent)
+        self._icone = icone
+        self._capas = {}  # posição na playlist: capa, para a ordem não depender de qual chega antes
+        self._vistas = set()
+        self.setFixedHeight(self.ALTURA)
+        self.setMinimumWidth(220)
+
+        rotulo = _RotuloElidido(titulo, "tituloCartao")
+        rotulo.setStyleSheet("font-size: 15px; font-weight: 700;")
+        apoio = _RotuloElidido(legenda, "legendaCartao")
+        apoio.setStyleSheet(f"color: {styles.COR_TEXTO_FRACO}; font-size: 12px;")
+        self.setToolTip(f"# {titulo}\n{legenda}")
         textos = QVBoxLayout()
         textos.setSpacing(0)
-        sobrelinha = _rotulo("SUA RETROSPECTIVA", "rotuloSobrelinha")
-        sobrelinha.setStyleSheet("color: rgba(255, 255, 255, 0.78); font-size: 11px; font-weight: 700;")
-        titulo = _rotulo(str(ano), "tituloRetrospectiva")
-        titulo.setStyleSheet(
-            "font-family: 'Segoe UI Variable Display', 'Segoe UI'; font-size: 34px; font-weight: 800; color: white;"
-        )
         textos.addStretch()
-        textos.addWidget(sobrelinha)
-        textos.addWidget(titulo)
+        textos.addWidget(rotulo)
+        textos.addWidget(apoio)
         textos.addStretch()
+
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(24, 10, 26, 10)
-        layout.setSpacing(18)
-        layout.addWidget(_rotulo_icone("brilho", styles.COR_OURO, 34))
-        layout.addLayout(textos)
-        layout.addSpacing(12)
-        legenda = _rotulo("Minutos, artistas e músicas do seu ano.", "textoRetrospectiva")
-        legenda.setStyleSheet("color: rgba(255, 255, 255, 0.85); font-size: 14px; font-weight: 600;")
-        layout.addWidget(legenda, stretch=1)
-        layout.addWidget(_rotulo_icone("seta_direita", "#ffffff", 22))
-        neon.aplicar(self)
+        layout.setContentsMargins(self.ALTURA + 16, 0, 14, 0)
+        layout.setSpacing(12)
+        layout.addLayout(textos, stretch=1)
+        if ao_tocar is not None:
+            botao = _botao_play(44)
+            botao.setToolTip(f"Tocar {titulo}")
+            botao.clicked.connect(lambda: ao_tocar())
+            layout.addWidget(botao)
+        else:
+            layout.addWidget(_rotulo_icone("seta_direita", "#ffffff", 20))
+
+        for posicao, faixa in enumerate(faixas[:-self.CAPAS_PEDIDAS - 1:-1]):
+            tabela_mod.carregar_capa(self, faixa, lambda dados, p=posicao: self._guardar_capa(p, dados))
+
+    def _guardar_capa(self, posicao, dados):
+        # Duas faixas do mesmo álbum trazem a mesma capa: entra uma vez só.
+        imagem = QPixmap()
+        if not dados or dados in self._vistas or not imagem.loadFromData(dados):
+            return
+        self._vistas.add(dados)
+        self._capas[posicao] = arte.recortar_quadrado_arredondado(imagem, self.ALTURA, 0)
+        self.update()
+
+    def capas(self):
+        """As capas à mostra: quatro no mosaico ou, com menos que isso, uma."""
+        prontas = [self._capas[p] for p in sorted(self._capas)]
+        return prontas[:4] if len(prontas) >= 4 else prontas[:1]
 
     def paintEvent(self, evento):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
-        retangulo = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        pintor.setRenderHint(QPainter.SmoothPixmapTransform)
         caminho = QPainterPath()
-        caminho.addRoundedRect(retangulo, self.RAIO, self.RAIO)
-        gradiente = QLinearGradient(0, 0, retangulo.width(), retangulo.height())
-        gradiente.setColorAt(0, QColor("#1d4ed8"))
-        gradiente.setColorAt(0.55, QColor("#7c3aed"))
-        gradiente.setColorAt(1, QColor("#be185d"))
-        pintor.fillPath(caminho, gradiente)
-        if self._hover:
-            pintor.fillPath(caminho, QColor(255, 255, 255, 18))
-        pintor.setPen(QPen(QColor(styles.COR_BIOLUM) if self._hover else QColor(255, 255, 255, 40), 1))
-        pintor.drawPath(caminho)
+        caminho.addRoundedRect(QRectF(self.rect()), self.RAIO, self.RAIO)
+        pintor.setClipPath(caminho)
+        pintor.fillRect(self.rect(), QColor(255, 255, 255, 30 if self._hover else 16))
+        lado = self.ALTURA
+        pintor.fillRect(QRectF(0, 0, lado, lado), QColor(255, 255, 255, 18))
+        capas_prontas = self.capas()
+        if self._icone or not capas_prontas:
+            cor = styles.COR_OURO if self._icone else "#ffffff"
+            pintor.drawPixmap(QRectF(20, 20, 32, 32), icones.pixmap(self._icone or "nota", cor, 32), QRectF())
+            return
+        parte = lado / 2 if len(capas_prontas) == 4 else lado
+        for i, capa in enumerate(capas_prontas):
+            _desenhar_capa_cortada(pintor, capa, QRectF(parte * (i % 2), parte * (i // 2), parte, parte))
 
 
 class CartaoFaixa(_Clicavel):
@@ -505,6 +535,8 @@ class ViewInicio(QWidget):
         self._worker = None
         self._carregado = False
         self._sem_echo = False
+        self._atalhos = []
+        self._colunas = 0
         self._recentes = None  # as curtidas à mostra na fileira
         self._redescobertas = []  # do ECHO; completam as curtidas esquecidas
         self._inicio_mixes = random.randrange(100)  # cada abertura começa num mix diferente
@@ -525,10 +557,6 @@ class ViewInicio(QWidget):
         cabecalho.addWidget(_rotulo(self._saudacao(), "tituloHome"))
         cabecalho.addWidget(_rotulo("Que tal continuar ouvindo algo incrível?", "subtituloHome"))
         layout.addLayout(cabecalho)
-
-        self._lugar_retrospectiva = QVBoxLayout()
-        self._lugar_retrospectiva.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(self._lugar_retrospectiva)
 
         self._grade_atalhos = QGridLayout()
         self._grade_atalhos.setHorizontalSpacing(18)
@@ -569,28 +597,48 @@ class ViewInicio(QWidget):
             item = self._grade_atalhos.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        especiais = [
-            (playlists_mod.NOME_PLAYLIST_CURTIDAS, "Músicas Curtidas"),
-            (playlists_mod.NOME_PLAYLIST_NAO_CURTIDAS, "Não Curtidas"),
-        ]
-        nomes = {nome for nome, _rotulo in especiais}
-        entradas = especiais + [
-            (pl["nome"], pl["nome"])
-            for pl in playlists_mod.listar()
-            if pl["nome"] not in nomes
-        ]
-        entradas = entradas[:LIMITE_CARTOES_PLAYLIST]
-        # Com só as 2 coleções automáticas (sem playlist do usuário), 2
-        # colunas ocupam a largura toda em vez de deixar um buraco na 3ª.
-        colunas = min(3, max(1, len(entradas)))
-        for indice, (nome, rotulo) in enumerate(entradas):
-            cartao = CartaoPlaylist(
-                nome, rotulo, len(playlists_mod.obter_faixas(nome)),
-                ao_abrir=self._ao_abrir_playlist, ao_tocar=self._ao_tocar_playlist,
-            )
-            self._grade_atalhos.addWidget(cartao, indice // colunas, indice % colunas)
+        # Não Curtidas fica só na barra lateral: ninguém abre o Início atrás dela.
+        curtidas = playlists_mod.NOME_PLAYLIST_CURTIDAS
+        automaticas = (curtidas, playlists_mod.NOME_PLAYLIST_NAO_CURTIDAS)
+        nomes = [curtidas] + [pl["nome"] for pl in playlists_mod.listar() if pl["nome"] not in automaticas]
+        ano = self._ano_da_retrospectiva()
+        atalhos = []
+        for nome in nomes[:LIMITE_ATALHOS - (ano is not None)]:
+            faixas = playlists_mod.obter_faixas(nome)
+            atalhos.append(LinhaAtalho(
+                nome, f"{len(faixas)} músicas", faixas=faixas,
+                ao_abrir=lambda n=nome: self._ao_abrir_playlist(n), ao_tocar=lambda n=nome: self._ao_tocar_playlist(n),
+            ))
+        if ano is not None:
+            atalhos.append(LinhaAtalho(
+                f"Retrospectiva {ano}", "Seu ano em música", icone="brilho",
+                ao_abrir=lambda: self._ao_abrir_retrospectiva(ano),
+            ))
+        self._atalhos = atalhos
+        self._distribuir_atalhos(self._colunas_de_atalhos())
+
+    def _colunas_de_atalhos(self):
+        return max(1, min(3, len(self._atalhos), self.width() // LARGURA_ATALHO))
+
+    def _distribuir_atalhos(self, colunas):
+        self._colunas = colunas
+        for indice, atalho in enumerate(self._atalhos):
+            self._grade_atalhos.addWidget(atalho, indice // colunas, indice % colunas)
         for coluna in range(3):
             self._grade_atalhos.setColumnStretch(coluna, 1 if coluna < colunas else 0)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        colunas = self._colunas_de_atalhos()
+        if colunas != self._colunas:
+            self._distribuir_atalhos(colunas)
+
+    def _ano_da_retrospectiva(self):
+        """O ano do atalho: só em dezembro e janeiro, e só se teve música."""
+        ano = retro_mod.ano_em_destaque()
+        if ano is None or self._ao_abrir_retrospectiva is None or ano not in retro_mod.anos_disponiveis():
+            return None
+        return ano
 
     def atualizar_mixes(self):
         """Seus mixes num carrossel que gira sozinho; some enquanto não
@@ -661,19 +709,7 @@ class ViewInicio(QWidget):
             self._secao_voltar.definir("Curtidas que não tocam há mais de dois meses.",
                                        self._fileira(list(juntas.values()), "redescoberta"))
 
-    def _preencher_retrospectiva(self):
-        """Cartão só em dezembro e janeiro, e só se o ano teve música."""
-        while self._lugar_retrospectiva.count():
-            item = self._lugar_retrospectiva.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-        ano = retro_mod.ano_em_destaque()
-        if ano is None or self._ao_abrir_retrospectiva is None or ano not in retro_mod.anos_disponiveis():
-            return
-        self._lugar_retrospectiva.addWidget(CartaoRetrospectiva(ano, self._ao_abrir_retrospectiva))
-
     def atualizar(self):
-        self._preencher_retrospectiva()
         self._preencher_atalhos()
         self.atualizar_curtidas()
         self._mostrar_historico()

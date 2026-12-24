@@ -158,6 +158,10 @@ Os extras da Retrospectiva carregam numa `QThread` depois que os slides aparecem
 
 Lista vazia não quer dizer ECHO fora do ar: a rota `/em_alta` não repete por 90 dias o que já mostrou, e fica vazia com o ECHO funcionando. O worker do Início confere `/status` quando nada vem. Se o ECHO estava fora, a leitura de votos seguinte (a cada 15 s na abertura, depois a cada 3 min) atualiza o indicador da sidebar, que manda o Início consultar de novo.
 
+## Atalhos do Início
+
+`LinhaAtalho` (0.24.0) desenha o fundo só com branco translúcido, sem cor própria, para combinar com qualquer tema de época. As capas vêm das 12 faixas mais novas da playlist, na ordem dela, sem repetir álbum: quatro formam o mosaico e, com menos de quatro, aparece uma só. Playlist sem capa no Deezer (vídeos) mostra o ícone de nota.
+
 ## Fileiras do Início
 
 `ui/full/carrossel.py` (0.22.0) serve a todas as fileiras: calcula quantos cartões cabem, anda uma página pelas setas e só os mixes giram sozinhos. O giro é a única animação contínua da tela, dura meio segundo a cada 9 e não roda com a janela minimizada, fora da tela ou com o mouse em cima.
