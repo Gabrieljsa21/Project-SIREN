@@ -2,9 +2,14 @@
 """Redireciona os arquivos de persistência do SIREN pra um diretório
 temporário em TODO teste - mesmo padrão do Project-ECHO (tests/conftest.py) -
 sem isso, os testes leriam/escreveriam em cima de `data/` de verdade."""
+import os
 import sys
 import threading
 import types
+
+# Antes de qualquer import do Qt: a plataforma é escolhida quando o primeiro
+# arquivo de teste cria o QApplication, e nenhuma janela pode aparecer na tela.
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 import pytest
 
