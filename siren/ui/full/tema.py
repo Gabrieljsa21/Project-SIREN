@@ -14,7 +14,7 @@ from collections import namedtuple
 from datetime import date, timedelta
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
+from PySide6.QtGui import QColor, QImage, QImageReader, QLinearGradient, QPainter, QPixmap
 
 from siren.core import config as config_mod
 
@@ -226,6 +226,42 @@ def importar_imagem(caminho):
     return chave if fundo.save(_arquivo(chave)) else None
 
 
+def fundo_da_janela(imagem, tamanho, inteira):
+    """`imagem` (QPixmap) em `tamanho`, sem distorcer. A dos temas cobre a janela,
+    presa no topo. A importada (`inteira`) aparece toda, e o que sobra dos
+    lados é ela mesma desfocada."""
+    cobrindo = imagem.scaled(tamanho, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    fundo = cobrindo.copy((cobrindo.width() - tamanho.width()) // 2, 0, tamanho.width(), tamanho.height())
+    if not inteira:
+        return fundo
+    toda = imagem.scaled(tamanho, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    x, y = (tamanho.width() - toda.width()) // 2, (tamanho.height() - toda.height()) // 2
+    if not x and not y:
+        return toda
+    for largura in (24, 160):  # encolher e ampliar em dois passos desfoca sem deixar quadrados
+        fundo = fundo.scaledToWidth(largura, Qt.SmoothTransformation)
+    fundo = fundo.scaled(tamanho, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    pintor = QPainter(fundo)
+    pintor.drawPixmap(x, y, _bordas_suaves(toda, na_horizontal=x > 0))
+    pintor.end()
+    return fundo
+
+
+def _bordas_suaves(imagem, na_horizontal):
+    """As duas bordas que encostam no desfoque somem aos poucos, sem emenda."""
+    suave = QPixmap(imagem.size())
+    suave.fill(Qt.transparent)
+    mascara = QLinearGradient(0, 0, imagem.width() if na_horizontal else 0, 0 if na_horizontal else imagem.height())
+    for ponto, alfa in ((0, 0), (0.04, 255), (0.96, 255), (1, 0)):
+        mascara.setColorAt(ponto, QColor(0, 0, 0, alfa))
+    pintor = QPainter(suave)
+    pintor.drawPixmap(0, 0, imagem)
+    pintor.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+    pintor.fillRect(suave.rect(), mascara)
+    pintor.end()
+    return suave
+
+
 def _brilho_que_cabe(imagem):
     """De 0 a 1: quanto do brilho fica. Arte já escura passa inteira."""
     amostra = imagem.scaled(48, 48, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGB32)
@@ -319,6 +355,11 @@ def recolorir(texto, visual=None):
     texto = re.sub(r"#([0-9a-fA-F]{6})\b", lambda m: "#%02x%02x%02x" % _trocar(*bytes.fromhex(m[1]), visual), texto)
     return re.sub(r"(rgba?\()(\d+), ?(\d+), ?(\d+)",
                   lambda m: m[1] + "%d, %d, %d" % _trocar(int(m[2]), int(m[3]), int(m[4]), visual), texto)
+
+
+def imagem_inteira(visual=None):
+    """A imagem trazida pelo usuário aparece inteira; a dos temas cobre a janela."""
+    return (visual or VISUAL).imagem.startswith(IMPORTADAS + "/")
 
 
 def imagem_de_fundo(visual=None):

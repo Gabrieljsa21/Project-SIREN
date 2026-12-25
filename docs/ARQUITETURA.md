@@ -184,6 +184,8 @@ Durante a edição, a janela recebe uma configuração montada na hora, com o ra
 
 A imagem importada vira uma cópia em `data/temas/importadas/`, com até 1920 px de largura e escurecida até caber em `MEDIA_MAXIMA` e `CLARO_MAXIMO` (arte já escura passa inteira). Salvar, cancelar ou excluir apaga as cópias que nenhum tema usa.
 
+`tema.fundo_da_janela` monta o fundo no tamanho da janela. A arte dos temas prontos cobre a janela, presa no topo, porque o desenho dela fica no topo e nos cantos; a importada aparece inteira, sobre ela mesma desfocada.
+
 Do fundo escolhido entram só o matiz e a saturação. O destaque também muda o brilho, entre `LUZ_MINIMA` e `LUZ_MAXIMA`, porque o texto dos botões é branco.
 
 Em `TEMAS`, `inicio` e `fim` são mês e dia, ou dias contados da Páscoa no Carnaval e na própria Páscoa (`pascoa(ano)` calcula o domingo). Tema sem as duas datas vale só quando escolhido. As épocas não podem se encontrar, e um teste confere isso até 2049.

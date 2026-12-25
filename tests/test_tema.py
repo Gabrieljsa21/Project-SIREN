@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QWidget
 
@@ -324,6 +325,30 @@ def test_fundo_cobre_a_janela_sem_distorcer():
     assert {imagem.pixelColor(*p).name() for p in ((0, 0), (299, 0), (0, 199), (299, 199))} == {"#112233"}
     janela.deleteLater()
     _APP.processEvents()
+
+
+@pytest.mark.parametrize("largura, altura", [(300, 100), (100, 300), (160, 90)])
+def test_imagem_importada_aparece_inteira(largura, altura):
+    """Os quatro cantos da imagem, de cores diferentes, continuam na janela."""
+    cores = ("#c00000", "#00c000", "#0000c0", "#c0c000")
+    imagem = QPixmap(largura, altura)
+    pintor = janela_mod.QPainter(imagem)
+    for i, cor in enumerate(cores):
+        pintor.fillRect(i % 2 * largura // 2, i // 2 * altura // 2, largura // 2, altura // 2, QColor(cor))
+    pintor.end()
+    janela = QSize(1600, 900)
+    fundo = tema.fundo_da_janela(imagem, janela, inteira=True)
+    assert fundo.size() == janela
+    escala = min(1600 / largura, 900 / altura)
+    dx, dy = largura * escala * 0.44, altura * escala * 0.44  # perto dos cantos da imagem, já fora da borda suave
+    pontos = [(800 + sx * dx, 450 + sy * dy) for sy in (-1, 1) for sx in (-1, 1)]
+    assert [fundo.toImage().pixelColor(int(x), int(y)).name() for x, y in pontos] == list(cores)
+    assert fundo.toImage().pixelColor(0, 0).alpha() == 255
+
+
+def test_so_a_importada_aparece_inteira():
+    assert tema.imagem_inteira(tema.Visual(None, None, 1.0, f"{tema.IMPORTADAS}/praia-1"))
+    assert not tema.imagem_inteira(_visual("gaia"))
 
 
 def test_leque_de_capas_desenha():
