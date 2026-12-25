@@ -21,8 +21,8 @@ INFO_TEMA = "# Tema padrão\nO visual do ano todo. O + cria um tema seu, que com
 INFO_NOME = "# Nome\nComo o tema aparece na lista."
 INFO_DESTAQUE = "# Destaque\nBotões, barras e item selecionado. Clique na cor para trocar."
 INFO_FUNDO = "# Fundo\nTom dos painéis e da janela. Ele fica sempre escuro, para os textos continuarem legíveis."
-INFO_IMAGEM = ("# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre do SIREN. A importada é copiada "
-               "para o SIREN e escurecida, se for clara, para os textos continuarem legíveis.")
+INFO_IMAGEM = ("# Imagem\nO que aparece atrás da janela. Luar é a lua de sempre do SIREN. A importada aparece "
+               "inteira; se for clara, fica escurecida, para os textos continuarem legíveis.")
 INFO_SAZONAL = ("# Temas sazonais\nDurante a data, usa o tema da época; depois, volta o padrão:\n- Carnaval: da sexta à terça\n- São Patrício: 17 de março\n"
                 "- Páscoa: do Domingo de Ramos ao de Páscoa\n- Namorados: 5 a 12 de junho\n"
                 "- Festa Junina: 13 a 30 de junho\n- Dia do Rock: 13 de julho\n"

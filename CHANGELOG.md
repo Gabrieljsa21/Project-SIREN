@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-25
+
+### Corrigido
+
+- **Imagem importada aparecia cortada** quando a proporção dela era diferente da janela. Agora ela aparece inteira, sem esticar, e as sobras são preenchidas por ela mesma, desfocada.
+
 ## [0.32.0] - 2026-12-24
 
 ### Adicionado

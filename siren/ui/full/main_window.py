@@ -269,13 +269,12 @@ class FullWindow(QWidget):
         pintor.drawEllipse(centro, 36, 36)
 
     def _pintar_fundo_do_tema(self, pintor):
-        """A imagem cobre a janela sem distorcer, presa no topo. A versão no
-        tamanho da janela fica guardada: os efeitos repintam o tempo todo."""
+        """A versão no tamanho da janela fica guardada: os efeitos repintam o
+        tempo todo."""
         escala = self.devicePixelRatioF()
         tamanho = self.size() * escala
         if self._fundo_pronto is None or self._fundo_pronto[0] != tamanho:
-            imagem = self._fundo_tema.scaled(tamanho, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-            imagem = imagem.copy((imagem.width() - tamanho.width()) // 2, 0, tamanho.width(), tamanho.height())
+            imagem = tema.fundo_da_janela(self._fundo_tema, tamanho, tema.imagem_inteira())
             imagem.setDevicePixelRatio(escala)
             self._fundo_pronto = (tamanho, imagem)
         pintor.drawPixmap(0, 0, self._fundo_pronto[1])
