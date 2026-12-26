@@ -181,9 +181,10 @@ def test_linha_ganha_a_capa_do_album(monkeypatch):
         tabela.hide()
 
 
-def test_numero_da_linha_cabe_acima_de_mil():
+def test_numero_da_linha_ganha_espaco_a_partir_de_mil():
     tabela = _tabela()
     tabela.mostrar([{"titulo": f"M{i}", "artista": "X"} for i in range(1001)])
-    item = tabela.item(1000, 0)
-    assert item.text() == "1.001"
-    assert tabela.fontMetrics().horizontalAdvance(item.text()) + 16 < tabela.columnWidth(0)
+    assert tabela.item(1000, 0).text() == "1.001"
+    assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO_MIL
+    tabela.mostrar([{"titulo": "M", "artista": "X"}])
+    assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO
