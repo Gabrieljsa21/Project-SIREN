@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBox
 
 from siren.core import albuns as albuns_mod
 from siren.core import cache_faixas as cache_faixas_mod
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
 from siren.integrations import capas as capas_mod
@@ -175,11 +176,11 @@ class ViewAlbuns(QWidget):
             buscar.start()
 
     def _ao_andar(self, feitas, total):
-        self._legenda.setText(f"{self._texto_total()}  ·  procurando álbuns {feitas}/{total}")
+        self._legenda.setText(f"{self._texto_total()}  ·  procurando álbuns {formato.numero(feitas)}/{formato.numero(total)}")
 
     def _texto_total(self):
         total = len(self._albuns)
-        return f"{total} álbu{'ns' if total != 1 else 'm'}" if total else "Nenhum álbum ainda"
+        return f"{formato.numero(total)} álbu{'ns' if total != 1 else 'm'}" if total else "Nenhum álbum ainda"
 
     # ---------------- grade ----------------
 

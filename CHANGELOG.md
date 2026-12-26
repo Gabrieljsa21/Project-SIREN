@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-26
+
+### Corrigido
+
+- **Números com ponto a cada 3 casas** nas contagens de músicas, faixas, artistas, álbuns e reproduções, no menu lateral e na Retrospectiva (`1.234 músicas`). Antes só o Histórico e parte da Retrospectiva usavam.
+- **Número da linha acima de 999** sumia na tabela de faixas, porque a coluna era estreita.
+
+### Interno
+
+- Componente `formato` (`siren/core/formato.py`), cópia da fonte na GAIA, no lugar das trocas de vírgula repetidas.
+
 ## [0.32.1] - 2026-12-25
 
 ### Corrigido

@@ -5,7 +5,7 @@
 O SIREN é o player de música pessoal do ecossistema. Roda como aplicativo Qt (PySide6), sem servidor próprio, com um processo auxiliar só para o yt-dlp (ver "Resolver de reprodução"). Toca com MPV, acha o áudio com yt-dlp e guarda tudo em arquivos JSON na pasta `data/`.
 
 - **Entrada:** `siren/main.py` (`uv run siren`, `--lite` ou `--full`).
-- **`siren/core/`:** dados locais (config, playlists, favoritos, histórico, fila, sessão, cache de faixas, downloads, votos pendentes, retrospectiva).
+- **`siren/core/`:** dados locais (config, playlists, favoritos, histórico, fila, sessão, cache de faixas, downloads, votos pendentes, retrospectiva). O `formato.py` é cópia do componente da GAIA: todo número da tela (`1.234`, `3,5`) passa por ele.
 - **`siren/playback/`:** motor de reprodução (`player.py` com MPV, `resolver.py` com yt-dlp, `orquestrador.py`, `controlador.py`).
 - **`siren/integrations/`:** ECHO, GAIA (tradução), LOKI (eventos), LRCLIB (letras), YouTube (importação) e painel de mídia do Windows.
 - **`siren/ui/`:** janela do modo Leve (`main_window.py`) e do modo Completo (`full/`, com uma view por tela). A janela do Completo (`full/main_window.py`) cuida da moldura, da navegação, dos efeitos e do redimensionamento; a sidebar (`full/sidebar.py`) e a barra do player (`full/barra_player.py`) são componentes próprios, sobre o painel de vidro de `full/paineis.py` (divididos na 0.19.0, quando o arquivo passava de 1.300 linhas).

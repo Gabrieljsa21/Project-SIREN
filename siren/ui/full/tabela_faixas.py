@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from siren.core import cache_faixas as cache_mod
+from siren.core import formato
 from siren.core import config as config_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client
@@ -57,6 +58,7 @@ COLUNAS_YOUTUBE = ("visualizacoes", "data", "curtidas")
 COLUNAS_ECHO = ("album", "duracao")
 A_DIREITA = ("visualizacoes", "curtidas", "duracao")
 LARGURA_NUMERO = 44
+LARGURA_NUMERO_MIL = 62  # de "1.000" para cima, o número não cabe em 44 px
 APERTO_MAXIMO = 0.7
 ALTURA_SEPARADOR = 46
 YOUTUBE_PARALELAS = 4
@@ -645,7 +647,7 @@ class TabelaFaixas(_TabelaArrastavel):
 
     def _largura(self, coluna):
         if coluna == "numero":
-            return LARGURA_NUMERO
+            return LARGURA_NUMERO if len(self._faixas) < 1000 else LARGURA_NUMERO_MIL
         if coluna == "acoes":
             return self._largura_acoes
         return COLUNAS[coluna][1]
@@ -798,7 +800,7 @@ class TabelaFaixas(_TabelaArrastavel):
 
     def _texto(self, coluna, faixa, linha):
         if coluna == "numero":
-            return str(self._posicoes.get(id(faixa), linha) + 1)
+            return formato.numero(self._posicoes.get(id(faixa), linha) + 1)
         aguardando = (coluna in COLUNAS_YOUTUBE and chave_faixa(faixa) in self._youtube_pendentes)
         return texto(coluna, faixa, aguardando)
 

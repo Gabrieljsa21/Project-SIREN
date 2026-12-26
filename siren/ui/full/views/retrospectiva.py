@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from siren.core import config as config_mod
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
 from siren.core import retrospectiva as retro_mod
@@ -84,21 +85,17 @@ ESTILO_OPCAO = (
 )
 
 
-def _numero(n):
-    return f"{n:,}".replace(",", ".")
-
-
 def _horas(minutos):
     horas, resto = divmod(minutos, 60)
     if not horas:
         return f"{resto} min"
-    return f"{horas} h {resto:02d} min" if resto else f"{horas} h"
+    return f"{formato.numero(horas)} h {resto:02d} min" if resto else f"{formato.numero(horas)} h"
 
 
 def _ouvintes(n):
     """9500000 -> "9,5 mi"; 457600 -> "457 mil"."""
     if n >= 1_000_000:
-        return f"{n / 1_000_000:.1f} mi".replace(".", ",").replace(",0 mi", " mi")
+        return f"{formato.numero(n / 1_000_000, 1, zeros=False)} mi"
     if n >= 1_000:
         return f"{n // 1_000} mil"
     return str(n)
@@ -680,7 +677,7 @@ class ViewRetrospectiva(QWidget):
         animacao.setStartValue(0)
         animacao.setEndValue(int(valor))
         animacao.setEasingCurve(QEasingCurve.OutCubic)
-        animacao.valueChanged.connect(lambda v, r=rotulo: r.setText(_numero(int(v))))
+        animacao.valueChanged.connect(lambda v, r=rotulo: r.setText(formato.numero(int(v))))
         animacao.start()
 
     # ---------------- telas ----------------
@@ -747,7 +744,7 @@ class ViewRetrospectiva(QWidget):
     def _tela_minutos(self, d):
         tela, layout = self._tela("minutos")
         layout.addWidget(_rotulo("Você ouviu", 24, 600, styles.COR_LUAR))
-        numero = _rotulo(_numero(d["minutos"]), 104, 800, display=True, quebra=False)
+        numero = _rotulo(formato.numero(d["minutos"]), 104, 800, display=True, quebra=False)
         layout.addWidget(numero)
         layout.addWidget(_rotulo("minutos de música", 24, 600, styles.COR_LUAR))
         layout.addSpacing(22)
@@ -770,7 +767,7 @@ class ViewRetrospectiva(QWidget):
         layout.addWidget(_rotulo(f"Seu artista do {self._unidade()}", 22, 600, styles.COR_LUAR))
         layout.addWidget(_rotulo(primeiro["nome"], 64, 800, display=True))
         layout.addWidget(_rotulo(
-            f"{_horas(primeiro['minutos'])} juntos, em {primeiro['faixas']} faixas.", 18, 600, styles.COR_OURO,
+            f"{_horas(primeiro['minutos'])} juntos, em {formato.numero(primeiro['faixas'])} faixas.", 18, 600, styles.COR_OURO,
         ))
         if resto:
             layout.addSpacing(20)
@@ -812,7 +809,7 @@ class ViewRetrospectiva(QWidget):
         layout.addWidget(self._foto(fa["nome"], 120))
         layout.addSpacing(12)
         layout.addWidget(_rotulo(f"Você e {fa['nome']}", 22, 600, styles.COR_LUAR))
-        numero = _rotulo(_numero(fa["plays"]), 96, 800, display=True, quebra=False)
+        numero = _rotulo(formato.numero(fa["plays"]), 96, 800, display=True, quebra=False)
         layout.addWidget(numero)
         layout.addWidget(_rotulo("faixas ouvidas juntos", 22, 600, styles.COR_LUAR))
         layout.addSpacing(18)
@@ -1026,7 +1023,7 @@ class ViewRetrospectiva(QWidget):
             coluna.setSpacing(3)
             coluna.addWidget(_rotulo(str(ano["ano"]), 30, 800, styles.COR_OURO if ano is linha[-1] else styles.COR_TEXTO,
                                      display=True, quebra=False))
-            coluna.addWidget(_rotulo(f"{_numero(ano['minutos'])} min", 16, 700, quebra=False))
+            coluna.addWidget(_rotulo(f"{formato.numero(ano['minutos'])} min", 16, 700, quebra=False))
             for titulo, valor in (("ARTISTA", ano["artista"]), ("MÚSICA", ano["faixa"]), ("PERFIL", ano["perfil"])):
                 if valor:
                     coluna.addSpacing(6)
@@ -1078,17 +1075,17 @@ class ViewRetrospectiva(QWidget):
         separador()
         for posicao, faixa in enumerate(d["minutos_por_faixa"][:FAIXAS_NO_RECIBO], start=1):
             nome = faixa["titulo"] if len(faixa["titulo"]) <= 30 else faixa["titulo"][:29] + "…"
-            linha(f"{posicao:02d} {nome}", f"{faixa['faixas']}x  {faixa['minutos']} min")
+            linha(f"{posicao:02d} {nome}", f"{formato.numero(faixa['faixas'])}x  {formato.numero(faixa['minutos'])} min")
         separador()
-        linha("Faixas ouvidas", _numero(d["total_faixas"]))
-        linha("Diferentes", _numero(d["faixas_distintas"]))
-        linha("Repetição média", f"{d['repeticao']:.1f}x".replace(".", ","))
+        linha("Faixas ouvidas", formato.numero(d["total_faixas"]))
+        linha("Diferentes", formato.numero(d["faixas_distintas"]))
+        linha("Repetição média", f"{formato.numero(d['repeticao'], 1)}x")
         if d["taxa_pulos"] is not None:
             linha("Puladas", f"{d['taxa_pulos']:.0%}")
         if d["top_playlists"]:
             linha("Playlist do ano", d["top_playlists"][0]["nome"])
         separador()
-        linha("TOTAL", f"{_numero(d['minutos'])} min", styles.COR_OURO, 800)
+        linha("TOTAL", f"{formato.numero(d['minutos'])} min", styles.COR_OURO, 800)
         layout.addWidget(cartao)
         return tela
 
@@ -1143,8 +1140,8 @@ class ViewRetrospectiva(QWidget):
         layout.addWidget(_rotulo(d["perfil_texto"], 20, 600))
         layout.addSpacing(22)
         layout.addWidget(_rotulo(
-            f"{_numero(d['total_faixas'])} faixas ouvidas, {_numero(d['faixas_distintas'])} diferentes, "
-            f"de {_numero(d['artistas_distintos'])} artistas.", 16, 500, styles.COR_LUAR,
+            f"{formato.numero(d['total_faixas'])} faixas ouvidas, {formato.numero(d['faixas_distintas'])} diferentes, "
+            f"de {formato.numero(d['artistas_distintos'])} artistas.", 16, 500, styles.COR_LUAR,
         ))
         return tela
 
@@ -1182,7 +1179,7 @@ class ViewRetrospectiva(QWidget):
         ultimo = ("MÊS", d["mes_top"]["nome"])
         if self._mes:
             ultimo = ("MELHOR DIA", retro_mod.formatar_data(d["dia_recorde"]["data"]))
-        for titulo, valor in (("MINUTOS", _numero(d["minutos"])), ("PERFIL", d["perfil"]), ultimo):
+        for titulo, valor in (("MINUTOS", formato.numero(d["minutos"])), ("PERFIL", d["perfil"]), ultimo):
             bloco = QVBoxLayout()
             bloco.setSpacing(2)
             bloco.addWidget(_rotulo(titulo, 12, 700, styles.COR_TEXTO_FRACO))
@@ -1241,7 +1238,7 @@ class ViewRetrospectiva(QWidget):
         textos.setSpacing(0)
         textos.addWidget(_rotulo(faixa["titulo"], 19, 700, quebra=False))
         textos.addWidget(_rotulo(
-            f"{faixa['artista']}  ·  {faixa['faixas']}x  ·  {_horas(faixa['minutos'])}" if detalhes else faixa["artista"],
+            f"{faixa['artista']}  ·  {formato.numero(faixa['faixas'])}x  ·  {_horas(faixa['minutos'])}" if detalhes else faixa["artista"],
             14, 500, styles.COR_LUAR, quebra=False,
         ))
         tocar = QPushButton()

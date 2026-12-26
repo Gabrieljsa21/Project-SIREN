@@ -22,6 +22,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
 from siren.core import cache_faixas as cache_faixas_mod
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
 
@@ -183,11 +184,11 @@ def _perfil(r):
     if r["taxa_pulos"] is not None and r["taxa_pulos"] >= 0.4:
         return "Exigente", f"Você pulou {r['taxa_pulos']:.0%} do que tocou."
     if r["repeticao"] >= 4:
-        return "Repetidor", f"Cada música tocou {r['repeticao']:.1f} vezes, em média.".replace(".", ",", 1)
+        return "Repetidor", f"Cada música tocou {formato.numero(r['repeticao'], 1)} vezes, em média."
     if top_artista and top_artista["faixas"] / plays >= 0.12:
         return "Fiel", f"Você sempre volta para {top_artista['nome']}."
     if r["artistas_distintos"] / plays >= 0.35:
-        return "Explorador", f"{r['artistas_distintos']} artistas diferentes num ano só."
+        return "Explorador", f"{formato.numero(r['artistas_distintos'])} artistas diferentes num ano só."
     if r["dia_recorde"] and r["dia_recorde"]["minutos"] >= 240:
         return "Maratonista", "Teve dia de música do começo ao fim."
     return "Eclético", "Um pouco de tudo, sem pressa."
