@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QStyle, QStyleOption, QVBoxLayout, QWidget,
 )
 
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
@@ -176,7 +177,7 @@ class CartaoPlaylist(_Clicavel):
         titulo = _TituloCartao(rotulo, "tituloCartao")
         titulo.setStyleSheet("font-size: 16px; font-weight: 700;")
         self.setToolTip(rotulo)
-        contagem = _rotulo(f"{quantidade} músicas", "legendaCartao")
+        contagem = _rotulo(f"{formato.numero(quantidade)} músicas", "legendaCartao")
         contagem.setStyleSheet(f"color: {styles.COR_TEXTO_FRACO}; font-size: 12px;")
         textos = QVBoxLayout()
         textos.setSpacing(0)
@@ -624,7 +625,7 @@ class ViewInicio(QWidget):
         for nome in nomes[:LIMITE_ATALHOS - (ano is not None)]:
             faixas = playlists_mod.obter_faixas(nome)
             atalhos.append(LinhaAtalho(
-                nome, f"{len(faixas)} músicas", faixas=faixas,
+                nome, f"{formato.numero(len(faixas))} músicas", faixas=faixas,
                 ao_abrir=lambda n=nome: self._ao_abrir_playlist(n), ao_tocar=lambda n=nome: self._ao_tocar_playlist(n),
             ))
         if ano is not None:

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core.retrospectiva import MESES
 from siren.ui.full import faixas as faixas_ui
@@ -123,7 +124,7 @@ class ViewHistorico(QWidget):
     def _filtrar(self, texto):
         texto = texto.strip()
         self._achadas = [f for f in self._historico if faixa_combina(f, texto)] if texto else self._historico
-        total = f"{len(self._achadas):,}".replace(",", ".")
+        total = formato.numero(len(self._achadas))
         self._legenda.setText(f"{total} {'música' if len(self._achadas) == 1 else 'músicas'}")
         self._vazio.setText("Nada encontrado." if texto else "Nada tocado ainda.")
         self._tabela.setVisible(bool(self._achadas))

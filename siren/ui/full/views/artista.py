@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 import threading
 
 from siren.core import albuns as albuns_mod
+from siren.core import formato
 from siren.core import playlists as playlists_mod
 from siren.core import seguidos as seguidos_mod
 from siren.integrations import capas as capas_mod
@@ -106,7 +107,7 @@ def texto_ouvintes(ouvintes):
         return ""
     for limite, sufixo in ((1_000_000_000, "bi"), (1_000_000, "mi"), (1_000, "mil")):
         if ouvintes >= limite:
-            numero = f"{ouvintes / limite:.1f}".replace(".", ",").removesuffix(",0")
+            numero = formato.numero(ouvintes / limite, 1, zeros=False)
             return f"{numero} {sufixo} ouvintes mensais"
     return f"{ouvintes} ouvintes mensais"
 
@@ -232,7 +233,7 @@ def lancamento_por_titulo(discografia, titulo):
 def duracao_total(faixas):
     segundos = sum(f.get("duracao") or 0 for f in faixas)
     horas, minutos = divmod(round(segundos / 60), 60)
-    return f"{horas} h {minutos} min" if horas else f"{minutos} min"
+    return f"{formato.numero(horas)} h {minutos} min" if horas else f"{minutos} min"
 
 
 class CartaoLancamento(QFrame):
@@ -667,7 +668,7 @@ class ViewArtista(QWidget):
         self._tabela_curtidas.mostrar(curtidas)
         self._tabela_curtidas.setVisible(bool(curtidas))
         self._aviso_curtidas.setText(
-            f"{len(curtidas)} música{'s' if len(curtidas) != 1 else ''} dele em Músicas Curtidas." if curtidas
+            f"{formato.numero(len(curtidas))} música{'s' if len(curtidas) != 1 else ''} dele em Músicas Curtidas." if curtidas
             else "Você ainda não curtiu nenhuma música deste artista."
         )
 

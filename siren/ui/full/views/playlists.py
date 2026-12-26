@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from siren.core import importador_texto
+from siren.core import formato, importador_texto
 from siren.core import mixes as mixes_mod
 from siren.core import playlists as playlists_mod
 from siren.integrations import capas as capas_mod
@@ -218,7 +218,7 @@ class ViewPlaylists(QWidget):
         playlists_mod.criar(nome)
         for faixa in faixas:
             playlists_mod.adicionar_faixa(nome, faixa["titulo"], faixa["artista"])
-        self._label_status_importacao.setText(f"\"{nome}\" criada com {len(faixas)} faixa(s).")
+        self._label_status_importacao.setText(f"\"{nome}\" criada com {formato.numero(len(faixas))} faixa(s).")
         self.atualizar()
 
     def _abrir_playlist(self, item):
@@ -290,7 +290,7 @@ class ViewPlaylists(QWidget):
     def _mostrar_contagem(self):
         total = self._tabela.rowCount()
         visiveis = self._filtro_visiveis
-        texto = f"{visiveis} de {total}" if visiveis is not None else f"{total} faixas"
+        texto = f"{formato.numero(visiveis)} de {formato.numero(total)}" if visiveis is not None else f"{formato.numero(total)} faixas"
         feitos, pendentes = self._youtube
         if feitos < pendentes:
             texto += f" · YouTube {feitos}/{pendentes}"
@@ -355,7 +355,7 @@ class ViewPlaylists(QWidget):
             self._lista_playlists.addItem(item)
             return
         for pl in playlists:
-            item = QListWidgetItem(f"{pl['nome']} ({pl['quantidade']} faixas)")
+            item = QListWidgetItem(f"{pl['nome']} ({formato.numero(pl['quantidade'])} faixas)")
             item.setData(Qt.UserRole, pl["nome"])
             self._lista_playlists.addItem(item)
         mixes = mixes_mod.listar()
@@ -370,7 +370,7 @@ class ViewPlaylists(QWidget):
             cabecalho.setToolTip(DICA_MIXES)
             self._lista_playlists.addItem(cabecalho)
         for mix in mixes:
-            item = QListWidgetItem(f"{mix['nome']} ({mix['quantidade']} faixas)")
+            item = QListWidgetItem(f"{mix['nome']} ({formato.numero(mix['quantidade'])} faixas)")
             item.setData(Qt.UserRole, mix["nome"])
             self._lista_playlists.addItem(item)
 

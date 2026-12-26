@@ -9,6 +9,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
+from siren.core import formato
 from siren.core import playlists as playlists_mod
 from siren.ui.full import arte, icones, styles
 
@@ -220,8 +221,8 @@ def formatar_contagem(numero):
         if numero >= base:
             valor = numero / base
             # trunca como o YouTube: 7.492.948 vira "7,4 mi", nunca "7,5 mi"
-            texto = f"{int(valor * 10) / 10:.1f}" if valor < 10 else f"{int(valor)}"
-            return f"{texto.removesuffix('.0').replace('.', ',')} {sufixo}"
+            valor = int(valor * 10) / 10 if valor < 10 else int(valor)
+            return f"{formato.numero(valor, 1, zeros=False)} {sufixo}"
     return str(int(numero))
 
 

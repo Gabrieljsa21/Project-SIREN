@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QPushButton, QStyle, QStyledItemDelegate, QVBoxLayout,
 )
 
+from siren.core import formato
 from siren.core import playlists as playlists_mod
 from siren.core import seguidos as seguidos_mod
 from siren.integrations import capas as capas_mod
@@ -84,7 +85,7 @@ class _DelegateBiblioteca(QStyledItemDelegate):
         pintor.setPen(QColor(styles.COR_TEXTO_FRACO))
         pintor.drawText(
             QRectF(x_texto, centro + 1, largura_texto, 18), Qt.AlignLeft | Qt.AlignVCenter,
-            "Artista" if artista else f"Playlist · {dado.get('quantidade', 0)} músicas",
+            "Artista" if artista else f"Playlist · {formato.numero(dado.get('quantidade', 0))} músicas",
         )
         pintor.restore()
 
@@ -127,7 +128,7 @@ class _BotaoNav(QPushButton):
             fonte = self.font()
             fonte.setPixelSize(12)
             pintor.setFont(fonte)
-            texto = str(self._contador)
+            texto = formato.numero(self._contador)
             largura = pintor.fontMetrics().horizontalAdvance(texto)
             pintor.setPen(QColor(styles.COR_TEXTO_FRACO))
             pintor.drawText(QRectF(direita - largura, 0, largura, self.height()), Qt.AlignRight | Qt.AlignVCenter, texto)
@@ -282,7 +283,7 @@ class Sidebar(PainelVidro):
         for nome, botao in self._botoes_colecao.items():
             quantidade = len(playlists_mod.obter_faixas(nome))
             botao.definir_contador(quantidade)
-            botao.setToolTip(f"# {nome}\n{quantidade} músicas")
+            botao.setToolTip(f"# {nome}\n{formato.numero(quantidade)} músicas")
         self._lista_biblioteca.clear()
         for playlist in playlists_mod.listar():
             if playlist["nome"] in automaticas:

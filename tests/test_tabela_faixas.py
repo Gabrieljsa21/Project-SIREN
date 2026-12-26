@@ -179,3 +179,12 @@ def test_linha_ganha_a_capa_do_album(monkeypatch):
     assert all(c._capa.pixmap().cacheKey() != a for c, a in zip(celulas, antes))
     for tabela in tabelas:
         tabela.hide()
+
+
+def test_numero_da_linha_ganha_espaco_a_partir_de_mil():
+    tabela = _tabela()
+    tabela.mostrar([{"titulo": f"M{i}", "artista": "X"} for i in range(1001)])
+    assert tabela.item(1000, 0).text() == "1.001"
+    assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO_MIL
+    tabela.mostrar([{"titulo": "M", "artista": "X"}])
+    assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO

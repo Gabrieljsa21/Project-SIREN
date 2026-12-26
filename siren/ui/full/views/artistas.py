@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from siren.core import formato
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
 from siren.integrations import echo_client
@@ -171,9 +172,9 @@ class ViewArtistas(QWidget):
         self._mostrar(artistas)
         total = len(artistas)
         if registros is None:
-            self._legenda.setText(f"{total} artistas. ECHO offline: sem nota agora, contagens das suas playlists.")
+            self._legenda.setText(f"{formato.numero(total)} artistas. ECHO offline: sem nota agora, contagens das suas playlists.")
         else:
-            self._legenda.setText(f"{total} artistas que você ouviu ou votou. Clique num cabeçalho para ordenar; duplo clique abre o artista.")
+            self._legenda.setText(f"{formato.numero(total)} artistas que você ouviu ou votou. Clique num cabeçalho para ordenar; duplo clique abre o artista.")
 
     def _mostrar(self, artistas):
         self._artistas = artistas
@@ -194,7 +195,7 @@ class ViewArtistas(QWidget):
                 item_nota.setForeground(QColor(styles.COR_OURO if nota >= 0.5 else styles.COR_TEXTO if nota >= 0 else styles.COR_DISLIKE))
             self._tabela.setItem(linha, 1, item_nota)
             for coluna_indice, chave in ((2, "curtidas"), (3, "descurtidas"), (4, "reproducoes")):
-                item = _ItemNumero(str(dados[chave]), dados[chave])
+                item = _ItemNumero(formato.numero(dados[chave]), dados[chave])
                 item.setForeground(cor_fraca)
                 self._tabela.setItem(linha, coluna_indice, item)
             estado = QTableWidgetItem(ESTADOS.get(dados["estado"], ""))
