@@ -4,13 +4,13 @@ from datetime import date
 
 import pytest
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QWidget
 
 from siren.core import config as config_mod
 from siren.ui.full import main_window as janela_mod
 from siren.ui.full import aparencia, icones, neon, styles, tema, troca_tema
-from siren.ui.full.paineis import botao_icone
+from siren.ui.full.paineis import PainelVidro, botao_icone
 from tests.test_controlador import _APP
 
 
@@ -396,3 +396,31 @@ def test_troca_na_hora_deixa_tudo_como_se_aberto_no_tema():
     for janela in (aberta, nascida):
         janela.deleteLater()
     _APP.processEvents()
+
+
+@pytest.mark.parametrize("chave", ["normal", *tema.TEMAS])
+def test_desenho_do_fundo_quase_some_atras_dos_paineis(chave, monkeypatch):
+    """Metade branca e metade preta atrás de um painel: a diferença que passa
+    não pode disputar com o texto (até a 0.32.3, passava metade)."""
+    monkeypatch.setattr(tema, "VISUAL", _visual(chave))
+    styles.atualizar()
+    try:
+        raiz = QWidget()
+        raiz.resize(200, 100)
+        fundo = QLabel(raiz)
+        listras = QPixmap(200, 100)
+        listras.fill(QColor("black"))
+        pintor = QPainter(listras)
+        pintor.fillRect(0, 0, 100, 100, QColor("white"))
+        pintor.end()
+        fundo.setPixmap(listras)
+        painel = PainelVidro(raiz)
+        painel.setObjectName("painelConteudo")
+        painel.setGeometry(0, 0, 200, 100)
+        painel.setStyleSheet(styles.QSS)
+        foto = raiz.grab().toImage()
+        claro, escuro = foto.pixelColor(50, 50).lightness(), foto.pixelColor(150, 50).lightness()
+        assert claro - escuro < 45 and claro < 70
+    finally:
+        monkeypatch.undo()
+        styles.atualizar()

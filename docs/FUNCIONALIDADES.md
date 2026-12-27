@@ -34,6 +34,7 @@ Barra lateral: Início, Descoberta, Histórico, Artistas, Álbuns, Retrospectiva
   - **Novo tema:** o **+** ao lado da lista cria um tema seu, que começa igual ao padrão: nome, destaque, fundo e imagem. A janela mostra a prévia, e só **Salvar** guarda. Fechar o painel sem salvar mantém o rascunho até o SIREN fechar.
   - **Editar tema:** o lápis aparece quando o tema padrão é um dos seus, e lá também dá para excluir. Tema pronto não se edita.
   - **Cores:** o fundo fica sempre escuro, e o destaque tem limite de brilho, para os textos continuarem legíveis.
+  - **Painéis:** cobrem quase todo o desenho do fundo, que aparece inteiro na barra de título e nas bordas.
   - **Imagem:** Luar (a lua do SIREN), a de qualquer tema ou uma sua, por **Importar**. Ela é copiada para o SIREN, aparece inteira, sem cortar nem esticar, e fica escurecida, se for clara. Quando a proporção é diferente da janela, a própria imagem desfocada preenche o que sobra.
   - O modo Leve e os slides da Retrospectiva ficam com as cores de sempre.
 - **Início:** atalhos para abrir e tocar Músicas Curtidas e as suas playlists, cada um com as capas das últimas músicas dela (Não Curtidas fica só na barra lateral), o botão do Caos, Curtidas recentemente (da mais nova para a mais antiga), Seus mixes, Feito para você e Vale ouvir de novo (curtidas que não tocam há mais de dois meses, com as redescobertas do ECHO na frente). As fileiras mostram os cartões que cabem e andam pelas setas. Em dezembro e janeiro, um dos atalhos abre a Retrospectiva do ano.
