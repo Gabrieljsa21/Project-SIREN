@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from siren.integrations import capas as capas_mod
@@ -145,23 +145,12 @@ class ViewBusca(QWidget):
         titulo = QLabel("Busca")
         titulo.setObjectName("tituloView")
 
-        self._campo = QLineEdit()
-        self._campo.setPlaceholderText("Música, artista ou os dois")
-        self._campo.returnPressed.connect(self._buscar)
-        self._botao = QPushButton("Buscar")
-        self._botao.setObjectName("botaoAccent")
-        self._botao.clicked.connect(self._buscar)
-
         self._tabela = tabela_mod.TabelaFaixas(
             "busca_colunas", COLUNAS_BUSCA, PADRAO_BUSCA, ao_tocar=self._tocar_linha, youtube="nunca", ordenavel=True,
         )
         self._status = QLabel("")
         self._status.setObjectName("legendaView")
         self._status.setAlignment(Qt.AlignCenter)
-
-        linha = QHBoxLayout()
-        linha.addWidget(self._campo, stretch=1)
-        linha.addWidget(self._botao)
 
         musicas = QWidget()
         layout_musicas = QVBoxLayout(musicas)
@@ -196,17 +185,13 @@ class ViewBusca(QWidget):
         self._texto_buscado = ""
 
         layout.addWidget(titulo)
-        layout.addLayout(linha)
         layout.addLayout(linha_abas)
         layout.addWidget(self._abas, stretch=1)
         self._abrir_aba(0)
         self._mostrar_status("")
 
     def atualizar(self):
-        self._campo.setFocus()
-
-    def _buscar(self):
-        self.buscar()
+        """Nada a refazer: a busca parte do campo do topo da janela."""
 
     def _abrir_aba(self, indice):
         self._abas.setCurrentIndex(indice)
@@ -220,18 +205,16 @@ class ViewBusca(QWidget):
         self._status.setVisible(bool(texto))
         self._tabela.setVisible(not texto and bool(self._resultados))
 
-    def buscar(self, texto=None):
-        """Executa a busca também a partir do campo global da janela."""
-        if texto is not None:
-            self._campo.setText(texto)
-        texto = self._campo.text().strip()
-        if not texto or (self._worker is not None and self._worker.isRunning()):
+    def buscar(self, texto):
+        """Chamado pelo campo do topo da janela. Uma busca nova toma o lugar da
+        que ainda corre: a resposta da antiga é descartada ao chegar."""
+        texto = texto.strip()
+        if not texto:
             return
         self._texto_buscado = texto
         self._abrir_aba(self._abas.currentIndex())
         self._limpar()
         self._mostrar_status("Buscando...")
-        self._botao.setEnabled(False)
         worker = _BuscarWorker(texto, self)
         worker.concluido.connect(lambda resultados, w=worker: self._mostrar_resultados(w, resultados))
         worker.finished.connect(lambda w=worker: self._finalizar_worker(w))
@@ -273,7 +256,6 @@ class ViewBusca(QWidget):
     def _finalizar_worker(self, worker):
         if worker is self._worker:
             self._worker = None
-            self._botao.setEnabled(True)
         worker.deleteLater()
 
     def _tocar_linha(self, _linha, faixa):
