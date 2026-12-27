@@ -32,6 +32,7 @@ from siren.core import retrospectiva as retro_mod
 from siren.integrations import capas as capas_mod
 from siren.integrations import echo_client, gaia_textos, spotify_publico
 from siren.ui.full import icones, styles
+from siren.ui.kit_qt import BotaoElidido, RotuloElidido, RotuloQuebravel
 
 INFO_RETROSPECTIVA = (
     "# Retrospectiva\nFeita do histórico do SIREN. A ordem segue o tempo ouvido.\n"
@@ -102,12 +103,11 @@ def _ouvintes(n):
 
 
 def _rotulo(texto, tamanho, peso=600, cor=styles.COR_TEXTO, quebra=True, display=False):
-    rotulo = QLabel(texto)
+    rotulo = RotuloQuebravel(texto) if quebra else RotuloElidido(texto)
     familia = "Segoe UI Variable Display" if display else "Segoe UI Variable Text"
     rotulo.setStyleSheet(
         f"font-family: '{familia}', 'Segoe UI'; font-size: {tamanho}px; font-weight: {peso}; color: {cor};"
     )
-    rotulo.setWordWrap(quebra)
     return rotulo
 
 
@@ -387,17 +387,24 @@ class _Palco(QWidget):
 class _RolagemPalco(QScrollArea):
     """Janela baixa: o palco rola em vez de passar por cima das setas. O
     `widgetResizable` do Qt daria a ele a altura preferida dos textos, bem
-    maior que a necessária, e rolaria até em janela grande."""
+    maior que a necessária, e rolaria até em janela grande. Aqui ele tem a
+    altura da área ou, se a tela atual precisar de mais, a dela."""
 
     def __init__(self, palco):
         super().__init__()
+        self._tela = None
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setWidget(palco)
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
+        self.ajustar()
+
+    def ajustar(self, tela=None):
+        self._tela = tela or self._tela
         area = self.viewport().size()
-        self.widget().resize(area.width(), max(ALTURA_MINIMA_PALCO, area.height()))
+        precisa = self._tela.layout().minimumHeightForWidth(area.width()) if self._tela else 0
+        self.widget().resize(area.width(), max(ALTURA_MINIMA_PALCO, area.height(), precisa))
 
 
 class ViewRetrospectiva(QWidget):
@@ -443,7 +450,8 @@ class ViewRetrospectiva(QWidget):
         self._palco = _Palco(self._mudar)
         self._pilha = QStackedLayout(self._palco)
         self._pilha.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(_RolagemPalco(self._palco), stretch=1)
+        self._rolagem = _RolagemPalco(self._palco)
+        layout.addWidget(self._rolagem, stretch=1)
 
         rodape = QHBoxLayout()
         self._botao_voltar = self._botao_seta("seta_esquerda", -1, "Voltar")
@@ -648,6 +656,7 @@ class ViewRetrospectiva(QWidget):
     def _mostrar(self, animar=True):
         tela = self._telas[self._indice]
         self._pilha.setCurrentWidget(tela)
+        self._rolagem.ajustar(tela)
         total = len(self._telas) if self._dados else 0
         self._palco.definir(self._indice, total, FUNDOS[tela.chave])
         self._botao_voltar.setEnabled(self._indice > 0)
@@ -836,7 +845,7 @@ class ViewRetrospectiva(QWidget):
         resposta = _rotulo("", 18, 700, styles.COR_OURO)
         botoes = []
         for faixa in opcoes:
-            botao = QPushButton(f"{faixa['titulo']}  ·  {faixa['artista']}")
+            botao = BotaoElidido(f"{faixa['titulo']}  ·  {faixa['artista']}")
             botao.setStyleSheet(ESTILO_OPCAO.format(fundo="rgba(255,255,255,0.10)", cor=styles.COR_TEXTO))
             botao.setFixedHeight(50)
             botao.setCursor(Qt.PointingHandCursor)
@@ -1166,9 +1175,7 @@ class ViewRetrospectiva(QWidget):
             coluna.setSpacing(5)
             coluna.addWidget(_rotulo(titulo, 12, 700, styles.COR_TEXTO_FRACO))
             for posicao, texto in enumerate(linhas, start=1):
-                rotulo = _rotulo(f"{posicao}  {texto}", 16, 600, quebra=False)
-                rotulo.setToolTip(texto)
-                coluna.addWidget(rotulo)
+                coluna.addWidget(_rotulo(f"{posicao}  {texto}", 16, 600, quebra=False))
             coluna.addStretch()
             colunas.addLayout(coluna, stretch=1)
         layout.addLayout(colunas)

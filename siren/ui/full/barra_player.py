@@ -12,6 +12,7 @@ from siren.ui.full import arte, icones, neon, styles
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full.paineis import PainelVidro, botao_icone, botao_texto_icone
 from siren.ui.full.som import PainelSom
+from siren.ui.kit_qt import RotuloElidido
 
 LADO_CAPA_PLAYER = 64
 LARGURA_MAX_CENTRO = 720  # controles + linha do tempo, igual ao limite do Spotify
@@ -94,7 +95,6 @@ class BarraPlayer(PainelVidro):
         super().__init__(parent)
         self._ctrl = ctrl
         self._compacto = False
-        self._titulo = "Nenhuma faixa"
         self.setObjectName("playerBar")
         self.setFixedHeight(100)
         layout = QHBoxLayout(self)
@@ -110,10 +110,9 @@ class BarraPlayer(PainelVidro):
         self._capa.setFixedSize(LADO_CAPA_PLAYER, LADO_CAPA_PLAYER)
         self._capa.setPixmap(icones.pixmap("nota", styles.COR_TEXTO_FRACO, 26))
 
-        self._label_faixa = QLabel("Nenhuma faixa")
+        self._label_faixa = RotuloElidido("Nenhuma faixa")
         self._label_faixa.setObjectName("tituloFaixaPlayer")
         self._label_artista = faixas_ui.RotuloLink("")
-        self._label_artista.setToolTip("Abrir o artista")
         self._label_artista.clicado.connect(
             lambda: ao_abrir_artista(ctrl.faixa_atual["artista"] if ctrl.faixa_atual else "")
         )
@@ -287,7 +286,6 @@ class BarraPlayer(PainelVidro):
             botao.setToolTip(texto.strip() if compacto else "")
             botao.setStyleSheet("padding: 9px 10px;" if compacto else "")
         self._area_texto.setFixedWidth(LARGURA_TEXTO_COMPACTO if compacto else LARGURA_TEXTO)
-        self._mostrar_titulo()
         self._slider_volume.setFixedWidth(60 if compacto else 110)
         espacamento = 6 if compacto else 14
         self._linha_esquerda.setSpacing(espacamento)
@@ -318,13 +316,7 @@ class BarraPlayer(PainelVidro):
     # ---------------- estado ----------------
 
     def mostrar_mensagem(self, texto):
-        self._titulo = texto
-        self._mostrar_titulo()
-
-    def _mostrar_titulo(self):
-        largura = self._area_texto.width() - 4
-        self._label_faixa.setText(self._label_faixa.fontMetrics().elidedText(self._titulo, Qt.ElideRight, largura))
-        self._label_faixa.setToolTip(self._titulo)
+        self._label_faixa.setText(texto)
 
     def _definir_controles_habilitados(self, habilitado):
         for botao in (self._botao_dislike, self._botao_like):

@@ -4,6 +4,18 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.3] - 2026-12-26
+
+### Corrigido
+
+- **Nomes compridos cortados:** na página do artista e na do álbum, o nome alargava a tela e escondia as colunas e os botões da direita. Na barra do player, em Playlists, Artistas e Álbuns, ele terminava no meio da letra. Agora ganha reticências, com o nome inteiro ao passar o mouse, ou quebra a linha.
+- **Retrospectiva:** nomes compridos saíam pela lateral, e títulos grandes ficavam uns por cima dos outros. A tela agora cresce e rola quando precisa.
+- **A SEGUIR:** no player expandido, a ponta das linhas ficava escondida depois de estreitar a janela.
+
+### Interno
+
+- `tests/test_largura.py` mede todas as telas do Modo Completo, a Retrospectiva, os painéis e o Modo Leve na menor largura, com o componente `largura-qt`.
+
 ## [0.32.2] - 2026-12-26
 
 ### Corrigido

@@ -225,6 +225,15 @@ Seguir artista (0.18.0): `core/seguidos.py` guarda os nomes em `data/seguidos.js
 
 `siren/core/registro.py` (cópia marcada do componente `log` da GAIA desde a 0.19.0; antes, cópia do modelo da CLIO com um `registrar` a mais) grava em `%LOCALAPPDATA%\Ecossistema\SIREN\Logs\AAAA-MM-DD.log`, um arquivo por dia, com 30 dias de retenção e limpeza ao iniciar. Linha no formato `AAAA-MM-DD hh:mm:ss,mmm NÍVEL módulo: mensagem`, com traceback completo nos erros. `print`, stderr e exceções não tratadas também vão para o log, porque o SIREN roda com `pythonw`. Só `siren/main.py` chama `registro.configurar("SIREN")`. Os eventos do player (faixa iniciada e de onde veio, Caos pedido e recebido, voto) usam `registrar(texto)` de `core/log_player.py`, que grava uma linha do logger `siren.player` com o nível tirado do texto pela regra do componente (`nivel_da_linha`): "ERRO do yt-dlp ..." vira WARNING e aparece no filtro de avisos.
 
+## Tudo cabe na largura
+
+`tests/test_largura.py` abre cada tela com a biblioteca cheia de nomes compridos, na
+menor largura da janela e em 1280 px, e reprova o que `tests/largura_qt.py` (cópia do
+componente `largura-qt`) acusar. Tela nova entra em `TELAS`. Nome que vem de fora usa
+`RotuloElidido` (uma linha) ou `RotuloQuebravel` (várias), do `siren/ui/kit_qt.py`;
+o `_rotulo` da Retrospectiva já escolhe entre os dois. O palco dela
+(`_RolagemPalco.ajustar`) tem a altura que a tela atual precisa.
+
 ## Testes e CI
 
 `tests/` roda com `pytest` (extra `dev`) e o lint com `ruff` (`select = ["E9", "F"]`). O GitHub Actions (`.github/workflows/testes.yml`) roda os dois em `windows-latest` em toda PR e push na `main`: as dependências `winrt-*` só existem no Windows. Sem a `libmpv-2.dll` (CI, worktree nova), o `conftest.py` põe um módulo `mpv` falso; nenhum teste toca áudio de verdade. O `conftest` também espera as threads `youtube-tabela` e `echo-tabela` terminarem no fim de cada teste: uma delas, já passada do `parar`, gravava no cache do teste seguinte. Antes da 0.7.1, o log ficava em `logs/` dentro do repositório, com 60 dias de retenção.

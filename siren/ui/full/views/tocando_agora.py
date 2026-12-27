@@ -139,6 +139,7 @@ class ViewTocandoAgora(QWidget):
 
         self._lista_fila = QListWidget()
         self._lista_fila.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._lista_fila.setResizeMode(QListWidget.Adjust)   # sem isto a linha guarda a largura antiga e sai cortada
         self._lista_fila.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self._lista_fila.setCursor(Qt.PointingHandCursor)
         self._lista_fila.setObjectName("listaFilaExpandida")

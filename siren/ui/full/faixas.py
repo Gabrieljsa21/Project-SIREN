@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVB
 from siren.core import cache_faixas as cache_mod
 from siren.core import formato
 from siren.core import playlists as playlists_mod
+from siren.ui import kit_qt
 from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
@@ -35,9 +36,9 @@ class RotuloElidido(QLabel):
         self.setText(self.fontMetrics().elidedText(self._completo, Qt.ElideRight, max(0, self.width())))
 
 
-class RotuloLink(QLabel):
+class RotuloLink(kit_qt.RotuloElidido):
     """Texto clicável (nome do artista): sublinha no hover e emite
-    `clicado`, como no Spotify."""
+    `clicado`, como no Spotify. Sem espaço, termina em "…"."""
 
     clicado = Signal()
 
@@ -47,6 +48,11 @@ class RotuloLink(QLabel):
         self._estilizar(cor)
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        self._ajustar()
+
+    def _ajustar(self):
+        super()._ajustar()
+        self.setToolTip(f"Abrir {self.text()}" if self.text() else "")
 
     def _estilizar(self, cor, extra=""):
         self.setStyleSheet(f"font-size: {self._tamanho}px; color: {cor};{extra}")
@@ -94,10 +100,9 @@ class CelulaTitulo(QWidget):
         linha_artista.setSpacing(0)
         if ao_abrir_artista is not None:
             artista = RotuloLink(faixa["artista"])
-            artista.setToolTip(f"Abrir {faixa['artista']}")
             artista.clicado.connect(lambda: ao_abrir_artista(faixa["artista"]))
         else:
-            artista = QLabel(faixa["artista"])
+            artista = kit_qt.RotuloElidido(faixa["artista"])
             artista.setStyleSheet(f"font-size: 12px; color: {styles.COR_TEXTO_FRACO};")
             artista.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         linha_artista.addWidget(artista)
