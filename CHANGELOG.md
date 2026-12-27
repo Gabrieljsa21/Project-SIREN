@@ -4,6 +4,14 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.4] - 2026-12-27
+
+### Corrigido
+
+- **Fundo do tema por cima dos textos:** o desenho ficava atrás, mas o menu, o conteúdo e a barra do player deixavam passar metade dele. Agora passa 14%, em todos os temas e nas imagens importadas, e o desenho continua forte na barra de título e nas bordas. O nome e os botões da janela ganharam o mesmo véu.
+- **Barras claras na linha marcada:** o estilo do Windows 11 punha uma em cada coluna das tabelas.
+- **Linha marcada marrom:** o dourado translúcido do Ano Novo virava marrom. A marcação das listas agora é neutra em todos os temas.
+
 ## [0.32.3] - 2026-12-26
 
 ### Corrigido

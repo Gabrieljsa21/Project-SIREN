@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
 """Tabela comum das listas (0.15.0): colunas escolhidas por tela, ordem por
 cabeçalho, filtro e textos das colunas."""
+import re
 import threading
 import time
 
-from PySide6.QtWidgets import QApplication
+import pytest
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import QApplication, QTableWidget, QWidget
 
 from siren.core import cache_faixas as cache_mod
 from siren.core import config as config_mod
+from siren.ui.full import styles
 from siren.ui.full import tabela_faixas as tabela_mod
+from siren.ui.full.views.artistas import ViewArtistas
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -188,3 +193,21 @@ def test_numero_da_linha_ganha_espaco_a_partir_de_mil():
     assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO_MIL
     tabela.mostrar([{"titulo": "M", "artista": "X"}])
     assert tabela.columnWidth(0) == tabela_mod.LARGURA_NUMERO
+
+
+@pytest.mark.parametrize("criar", [lambda: ViewArtistas(None), _tabela])
+def test_linha_marcada_sem_as_barras_do_windows_11(criar):
+    """O estilo do Windows 11 põe em cada célula marcada uma barra na cor de
+    destaque da paleta; na plataforma dos testes ele não a desenha."""
+    raiz = QWidget()
+    raiz.setStyleSheet(styles.QSS)
+    widget = criar()
+    widget.setParent(raiz)
+    tabela = widget if isinstance(widget, QTableWidget) else widget.findChild(QTableWidget)
+    tabela.ensurePolished()
+    assert tabela.palette().color(QPalette.Accent).alpha() == 0
+
+
+def test_linha_marcada_e_neutra_em_todo_tema():
+    regra = re.search(r"#tabelaFaixas::item:selected \{ background: rgba\((\d+), (\d+), (\d+)", styles.QSS)
+    assert len(set(regra.groups())) == 1

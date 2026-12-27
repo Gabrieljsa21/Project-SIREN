@@ -192,6 +192,10 @@ Em `TEMAS`, `inicio` e `fim` são mês e dia, ou dias contados da Páscoa no Car
 
 As imagens ficam em `data/temas/<tema>.png`, com a chave de `TEMAS` no nome, fora do git: o repositório é público e elas são artes de terceiros. Sem o arquivo, o tema fica com a lua no fundo e a imagem some da lista. O fundo de um tema é liso e escuro, com desenho discreto só na faixa de cima e nos cantos: foto cheia atrás da tela foi recusada pelo usuário por ficar poluída. Natal, Halloween e Espaço vieram do Wallpaper Engine; as outras artes foram geradas pelo usuário no GPT.
 
+Quem garante a leitura é um valor só, `styles.COR_PAINEL`: o véu do menu, do conteúdo, do player e da barra de título, com 86% de opacidade em qualquer tema. Era 50% até a 0.32.3, e os desenhos disputavam com o texto. Tela nova não precisa de véu próprio; `tests/test_tema.py` confere a diferença que passa pelo painel em cada tema.
+
+A linha marcada das listas é branca translúcida, sem o destaque do tema: dourado translúcido sobre fundo escuro vira marrom. Nas tabelas, `accent-color` transparente apaga a barra que o estilo do Windows 11 põe em cada célula; essa barra só aparece na plataforma `windows`, nunca na `offscreen` dos testes.
+
 Painel que abre por um botão herda de `paineis.PainelFlutuante`, que pinta o próprio fundo: janela translúcida não pinta o fundo do QSS sozinha, e o painel Som abriu transparente até a 0.28.0. O interruptor vem de `ui/kit_qt.py`, cópia do componente `kit-qt` da GAIA (não editar aqui).
 
 ## Atalhos do Início

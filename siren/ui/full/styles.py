@@ -23,7 +23,9 @@ COR_ACCENT_ESCURO = "#2563eb"
 COR_ACCENT_TINTA = "#ffffff"
 COR_BORDA = "rgba(130, 160, 255, 0.13)"
 COR_BORDA_FORTE = "rgba(130, 160, 255, 0.24)"
-COR_PAINEL = "rgba(10, 18, 38, 0.50)"
+# Véu entre a imagem do tema e tudo que tem texto: menu, conteúdo, player e título.
+# Com 0,50 (até a 0.32.3), os desenhos do fundo se misturavam às letras.
+COR_PAINEL = "rgba(10, 18, 38, 0.86)"
 COR_PAINEL_2 = "rgba(28, 42, 78, 0.70)"
 COR_LIKE = "#f43f7a"
 COR_DISLIKE = "#8b9bd4"
@@ -63,9 +65,12 @@ QWidget {{
 QToolTip {{ background: #28282c; color: {COR_TEXTO}; border: 1px solid #44444b; padding: 6px 8px; }}
 
 #barraTitulo {{ background: rgba(0, 0, 0, 0.004); }}
-#barraTituloTexto {{ font-weight: 600; color: {COR_TEXTO_FRACO}; font-size: 12px; }}
+#barraTituloTexto {{
+    font-weight: 600; color: {COR_TEXTO_FRACO}; font-size: 12px;
+    background: {COR_PAINEL}; border-radius: 6px; padding: 3px 8px;
+}}
 #barraTituloBotao, #barraTituloBotaoFechar {{
-    background: rgba(0, 0, 0, 0.004); border: none; border-radius: 6px;
+    background: {COR_PAINEL}; border: none; border-radius: 6px;
 }}
 #barraTituloBotao:hover {{ background: rgba(255, 255, 255, 0.08); }}
 #barraTituloBotaoFechar:hover {{ background: {COR_LIKE}; }}
@@ -120,7 +125,7 @@ QFrame#painel {{ background: {COR_PAINEL}; border: 1px solid {COR_BORDA}; border
 QListWidget {{ outline: none; background: rgba(0, 0, 0, 0.004); border: none; }}
 QListWidget::item {{ padding: 8px; border-radius: 8px; }}
 QListWidget::item:hover {{ background: rgba(255, 255, 255, 0.06); }}
-QListWidget::item:selected {{ background: rgba(59, 130, 246, 0.22); color: {COR_TEXTO}; }}
+QListWidget::item:selected {{ background: rgba(255, 255, 255, 0.10); color: {COR_TEXTO}; }}
 
 QPushButton#botaoAccent {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {COR_ACCENT_CLARO}, stop:1 {COR_ACCENT_ESCURO});
@@ -251,9 +256,13 @@ QComboBox:disabled {{ color: {COR_TEXTO_FRACO}; }}
 #textoVazio {{ color: {COR_TEXTO_FRACO}; font-size: 12px; }}
 #caixaIconeVazio {{ background: rgba(255, 255, 255, 0.06); border-radius: 12px; }}
 
-#tabelaFaixas {{ background: rgba(0, 0, 0, 0.004); border: none; outline: none; }}
+#tabelaFaixas {{
+    background: rgba(0, 0, 0, 0.004); border: none; outline: none;
+    accent-color: rgba(0, 0, 0, 0);  /* o estilo do Windows 11 põe uma barra desta cor em cada célula marcada */
+}}
 #tabelaFaixas::item {{ border: none; padding: 0px 12px; }}
-#tabelaFaixas::item:selected {{ background: rgba(59, 130, 246, 0.18); color: {COR_TEXTO}; }}
+/* Neutra: destaque dourado translúcido vira marrom. O Qt pinta esta cor duas vezes, na linha e na célula. */
+#tabelaFaixas::item:selected {{ background: rgba(255, 255, 255, 0.06); color: {COR_TEXTO}; }}
 #tabelaFaixas QHeaderView::section {{
     background: rgba(0, 0, 0, 0.004); color: {COR_TEXTO_FRACO}; border: none;
     border-bottom: 1px solid {COR_BORDA_FORTE}; padding: 8px 12px; font-size: 12px;
