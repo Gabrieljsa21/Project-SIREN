@@ -218,6 +218,21 @@ def test_abas_da_busca_so_pedem_ao_abrir(monkeypatch):
     _APP.processEvents()
 
 
+def test_busca_nova_toma_o_lugar_da_que_ainda_corre(monkeypatch):
+    monkeypatch.setattr(busca_mod._BuscarWorker, "start", lambda self: None)
+    monkeypatch.setattr(busca_mod._BuscarWorker, "isRunning", lambda self: True)
+    view = busca_mod.ViewBusca(lambda *a, **k: None, lambda _n: None, lambda _a, _t: None)
+    view.buscar("muse")
+    antiga = view._worker
+    view.buscar(" queen ")
+    view._mostrar_resultados(antiga, [{"titulo": "Uprising", "artista": "Muse"}])
+    assert view._texto_buscado == "queen" and view._resultados == []
+    view._mostrar_resultados(view._worker, [{"titulo": "Bohemian Rhapsody", "artista": "Queen"}])
+    assert [f["artista"] for f in view._resultados] == ["Queen"]
+    view.deleteLater()
+    _APP.processEvents()
+
+
 def test_retrospectiva_de_um_mes():
     def entrada(titulo, quando):
         return {"titulo": titulo, "artista": "X", "origem": "busca", "tocado_em": quando, "segundos": 100}

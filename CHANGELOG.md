@@ -4,6 +4,16 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.32.5] - 2026-12-27
+
+### Mudado
+
+- **Busca com um campo só:** saíram o campo e o botão Buscar da página, que repetiam o campo do topo da janela.
+
+### Corrigido
+
+- **Buscar de novo durante uma busca** era ignorado. Agora a nova toma o lugar da anterior.
+
 ## [0.32.4] - 2026-12-27
 
 ### Corrigido
