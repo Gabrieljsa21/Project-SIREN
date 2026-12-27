@@ -40,6 +40,7 @@ from siren.integrations import spotify_publico
 from siren.ui.full import arte, icones, styles, tema
 from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import tabela_faixas as tabela_mod
+from siren.ui.kit_qt import RotuloElidido, RotuloQuebravel
 
 LADO_CAPA_ARTISTA = 168
 ALTURA_BANNER = 300
@@ -132,9 +133,9 @@ class _Banner(QWidget):
         self.setFixedHeight(ALTURA_BANNER)
         self._foto = QPixmap()
         self._semente = ""
-        self.nome = QLabel("")
+        self.nome = RotuloElidido()
         self.nome.setObjectName("tituloBanner")
-        self.linha = QLabel("")
+        self.linha = RotuloElidido()
         self.linha.setObjectName("linhaBanner")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 24, 32, 22)
@@ -192,7 +193,7 @@ class _PaginaComBarra(QWidget):
         play.setCursor(Qt.PointingHandCursor)
         play.setFocusPolicy(Qt.NoFocus)
         play.clicked.connect(lambda _=False: ao_tocar())
-        self.titulo = QLabel("")
+        self.titulo = RotuloElidido()
         self.titulo.setObjectName("tituloBarraFixa")
         linha = QHBoxLayout(self._barra)
         linha.setContentsMargins(24, 0, 24, 0)
@@ -253,7 +254,7 @@ class CartaoLancamento(QFrame):
         self._capa.setPixmap(arte.capa_arredondada("generico", LADO_CARTAO, self._raio, f"album::{lancamento['id']}"))
         titulo = faixas_ui.RotuloElidido(
             lancamento["titulo"], f"font-size: 14px; font-weight: 600; color: {styles.COR_TEXTO};")
-        legenda = QLabel(legenda or legenda_lancamento(lancamento))
+        legenda = RotuloElidido(legenda or legenda_lancamento(lancamento))
         legenda.setStyleSheet(f"font-size: 12px; color: {styles.COR_TEXTO_FRACO};")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 10)
@@ -513,9 +514,10 @@ class ViewArtista(QWidget):
         self._capa_album = QLabel()
         self._capa_album.setFixedSize(LADO_CAPA_ARTISTA, LADO_CAPA_ARTISTA)
         self._tipo_album = self._rotulo("", "rotuloSobrelinha")
-        self._titulo_album = self._rotulo("", "tituloArtista")
-        self._titulo_album.setWordWrap(True)
-        self._info_album = self._rotulo("", "subtituloSecao")
+        self._titulo_album = RotuloQuebravel()
+        self._titulo_album.setObjectName("tituloArtista")
+        self._info_album = RotuloQuebravel()
+        self._info_album.setObjectName("subtituloSecao")
         textos = QVBoxLayout()
         textos.setSpacing(4)
         textos.addStretch()

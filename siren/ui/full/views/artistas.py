@@ -188,6 +188,7 @@ class ViewArtistas(QWidget):
         for linha, dados in enumerate(artistas):
             nome = QTableWidgetItem(dados["nome"])
             nome.setData(Qt.UserRole, dados["nome"])
+            nome.setToolTip(dados["nome"])
             self._tabela.setItem(linha, 0, nome)
             nota = dados["nota"]
             item_nota = _ItemNumero(f"{nota:+.2f}".replace(".", ",") if nota is not None else "-", nota)

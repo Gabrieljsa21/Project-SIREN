@@ -18,6 +18,7 @@ from siren.ui.full import faixas as faixas_ui
 from siren.ui.full import icones, styles
 from siren.ui.full import tabela_faixas as tabela_mod
 from siren.ui.full.widgets import PainelAcoesFaixa
+from siren.ui.kit_qt import RotuloElidido
 
 
 COLUNAS_PLAYLIST = ("album", "visualizacoes", "data", "curtidas", "duracao")
@@ -97,7 +98,7 @@ class ViewPlaylists(QWidget):
         botao_voltar = QPushButton("← todas as playlists")
         botao_voltar.setObjectName("botaoSecundario")
         botao_voltar.clicked.connect(lambda: self._pilha.setCurrentIndex(0))
-        self._rotulo_playlist_atual = QLabel("")
+        self._rotulo_playlist_atual = RotuloElidido()
         self._rotulo_playlist_atual.setObjectName("tituloView")
         self._botao_sem_curtidas = QPushButton("Sem curtidas")
         self._botao_sem_curtidas.setObjectName("botaoSecundario")
