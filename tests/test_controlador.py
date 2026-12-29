@@ -69,6 +69,8 @@ def _sem_threads(monkeypatch):
 
     monkeypatch.setattr(controlador_mod.ControladorReproducao, "_despachar_resolucao", resolver_na_hora)
     monkeypatch.setattr(controlador_mod.ControladorReproducao, "_despachar_envio_votos", lambda self: None)
+    # Faixa do Caos tocando pede mais ao ECHO: no teste, a thread ficava viva depois do controlador e derrubava o Qt.
+    monkeypatch.setattr(controlador_mod.ControladorReproducao, "_iniciar_worker_caos", lambda self, semente, quantidade: None)
     monkeypatch.setattr(
         controlador_mod.ControladorReproducao, "_despachar_feedback_passivo",
         lambda self, *dados: self.__dict__.setdefault("escutas", []).append(dados),

@@ -1301,7 +1301,9 @@ class ControladorReproducao(QObject):
         # Threads ainda rodando quando o QObject morre derrubam o processo:
         # espera um pouco as que estão no meio de uma chamada de rede.
         prazo = time.monotonic() + 2.0
-        for worker in [self._worker_votos, *self._resolvendo.values()]:
+        if self._worker_caos is not None:
+            self._worker_caos.requestInterruption()
+        for worker in [self._worker_votos, self._worker_caos, *self._resolvendo.values()]:
             if worker is not None and worker.isRunning():
                 worker.wait(max(1, int((prazo - time.monotonic()) * 1000)))
         cache_faixas_mod.descarregar()

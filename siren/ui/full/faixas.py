@@ -4,8 +4,8 @@ e artista clicável, botões de ação por linha e os textos de álbum, duraçã
 dados do YouTube."""
 import time
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
@@ -148,25 +148,61 @@ def botao_acao(nome_icone, dica, cor=styles.COR_TEXTO_FRACO, icone_ativo=None):
     return botao
 
 
-# Botão do dado: ícone, cor e dica de cada modo da fila. A cor não segue o
-# tema, para cada modo ser reconhecido sempre pela mesma; o roxo mistura as duas.
+# Botão do dado: ícone, cores e dica de cada modo da fila. Com duas cores, uma
+# passa para a outra. Ficam fora da paleta de `styles`, que muda com o tema:
+# cada modo tem de ser reconhecido sempre pela mesma cor.
+DOURADO, ROSA = "#f0b93a", "#f43f7a"
 MODO_FILA = {
-    "novas": ("dado", styles.COR_MODO_NOVAS, "Caos: só novas\nToca músicas em que você ainda não votou."),
-    "curtidas": ("dado_curtidas", styles.COR_LIKE, "Caos: só curtidas\nSorteia entre as suas Músicas Curtidas."),
-    "misto": ("dado_misto", styles.COR_MODO_MISTO, "Caos: curtidas e novas\nAlterna as suas curtidas com músicas em que você ainda não votou."),
+    "novas": ("dado", (DOURADO,), "Caos: só novas\nToca músicas em que você ainda não votou."),
+    "curtidas": ("dado_curtidas", (ROSA,), "Caos: só curtidas\nSorteia entre as suas Músicas Curtidas."),
+    "misto": ("dado_misto", (DOURADO, ROSA),
+              "Caos: curtidas e novas\nAlterna as suas curtidas com músicas em que você ainda não votou."),
 }
 
 
-def ligar_modo_fila(botao, ctrl, tamanho):
+def _pincel_qss(cores, opacidade):
+    """Cor lisa, ou o degradê em diagonal das duas."""
+    r = [f"rgba({c.red()}, {c.green()}, {c.blue()}, {opacidade})" for c in map(QColor, cores)]
+    if len(r) == 1:
+        return r[0]
+    return f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {r[0]}, stop:0.8 {r[1]})"
+
+
+class _Anel(QWidget):
+    """Contorno redondo por cima do botão. Na borda do QSS, o Qt recomeça o
+    degradê a cada trecho e as cores aparecem em pedaços."""
+
+    def __init__(self, botao):
+        super().__init__(botao)
+        self.cores = ()
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setFixedSize(botao.size())
+
+    def paintEvent(self, _evento):
+        degrade = QLinearGradient(0, 0, self.width(), self.height())
+        degrade.setColorAt(0.2, QColor(self.cores[0]))
+        degrade.setColorAt(0.8, QColor(self.cores[-1]))
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(QPen(degrade, 1.2))
+        pintor.drawEllipse(QRectF(self.rect()).adjusted(0.7, 0.7, -0.7, -0.7))
+
+
+def ligar_modo_fila(botao, ctrl, tamanho, circulo=False):
     """Botão do dado nas duas janelas: o clique passa ao próximo modo e mostra
-    o nome dele. A propriedade `modo` pinta o círculo, no QSS do Completo."""
+    o nome dele. `circulo`: pinta também o fundo e o contorno (Completo)."""
+    anel = _Anel(botao) if circulo else None
+
     def mostrar(modo):
-        nome, cor, texto = MODO_FILA[modo]
-        botao.setIcon(icones.icone(nome, cor, tamanho))
-        botao.setProperty("modo", modo)
-        botao.style().unpolish(botao)
-        botao.style().polish(botao)
+        nome, cores, texto = MODO_FILA[modo]
+        botao.setIcon(icones.icone(nome, icones.DEGRADE.join(cores), tamanho))
         botao.setToolTip(texto)
+        if anel is not None:
+            anel.cores = cores
+            anel.update()
+            botao.setStyleSheet(
+                f"QPushButton {{ background: {_pincel_qss(cores, 0.18)}; border: none; }}"
+                f"QPushButton:hover {{ background: {_pincel_qss(cores, 0.30)}; }}")
 
     def ao_clicar():
         ctrl.alternar_modo_fila()
