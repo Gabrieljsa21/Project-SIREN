@@ -4,8 +4,8 @@ e artista clicável, botões de ação por linha e os textos de álbum, duraçã
 dados do YouTube."""
 import time
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
@@ -168,16 +168,40 @@ def _pincel_qss(cores, opacidade):
     return f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {r[0]}, stop:0.8 {r[1]})"
 
 
+class _Anel(QWidget):
+    """Contorno redondo por cima do botão. Na borda do QSS, o Qt recomeça o
+    degradê a cada trecho e as cores aparecem em pedaços."""
+
+    def __init__(self, botao):
+        super().__init__(botao)
+        self.cores = ()
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setFixedSize(botao.size())
+
+    def paintEvent(self, _evento):
+        degrade = QLinearGradient(0, 0, self.width(), self.height())
+        degrade.setColorAt(0.2, QColor(self.cores[0]))
+        degrade.setColorAt(0.8, QColor(self.cores[-1]))
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(QPen(degrade, 1.2))
+        pintor.drawEllipse(QRectF(self.rect()).adjusted(0.7, 0.7, -0.7, -0.7))
+
+
 def ligar_modo_fila(botao, ctrl, tamanho, circulo=False):
     """Botão do dado nas duas janelas: o clique passa ao próximo modo e mostra
-    o nome dele. `circulo`: pinta também o fundo e a borda (Completo)."""
+    o nome dele. `circulo`: pinta também o fundo e o contorno (Completo)."""
+    anel = _Anel(botao) if circulo else None
+
     def mostrar(modo):
         nome, cores, texto = MODO_FILA[modo]
         botao.setIcon(icones.icone(nome, icones.DEGRADE.join(cores), tamanho))
         botao.setToolTip(texto)
-        if circulo:
+        if anel is not None:
+            anel.cores = cores
+            anel.update()
             botao.setStyleSheet(
-                f"QPushButton {{ background: {_pincel_qss(cores, 0.18)}; border: 1px solid {_pincel_qss(cores, 1)}; }}"
+                f"QPushButton {{ background: {_pincel_qss(cores, 0.18)}; border: none; }}"
                 f"QPushButton:hover {{ background: {_pincel_qss(cores, 0.30)}; }}")
 
     def ao_clicar():
