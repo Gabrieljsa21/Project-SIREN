@@ -4,6 +4,12 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-29
+
+### Mudado
+
+- **Uma cor para cada modo do dado:** azul no Só novas, rosa no Só curtidas e roxo no Curtidas e novas, no ícone e, no Completo, também no círculo do botão. As cores são as mesmas em todos os temas.
+
 ## [0.33.0] - 2026-12-29
 
 ### Mudado

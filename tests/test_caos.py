@@ -69,6 +69,12 @@ def test_reabrir_mantem_o_modo_mesmo_parando_numa_musica_do_caos(ctrl, monkeypat
         _APP.processEvents()
 
 
+def test_cada_modo_tem_cor_e_icone_proprios():
+    from siren.ui.full.faixas import MODO_FILA
+    assert list(MODO_FILA) == mod.MODOS_FILA
+    assert len({cor for _, cor, _ in MODO_FILA.values()}) == len({nome for nome, _, _ in MODO_FILA.values()}) == 3
+
+
 def test_modo_invalido_na_configuracao_vira_o_padrao():
     config_mod.definir("modo_fila", "outro")
     c = mod.ControladorReproducao(player=_PlayerFalso(), midia=False)

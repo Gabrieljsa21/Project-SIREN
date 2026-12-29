@@ -29,6 +29,8 @@ COR_PAINEL = "rgba(10, 18, 38, 0.86)"
 COR_PAINEL_2 = "rgba(28, 42, 78, 0.70)"
 COR_LIKE = "#f43f7a"
 COR_DISLIKE = "#8b9bd4"
+COR_MODO_NOVAS = "#4aa8ff"
+COR_MODO_MISTO = "#b48cff"
 COR_BIOLUM = "#3fe0d0"  # ciano-turquesa do brilho de hover (plâncton luminoso)
 COR_OURO = "#e8c26a"  # cristais dourados da logo - marca o item ativo da sidebar (curtir usa COR_LIKE)
 COR_LUAR = "#dfe8ff"
@@ -182,6 +184,9 @@ QPushButton#botaoLike, QPushButton#botaoDislike, QPushButton#botaoCaosPlayer {{
     background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA}; border-radius: 19px;
 }}
 QPushButton#botaoLike:hover, QPushButton#botaoDislike:hover, QPushButton#botaoCaosPlayer:hover {{ background: rgba(255, 255, 255, 0.10); }}
+QPushButton#botaoCaosPlayer[modo="novas"] {{ background: rgba(74, 168, 255, 0.18); border-color: {COR_MODO_NOVAS}; }}
+QPushButton#botaoCaosPlayer[modo="curtidas"] {{ background: rgba(244, 63, 122, 0.18); border-color: {COR_LIKE}; }}
+QPushButton#botaoCaosPlayer[modo="misto"] {{ background: rgba(180, 140, 255, 0.18); border-color: {COR_MODO_MISTO}; }}
 QPushButton#botaoLike:checked {{ background: rgba(244, 63, 122, 0.16); border-color: rgba(244, 63, 122, 0.55); }}
 QPushButton#botaoDislike:checked {{ background: rgba(139, 155, 212, 0.18); border-color: {COR_DISLIKE}; }}
 
