@@ -17,9 +17,9 @@ Estado atual, conferido no código. O histórico de mudanças fica no `CHANGELOG
 - Aleatório e Repetir (desligado, fila ou a mesma música).
 - Curtir (coração) e Não curtir, que também pula a faixa.
 - **Modo da fila** (dado, ao lado do não curtir): o que toca quando a fila acaba. Cada clique passa ao próximo, e o SIREN lembra a escolha ao reabrir.
-  - **Só novas** (o Caos, azul): músicas sem voto, sugeridas pelo ECHO.
+  - **Só novas** (o Caos, dourado): músicas sem voto, sugeridas pelo ECHO.
   - **Só curtidas** (rosa): as suas Músicas Curtidas, sorteadas.
-  - **Curtidas e novas** (padrão, roxo): alterna as duas. Sem o ECHO, segue só com as curtidas.
+  - **Curtidas e novas** (padrão, do dourado ao rosa): alterna as duas. Sem o ECHO, segue só com as curtidas.
 - Trocar o modo mantém a música atual e troca só as faixas automáticas da fila. Playlist, Histórico e o que você adicionou tocam até o fim.
 - O play sempre toca algo: sem música e sem fila, segue o modo da fila. No Só novas, com o ECHO fora do ar, tocam as curtidas em ordem sorteada ou, sem curtidas, o histórico.
 - **Som** (Completo): saída de áudio e equalizador de seis faixas, com ajustes prontos. Se a saída escolhida sumir, o som volta para a padrão do Windows.

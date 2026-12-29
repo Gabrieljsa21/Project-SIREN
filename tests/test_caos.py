@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Modo da fila (botão do dado) e "play sempre toca algo", sem thread nem ECHO: os testes
 entregam as sugestões à mão."""
+from types import SimpleNamespace
+
 import pytest
 
 from siren.core import config as config_mod
@@ -67,6 +69,21 @@ def test_reabrir_mantem_o_modo_mesmo_parando_numa_musica_do_caos(ctrl, monkeypat
         outro.encerrar()
         outro.deleteLater()
         _APP.processEvents()
+
+
+def test_encerrar_espera_o_pedido_ao_echo(ctrl):
+    esperas = []
+    ctrl._worker_caos = SimpleNamespace(requestInterruption=lambda: esperas.append("parar"), isRunning=lambda: True,
+                                        wait=lambda ms: esperas.append("esperar"))
+    ctrl.encerrar()
+    assert esperas == ["parar", "esperar"]
+
+
+def test_cor_do_modo_nao_muda_com_o_tema():
+    from siren.ui.full import faixas, tema
+    visual = tema.visual({"tema": "ano_novo", "tema_sazonal": False}, "ano_novo")
+    assert tema.recolorir("#3b82f6", visual) != "#3b82f6"  # este tema repinta mesmo
+    assert not any(type(cor) is not str for _, cores, _ in faixas.MODO_FILA.values() for cor in cores)
 
 
 def test_cada_modo_tem_cor_e_icone_proprios():

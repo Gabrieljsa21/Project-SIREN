@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-29
+
+### Mudado
+
+- **Cores do dado:** dourado no Só novas, rosa no Só curtidas e um degradê das duas no Curtidas e novas, no lugar do roxo.
+
+### Corrigido
+
+- **Cor do dado mudava com o tema:** o de Ano Novo trocava o azul do Só novas por dourado, ao contrário do que a 0.33.1 dizia. Agora as cores são fixas.
+- **Fechar durante um pedido ao ECHO:** o player espera o pedido terminar antes de encerrar.
+
 ## [0.33.1] - 2026-12-29
 
 ### Mudado

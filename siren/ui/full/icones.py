@@ -71,12 +71,21 @@ _CAMINHOS = {
 }
 
 
+DEGRADE = ">"  # "#f0b93a>#f43f7a": de uma cor à outra, na diagonal do ícone
+
+
 def _svg(nome, cor, espessura):
+    degrade = ""
+    if DEGRADE in cor:
+        de, para = cor.split(DEGRADE)
+        degrade = ('<defs><linearGradient id="d" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21">'
+                   f'<stop offset="0.2" stop-color="{de}"/><stop offset="0.8" stop-color="{para}"/></linearGradient></defs>')
+        cor = "url(#d)"
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
         f'stroke="{cor}" color="{cor}" stroke-width="{espessura}" '
         'stroke-linecap="round" stroke-linejoin="round">'
-        f'{_CAMINHOS[nome]}</svg>'
+        f'{degrade}{_CAMINHOS[nome]}</svg>'
     ).replace("currentColor", cor)
 
 
