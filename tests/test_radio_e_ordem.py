@@ -134,7 +134,7 @@ def test_fim_das_curtidas_do_mix_segue_pelo_radio(monkeypatch):
     try:
         radios, caos = [], []
         monkeypatch.setattr(ctrl, "iniciar_radio", radios.append)
-        monkeypatch.setattr(ctrl, "iniciar_caos", lambda semente=None: caos.append(semente))
+        monkeypatch.setattr(ctrl, "iniciar_modo_fila", lambda semente=None: caos.append(semente))
         ctrl.tocar_lista(_faixas("Linkin Park", 1), "playlist:Mix Linkin Park")
         ctrl.proxima()
         assert radios == ["Mix Linkin Park"] and caos == []

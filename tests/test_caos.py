@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Botão Caos e "play sempre toca algo", sem thread nem ECHO: os testes
+"""Modo da fila (botão do dado) e "play sempre toca algo", sem thread nem ECHO: os testes
 entregam as sugestões à mão."""
 import pytest
 
+from siren.core import config as config_mod
 from siren.core import historico_local as historico_mod
 from siren.core import playlists as playlists_mod
+from siren.core import sessao as sessao_mod
 from siren.playback import controlador as mod
 from tests.test_controlador import _APP, _PlayerFalso, _sem_threads
 
@@ -17,6 +19,7 @@ def ctrl(monkeypatch):
     pedidos = []
     monkeypatch.setattr(mod.ControladorReproducao, "_iniciar_worker_caos",
                         lambda self, semente, quantidade: pedidos.append(quantidade))
+    config_mod.definir("modo_fila", "novas")
     c = mod.ControladorReproducao(player=_PlayerFalso(), midia=False)
     c.pedidos = pedidos
     c.mensagens = []
@@ -35,30 +38,134 @@ def _titulos(ctrl):
     return [f["titulo"] for f in ctrl.fila.listar()]
 
 
-def test_ligar_troca_a_fila_so_quando_chega_e_desligar_devolve(ctrl):
-    ctrl.tocar_lista(FAIXAS, "playlist:P")
-    ctrl.alternar_caos()
-    assert ctrl.caos_ativo and _titulos(ctrl) == ["B", "C"]
-    _chega(ctrl, "N1")
-    _chega(ctrl, "N2")
-    assert ctrl.faixa_atual["titulo"] == "A" and _titulos(ctrl) == ["N1", "N2"]
-    ctrl.alternar_caos()
-    assert not ctrl.caos_ativo and _titulos(ctrl) == ["B", "C"]
+def _curtir(*titulos):
+    for titulo in titulos:
+        playlists_mod.registrar_voto(titulo, "Z", positivo=True)
 
 
-def test_ligar_sem_echo_mantem_a_fila_e_desliga(ctrl):
-    ctrl.tocar_lista(FAIXAS, "playlist:P")
-    ctrl.alternar_caos()
-    ctrl._ao_caos_sem_resultado(ctrl._geracao_caos)
-    assert not ctrl.caos_ativo and _titulos(ctrl) == ["B", "C"]
-    assert "indisponível" in ctrl.mensagens[-1]
+def _origens(ctrl):
+    return [f["origem"] for f in ctrl.fila.listar()]
 
 
-def test_tocar_uma_playlist_desliga_o_caos(ctrl):
+def _escolher(ctrl, modo):
+    while ctrl.modo_fila != modo:
+        ctrl.alternar_modo_fila()
+
+
+def test_reabrir_mantem_o_modo_mesmo_parando_numa_musica_do_caos(ctrl, monkeypatch):
+    monkeypatch.setattr(mod._ResolverRetomadaWorker, "start", lambda self: None)
     ctrl.iniciar_caos()
-    assert ctrl.caos_ativo
+    _chega(ctrl, "N1")
+    _escolher(ctrl, "curtidas")
+    ctrl.salvar_sessao()
+    assert sessao_mod.carregar()["origem"] == "caos"
+    outro = mod.ControladorReproducao(player=_PlayerFalso(), midia=False)
+    try:
+        outro.retomar_sessao()
+        assert outro.faixa_atual["titulo"] == "N1" and outro.modo_fila == "curtidas"
+    finally:
+        outro.encerrar()
+        outro.deleteLater()
+        _APP.processEvents()
+
+
+def test_modo_invalido_na_configuracao_vira_o_padrao():
+    config_mod.definir("modo_fila", "outro")
+    c = mod.ControladorReproducao(player=_PlayerFalso(), midia=False)
+    try:
+        assert c.modo_fila == "misto"
+    finally:
+        c.encerrar()
+        c.deleteLater()
+        _APP.processEvents()
+
+
+def test_fim_da_fila_nao_muda_o_modo_e_so_curtidas_nao_pede_ao_echo(ctrl):
+    _curtir(*(f"L{i}" for i in range(20)))
+    ctrl.tocar_lista(FAIXAS[:1], "playlist:P")
+    _escolher(ctrl, "curtidas")
+    ctrl.pedidos.clear()
+    for _ in range(12):
+        ctrl.proxima()
+        assert ctrl.faixa_atual["origem"] == "curtidas" and ctrl.voto_atual == "positivo"
+    assert ctrl.modo_fila == "curtidas" and ctrl.pedidos == []
+    titulos = [f["titulo"] for f in ctrl._historico_sessao]
+    assert len(set(titulos)) == len(titulos)
+
+
+def test_misto_alterna_curtidas_e_novas(ctrl):
+    _curtir(*(f"L{i}" for i in range(20)))
+    _escolher(ctrl, "misto")
+    ctrl.alternar_play_pause()
+    assert ctrl.faixa_atual["origem"] == "curtidas" and ctrl.pedidos == [5]
+    for i in range(5):
+        _chega(ctrl, f"N{i}")
+    assert _origens(ctrl) == ["caos", "curtidas"] * 5
+
+
+def test_misto_sem_echo_segue_com_as_curtidas(ctrl):
+    _curtir(*(f"L{i}" for i in range(20)))
+    _escolher(ctrl, "misto")
+    ctrl.alternar_play_pause()
+    ctrl._ao_caos_sem_resultado(ctrl._geracao_caos)
+    assert _origens(ctrl) == ["curtidas"] * 10
+
+
+def test_poucas_curtidas_recomecam_sem_repetir_a_atual(ctrl):
+    _curtir("L1", "L2")
+    _escolher(ctrl, "curtidas")
+    ctrl.alternar_play_pause()
+    tocadas = [ctrl.faixa_atual["titulo"]]
+    for _ in range(3):
+        ctrl.proxima()
+        tocadas.append(ctrl.faixa_atual["titulo"])
+    assert all(a != b for a, b in zip(tocadas, tocadas[1:]))
+
+
+def test_sem_curtidas_o_modo_pede_ao_echo(ctrl):
+    _escolher(ctrl, "curtidas")
+    ctrl.alternar_play_pause()
+    assert len(ctrl.pedidos) == 1
+    _chega(ctrl, "N1")
+    assert ctrl.faixa_atual["titulo"] == "N1" and ctrl.modo_fila == "curtidas"
+
+
+def test_clique_troca_so_as_automaticas_da_fila(ctrl):
+    _curtir(*(f"L{i}" for i in range(20)))
+    ctrl.iniciar_caos()
+    for titulo in ("N1", "N2", "N3"):
+        _chega(ctrl, titulo)
+    antigo = ctrl._geracao_caos
+    ctrl.alternar_modo_fila()
+    assert ctrl.faixa_atual["titulo"] == "N1" and _origens(ctrl) == ["curtidas"] * 10
+    ctrl._ao_receber_faixa_caos(antigo, {"titulo": "Atrasada", "artista": "Y"})
+    assert "Atrasada" not in _titulos(ctrl)
+    ctrl.fila.adicionar("Escolhida", "X")
+    ctrl.alternar_modo_fila()
+    assert _titulos(ctrl) == ["Escolhida"]
+
+
+def test_playlist_toca_ate_o_fim_em_qualquer_modo(ctrl):
     ctrl.tocar_lista(FAIXAS, "playlist:P")
-    assert not ctrl.caos_ativo
+    for _ in mod.MODOS_FILA:
+        ctrl.alternar_modo_fila()
+        assert _titulos(ctrl) == ["B", "C"]
+    assert ctrl.pedidos == [] and ctrl.modo_fila == "novas"
+    ctrl.proxima()
+    ctrl.proxima()
+    assert ctrl.faixa_atual["titulo"] == "C" and ctrl.pedidos == []
+    ctrl.proxima()
+    assert len(ctrl.pedidos) == 1
+
+
+def test_curtida_sorteada_que_perde_o_voto_nao_toca(ctrl):
+    _curtir("L1", "L2", "L3")
+    _escolher(ctrl, "curtidas")
+    ctrl.alternar_play_pause()
+    primeira = ctrl.fila.listar()[0]
+    playlists_mod.registrar_voto(primeira["titulo"], "Z", positivo=False)
+    ctrl.proxima()
+    assert ctrl.faixa_atual["titulo"] != primeira["titulo"]
 
 
 def test_play_sem_nada_pede_o_caos_uma_vez(ctrl):
@@ -73,7 +180,7 @@ def test_play_sem_echo_toca_as_curtidas(ctrl):
     playlists_mod.registrar_voto("Curtida", "Z", positivo=True)
     ctrl.alternar_play_pause()
     ctrl._ao_caos_sem_resultado(ctrl._geracao_caos)
-    assert ctrl.faixa_atual["titulo"] == "Curtida" and ctrl.tocando and not ctrl.caos_ativo
+    assert ctrl.faixa_atual["titulo"] == "Curtida" and ctrl.tocando and ctrl.modo_fila == "novas"
 
 
 def test_play_sem_echo_nem_curtidas_toca_o_historico(ctrl):
@@ -127,6 +234,7 @@ def historico(ctrl):
 
 def test_historico_segue_a_lista_sem_as_nao_curtidas(historico):
     ctrl = historico
+    _escolher(ctrl, "misto")
     ctrl.tocar_lista(HISTORICO, "historico")
     tocadas = [ctrl.faixa_atual["titulo"]]
     ctrl.nao_curtir()
@@ -137,31 +245,29 @@ def test_historico_segue_a_lista_sem_as_nao_curtidas(historico):
     assert tocadas == ["A", "Curtida", "B", "C"]
 
 
-def test_historico_com_caos_toca_so_as_sem_voto_e_depois_segue_no_echo(historico):
+def test_historico_no_modo_novas_toca_so_as_sem_voto_e_depois_segue_no_echo(historico):
     ctrl = historico
-    ctrl.iniciar_caos()
-    pedidos = len(ctrl.pedidos)
     ctrl.tocar_lista(HISTORICO, "historico")
-    assert ctrl.caos_ativo and len(ctrl.pedidos) == pedidos
+    assert ctrl.pedidos == []
     ctrl.proxima()
     assert ctrl.faixa_atual["titulo"] == "B"
     ctrl.proxima()
-    assert ctrl.faixa_atual["titulo"] == "C" and ctrl.caos_ativo
-    assert len(ctrl.pedidos) == pedidos + 1  # o Histórico acabou: o Caos já prepara a continuação
+    assert ctrl.faixa_atual["titulo"] == "C"
+    assert len(ctrl.pedidos) == 1  # o Histórico acabou: já prepara a continuação
 
 
-def test_botao_caos_no_historico_nao_troca_a_fila(historico):
+def test_botao_do_dado_no_historico_nao_troca_a_fila(historico):
     ctrl = historico
     ctrl.tocar_lista(HISTORICO, "historico")
-    ctrl.alternar_caos()
-    assert ctrl.caos_ativo and ctrl.pedidos == [] and _titulos(ctrl) == ["Curtida", "B", "Ruim", "C"]
-    ctrl.alternar_caos()
+    ctrl.alternar_modo_fila()
+    assert ctrl.pedidos == [] and _titulos(ctrl) == ["Curtida", "B", "Ruim", "C"]
     ctrl.proxima()
-    assert not ctrl.caos_ativo and ctrl.faixa_atual["titulo"] == "Curtida"
+    assert ctrl.modo_fila == "curtidas" and ctrl.faixa_atual["titulo"] == "Curtida"
 
 
 def test_voto_dado_depois_vale_na_fila_do_historico(historico):
     ctrl = historico
+    _escolher(ctrl, "misto")
     ctrl.tocar_lista(HISTORICO, "historico")
     ctrl.votar_e_pular(HISTORICO[1], False)
     assert ctrl.faixa_atual["titulo"] == "A"  # não curtir outra linha não troca a música

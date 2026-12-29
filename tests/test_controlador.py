@@ -327,7 +327,7 @@ def test_pedido_novo_substitui_o_que_ainda_resolvia(controlador, monkeypatch):
 def test_sem_internet_para_depois_de_algumas_falhas(controlador, monkeypatch):
     controlador.tocar_faixa("A", "X")
     monkeypatch.setattr(controlador_mod.orquestrador, "resolver_faixa", lambda titulo, artista, url=None: None)
-    monkeypatch.setattr(controlador, "iniciar_caos", lambda semente=None: None)
+    monkeypatch.setattr(controlador, "iniciar_modo_fila", lambda semente=None: None)
     for letra in "BCDEFGHIJ":
         controlador.fila.adicionar(letra, "X")
     controlador.proxima()

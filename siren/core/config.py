@@ -46,6 +46,9 @@ PADRAO = {
     "teclas_multimidia": True,
     "aleatorio": False,
     "repetir": "desligado",
+    # Botão do dado: o que toca quando a fila acaba. "novas" (Caos: só faixas
+    # sem voto, do ECHO), "curtidas" (sorteadas) ou "misto" (as duas).
+    "modo_fila": "misto",
     # Gota d'água (anéis concêntricos) a cada clique no Modo Completo
     # (2026-09-25). Os efeitos ligados à música (luar, reflexo) não
     # dependem disto.

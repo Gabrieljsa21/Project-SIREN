@@ -30,7 +30,7 @@ from siren.playback.controlador import ControladorReproducao, formatar_tempo
 from siren.ui import dica, mode_switch, vidro
 from siren.ui.botoes_miniatura import BotoesMiniatura
 from siren.ui.full import arte, icones, styles
-from siren.ui.full.faixas import icone_curtir, icone_nao_curtir
+from siren.ui.full.faixas import icone_curtir, icone_nao_curtir, ligar_modo_fila
 
 TAMANHO_PADRAO = (320, 360)
 TAMANHO_MINIMO = (260, 300)
@@ -345,7 +345,7 @@ class MainWindow(QWidget):
         linha_info = QHBoxLayout()
         linha_info.setSpacing(2)
         self._botao_caos = _botao("dado", "Caos", 36, 19)
-        self._botao_caos.clicked.connect(self._ctrl.alternar_caos)
+        ligar_modo_fila(self._botao_caos, self._ctrl, "#ffffff", 19)
         linha_info.addLayout(textos, stretch=1)
         linha_info.addWidget(self._botao_caos, alignment=Qt.AlignVCenter)
         linha_info.addWidget(self._botao_nao_curtir, alignment=Qt.AlignVCenter)
@@ -373,7 +373,6 @@ class MainWindow(QWidget):
 
         self._conectar()
         self._atualizar_modos()
-        self._atualizar_caos(self._ctrl.caos_ativo)
         self._atualizar_play(False)
         self._miniatura = BotoesMiniatura(self, self._ctrl)
         self._ctrl.retomar_sessao()
@@ -389,7 +388,6 @@ class MainWindow(QWidget):
         ctrl.capa_mudou.connect(self._ao_mudar_capa)
         ctrl.mensagem.connect(self._artista.setText)
         ctrl.modos_mudaram.connect(lambda *_: self._atualizar_modos())
-        ctrl.caos_mudou.connect(self._atualizar_caos)
         ctrl.troca_concluida.connect(self.close)
         ctrl.fila_mudou.connect(self._atualizar_fila)
         ctrl.faixa_mudou.connect(lambda _faixa: self._atualizar_fila())
@@ -451,10 +449,6 @@ class MainWindow(QWidget):
         self._botao_repetir.setIcon(icones.icone("repetir_um" if repetir == "faixa" else "repetir",
                                                  styles.COR_ACCENT_CLARO if repetir != "desligado" else "#ffffff", 18))
         self._botao_repetir.setToolTip({"desligado": "Repetir: desligado", "fila": "Repetir: fila\nCada música que termina volta para o fim da fila.", "faixa": "Repetir: esta música"}[repetir])
-
-    def _atualizar_caos(self, ativo):
-        self._botao_caos.setIcon(icones.icone("dado", styles.COR_ACCENT_CLARO if ativo else "#ffffff", 19))
-        self._botao_caos.setToolTip("Caos: ligado\nSó músicas em que você ainda não votou." if ativo else "Caos: desligado\nLigado, troca a fila por músicas em que você ainda não votou.")
 
     # ---------------- volume ----------------
 

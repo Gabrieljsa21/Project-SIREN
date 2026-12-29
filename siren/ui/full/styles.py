@@ -182,7 +182,6 @@ QPushButton#botaoLike, QPushButton#botaoDislike, QPushButton#botaoCaosPlayer {{
     background: rgba(255, 255, 255, 0.05); border: 1px solid {COR_BORDA}; border-radius: 19px;
 }}
 QPushButton#botaoLike:hover, QPushButton#botaoDislike:hover, QPushButton#botaoCaosPlayer:hover {{ background: rgba(255, 255, 255, 0.10); }}
-QPushButton#botaoCaosPlayer:checked {{ background: rgba(59, 130, 246, 0.22); border-color: {COR_ACCENT_CLARO}; }}
 QPushButton#botaoLike:checked {{ background: rgba(244, 63, 122, 0.16); border-color: rgba(244, 63, 122, 0.55); }}
 QPushButton#botaoDislike:checked {{ background: rgba(139, 155, 212, 0.18); border-color: {COR_DISLIKE}; }}
 
