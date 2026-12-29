@@ -82,7 +82,7 @@ def descrever_origem(origem):
         return f"Artista · {origem.split(':', 1)[1]}"
     return {
         "caos": "Caos", "descoberta": "Descoberta", "busca": "Busca", "fila": "Adicionada por você",
-        "historico": "Histórico", "desconhecida": "-",
+        "historico": "Histórico", "curtidas": "Curtidas", "desconhecida": "-",
     }.get(origem, origem.capitalize())
 
 

@@ -27,12 +27,6 @@ DICA_REPETIR = {
 }
 
 
-DICA_CAOS = {
-    True: "Caos: ligado\nSó músicas em que você ainda não votou.",
-    False: "Caos: desligado\nLigado, troca a fila por músicas em que você ainda não votou.",
-}
-
-
 class _BotaoModo(QPushButton):
     """Botão de modo do player (Aleatório/Repetir): azul quando ligado, com
     um pontinho embaixo, como no Spotify."""
@@ -141,12 +135,8 @@ class BarraPlayer(PainelVidro):
         self._botao_dislike.setIcon(faixas_ui.icone_nao_curtir(17))
         self._botao_dislike.clicked.connect(ctrl.nao_curtir)
 
-        self._botao_caos = botao_icone(
-            "dado", "botaoCaosPlayer", 38, 18, cor=styles.COR_TEXTO_FRACO, cor_ativa=styles.COR_ACCENT_CLARO,
-        )
-        self._botao_caos.setCheckable(True)
-        self._botao_caos.clicked.connect(ctrl.alternar_caos)
-        self._ao_mudar_caos(ctrl.caos_ativo)
+        self._botao_caos = botao_icone("dado", "botaoCaosPlayer", 38, 18)
+        faixas_ui.ligar_modo_fila(self._botao_caos, ctrl, styles.COR_TEXTO_FRACO, 18)
 
         botao_anterior = botao_icone("anterior", "botaoIcone", 40, 20, dica="Anterior")
         botao_anterior.clicked.connect(ctrl.anterior)
@@ -271,7 +261,6 @@ class BarraPlayer(PainelVidro):
         ctrl.voto_mudou.connect(self._ao_mudar_voto)
         ctrl.capa_mudou.connect(self._ao_mudar_capa)
         ctrl.mensagem.connect(self.mostrar_mensagem)
-        ctrl.caos_mudou.connect(self._ao_mudar_caos)
         ctrl.modos_mudaram.connect(lambda *_: self._atualizar_botoes_modo())
 
     # ---------------- layout ----------------
@@ -332,10 +321,6 @@ class BarraPlayer(PainelVidro):
             "Aleatório: ligado (sorteia a próxima entre as da fila)" if aleatorio else "Aleatório: desligado",
         )
         self._botao_repetir.definir("repetir_um" if repetir == "faixa" else "repetir", repetir != "desligado", DICA_REPETIR[repetir])
-
-    def _ao_mudar_caos(self, ativo):
-        self._botao_caos.setChecked(ativo)
-        self._botao_caos.setToolTip(DICA_CAOS[ativo])
 
     def _ao_mudar_faixa(self, faixa):
         if not faixa:

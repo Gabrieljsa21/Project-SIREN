@@ -99,7 +99,7 @@ def test_filtro_esconde_linhas_e_conta_as_que_ficam():
 
 def test_textos_usam_a_faixa_por_cima_do_cache():
     cache_mod.registrar_youtube("Numb", "Linkin Park", {"visualizacoes": 1, "curtidas": 17_000_000,
-                                                         "data": time.time() - 16 * 365 * 86400})
+                                                         "data": time.mktime((2010, 6, 15, 12, 0, 0, 0, 0, -1))})
     faixa = _faixas()[0]
     assert tabela_mod.texto("visualizacoes", faixa) == "2,4 bi"
     assert tabela_mod.texto("curtidas", faixa) == "17 mi"

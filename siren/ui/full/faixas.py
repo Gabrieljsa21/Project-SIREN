@@ -4,14 +4,14 @@ e artista clicável, botões de ação por linha e os textos de álbum, duraçã
 dados do YouTube."""
 import time
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from siren.core import cache_faixas as cache_mod
 from siren.core import formato
 from siren.core import playlists as playlists_mod
-from siren.ui import kit_qt
+from siren.ui import dica, kit_qt
 from siren.ui.full import arte, icones, styles
 
 LADO_CAPA = 40
@@ -146,6 +146,31 @@ def botao_acao(nome_icone, dica, cor=styles.COR_TEXTO_FRACO, icone_ativo=None):
     else:
         botao.setIcon(icones.icone(nome_icone, cor, 16))
     return botao
+
+
+# Botão do dado: ícone e dica de cada modo da fila.
+MODO_FILA = {
+    "novas": ("dado", "Caos: só novas\nToca músicas em que você ainda não votou."),
+    "curtidas": ("dado_curtidas", "Caos: só curtidas\nSorteia entre as suas Músicas Curtidas."),
+    "misto": ("dado_misto", "Caos: curtidas e novas\nAlterna as suas curtidas com músicas em que você ainda não votou."),
+}
+
+
+def ligar_modo_fila(botao, ctrl, cor, tamanho):
+    """Botão do dado nas duas janelas: o clique passa ao próximo modo e mostra
+    o nome dele. Aceso só em "novas", que é o Caos."""
+    def mostrar(modo):
+        nome, texto = MODO_FILA[modo]
+        botao.setIcon(icones.icone(nome, styles.COR_ACCENT_CLARO if modo == "novas" else cor, tamanho))
+        botao.setToolTip(texto)
+
+    def ao_clicar():
+        ctrl.alternar_modo_fila()
+        dica.mostrar(botao.toolTip(), QRect(botao.mapToGlobal(QPoint(0, 0)), botao.size()))
+
+    mostrar(ctrl.modo_fila)
+    ctrl.modo_fila_mudou.connect(mostrar)
+    botao.clicked.connect(ao_clicar)
 
 
 def icone_curtir(tamanho=16, cor_contorno=styles.COR_TEXTO_FRACO):

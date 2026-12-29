@@ -107,10 +107,10 @@ def test_cliques_chamam_as_acoes_do_player(miniatura):
     assert ctrl.voto_atual is None
 
 
-def test_tocar_sem_musica_inicia_o_caos(miniatura, monkeypatch):
+def test_tocar_sem_musica_inicia_o_modo_da_fila(miniatura, monkeypatch):
     botoes, ctrl, janela = miniatura
     pedidos = []
-    monkeypatch.setattr(ctrl, "iniciar_caos", lambda semente=None: pedidos.append(semente))
+    monkeypatch.setattr(ctrl, "iniciar_modo_fila", lambda semente=None: pedidos.append(semente))
     _clicar(botoes, janela, mod.PROXIMA)
     assert pedidos == []
     _clicar(botoes, janela, mod.TOCAR)

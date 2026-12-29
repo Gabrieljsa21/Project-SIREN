@@ -4,6 +4,17 @@ Este arquivo registra as mudanças importantes do projeto. O formato segue o [Ke
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-29
+
+### Mudado
+
+- **Botão do dado com três modos:** cada clique passa ao próximo, como o Repetir: Só novas (o Caos de antes), Só curtidas ou Curtidas e novas, que é o padrão. A música atual fica, e as faixas automáticas da fila são trocadas na hora. Playlist, Histórico e o que você pôs na fila tocam até o fim, e só então o modo assume.
+
+### Corrigido
+
+- **Caos ligado ao abrir:** o SIREN decidia pela origem da última música, e se ela tivesse vindo do Caos ele voltava ligado. Agora a escolha fica guardada e vale ao reabrir e ao trocar entre Leve e Completo.
+- **Só não votadas com o Caos desligado:** quando a fila acabava, o player religava o Caos sozinho. Como desligar podia deixar a fila vazia, isso acontecia na música seguinte. Agora só você muda o modo.
+
 ## [0.32.5] - 2026-12-27
 
 ### Mudado

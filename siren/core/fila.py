@@ -84,6 +84,10 @@ class Fila:
                 return item
         return None
 
+    def manter(self, itens):
+        """Deixa só estes itens (os do `listar`), com voto e hora de entrada."""
+        self._itens = list(itens)
+
     def limpar(self):
         self._itens = []
 

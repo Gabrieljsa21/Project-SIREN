@@ -18,7 +18,7 @@ Player de música para desktop com dois modos de interface, biblioteca, playlist
 - botões de curtir, anterior, tocar/pausar e próxima na prévia da barra de tarefas;
 - favoritos, playlists, fila e histórico locais;
 - Retrospectiva do ano ou de um mês, no estilo da do Spotify (minutos, dias marcantes, artistas com foto, cartão de fã, quiz, músicas e álbuns com capa, era musical, gênero, mês e horário, perfil, recibo de escuta, comparação com o Spotify, gêmeo de áudio, ano como livro e Time Machine), com o top 50 para tocar ou salvar como playlist e uma imagem para compartilhar;
-- player expandido com capa, letra e fila, e botão Caos para ouvir só músicas sem voto;
+- player expandido com capa, letra e fila, e botão do dado para seguir com músicas novas, curtidas ou as duas;
 - saída de áudio e equalizador;
 - letras sincronizadas e download para uso offline.
 
