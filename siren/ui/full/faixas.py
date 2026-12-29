@@ -148,20 +148,24 @@ def botao_acao(nome_icone, dica, cor=styles.COR_TEXTO_FRACO, icone_ativo=None):
     return botao
 
 
-# Botão do dado: ícone e dica de cada modo da fila.
+# Botão do dado: ícone, cor e dica de cada modo da fila. A cor não segue o
+# tema, para cada modo ser reconhecido sempre pela mesma; o roxo mistura as duas.
 MODO_FILA = {
-    "novas": ("dado", "Caos: só novas\nToca músicas em que você ainda não votou."),
-    "curtidas": ("dado_curtidas", "Caos: só curtidas\nSorteia entre as suas Músicas Curtidas."),
-    "misto": ("dado_misto", "Caos: curtidas e novas\nAlterna as suas curtidas com músicas em que você ainda não votou."),
+    "novas": ("dado", styles.COR_MODO_NOVAS, "Caos: só novas\nToca músicas em que você ainda não votou."),
+    "curtidas": ("dado_curtidas", styles.COR_LIKE, "Caos: só curtidas\nSorteia entre as suas Músicas Curtidas."),
+    "misto": ("dado_misto", styles.COR_MODO_MISTO, "Caos: curtidas e novas\nAlterna as suas curtidas com músicas em que você ainda não votou."),
 }
 
 
-def ligar_modo_fila(botao, ctrl, cor, tamanho):
+def ligar_modo_fila(botao, ctrl, tamanho):
     """Botão do dado nas duas janelas: o clique passa ao próximo modo e mostra
-    o nome dele. Aceso só em "novas", que é o Caos."""
+    o nome dele. A propriedade `modo` pinta o círculo, no QSS do Completo."""
     def mostrar(modo):
-        nome, texto = MODO_FILA[modo]
-        botao.setIcon(icones.icone(nome, styles.COR_ACCENT_CLARO if modo == "novas" else cor, tamanho))
+        nome, cor, texto = MODO_FILA[modo]
+        botao.setIcon(icones.icone(nome, cor, tamanho))
+        botao.setProperty("modo", modo)
+        botao.style().unpolish(botao)
+        botao.style().polish(botao)
         botao.setToolTip(texto)
 
     def ao_clicar():

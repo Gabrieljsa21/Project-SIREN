@@ -345,7 +345,7 @@ class MainWindow(QWidget):
         linha_info = QHBoxLayout()
         linha_info.setSpacing(2)
         self._botao_caos = _botao("dado", "Caos", 36, 19)
-        ligar_modo_fila(self._botao_caos, self._ctrl, "#ffffff", 19)
+        ligar_modo_fila(self._botao_caos, self._ctrl, 19)
         linha_info.addLayout(textos, stretch=1)
         linha_info.addWidget(self._botao_caos, alignment=Qt.AlignVCenter)
         linha_info.addWidget(self._botao_nao_curtir, alignment=Qt.AlignVCenter)

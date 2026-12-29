@@ -136,7 +136,7 @@ class BarraPlayer(PainelVidro):
         self._botao_dislike.clicked.connect(ctrl.nao_curtir)
 
         self._botao_caos = botao_icone("dado", "botaoCaosPlayer", 38, 18)
-        faixas_ui.ligar_modo_fila(self._botao_caos, ctrl, styles.COR_TEXTO_FRACO, 18)
+        faixas_ui.ligar_modo_fila(self._botao_caos, ctrl, 18)
 
         botao_anterior = botao_icone("anterior", "botaoIcone", 40, 20, dica="Anterior")
         botao_anterior.clicked.connect(ctrl.anterior)
